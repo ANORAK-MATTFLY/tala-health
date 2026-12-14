@@ -1,0 +1,16 @@
+# Large or third-party content: fetched or built, never committed (see docs/setup.md)
+/artifacts/
+/data/
+/third_party/
+/research/outputs/
+
+# Environments and caches
+.venv/
+/.venvs/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.DS_Store
+.idea/
+.vscode/

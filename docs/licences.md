@@ -1,0 +1,18 @@
+# Licences (read before any commercial use)
+
+| Model | Code | Weights | Commercial use | In the app? |
+|---|---|---|---|---|
+| Mammo-CLIP (cancer detector) | CC BY-NC-SA 4.0 | CC BY-NC-SA 4.0 | **No.** Internal evaluation only until BatmanLab grants permission | **Yes** |
+| Mammo-FM preprocessor | Apache 2.0 | — (we don't use its weights) | Allowed | Yes (DICOM decoding) |
+| Mammo-FM model | Apache 2.0 | Custom academic licence based on CC BY-NC 4.0 | **No.** Industry use, including internal evaluation, needs written permission | No |
+| Mirai (risk) | MIT | MIT | Allowed | No (removed 2026-12-14; still installed in `../Mirai`) |
+| MedSAM | Apache 2.0 | Apache 2.0 | Allowed | No |
+| Breast MRI (Hirsch et al.) | Apache 2.0 | CC BY-NC-SA 4.0 | **No** | No |
+| MedGemma 1.5 | — | Health AI Developer Foundations terms | Allowed under Google's terms | No |
+| MedGemma mammogram LoRA | — | Inherits HAI-DEF | Community fine-tune: one person, 326 contrast-enhanced cases. Treat as a demo | No |
+| CMMD dataset (demo cases, evaluation) | — | CC BY 4.0 | Allowed, with attribution | Yes (demo cases) |
+
+**The app currently contains no detection model that can be shown to clients or sold.** The permission request
+to BatmanLab is drafted in `correspondence/batmanlab_licence_request.md`. Until they answer, a commercial
+detection product (Lunit INSIGHT MMG, ScreenPoint Transpara, Therapixel MammoScreen) is the legal route for
+client demos.

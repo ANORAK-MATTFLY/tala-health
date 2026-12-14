@@ -1,0 +1,38 @@
+# TALA Health
+
+AI-assisted analysis of medical images for hospitals in the DR Congo. The first module is **breast cancer
+detection on mammograms**: a cancer score and a heatmap per view, and a verdict per breast. Cervix and prostate
+modules are planned.
+
+> **Research use, internal only.** The current detector (Mammo-CLIP) has a non-commercial licence, and its
+> results are not a diagnosis. See [docs/licences.md](docs/licences.md).
+
+## Quick start
+
+```bash
+make setup    # third-party code + backend environment (then the weights: docs/setup.md)
+make run      # http://127.0.0.1:8000
+make test
+```
+
+## How good is it?
+
+Measured on all 2,601 breasts of CMMD (1,775 Chinese patients, biopsy-confirmed), with the threshold set so that 10% of
+breasts with no finding are flagged:
+
+| | |
+|---|---|
+| AUC, cancer vs no finding | 0.76 (95% CI 0.74–0.78) |
+| AUC, cancer vs benign lesion | 0.74 (0.71–0.76) |
+| Cancers flagged | 50% |
+| Benign lesions flagged | 12% |
+
+It has never been tested on African patients. Full card: `backend/config/models/mammo_clip_cancer.json`. How to
+reproduce it: [research/README.md](research/README.md).
+
+## Documentation
+
+- [docs/architecture.md](docs/architecture.md): layout, DDD-lite design, request flow, API, adding an exam type
+- [docs/setup.md](docs/setup.md): environment, weights, data
+- [docs/licences.md](docs/licences.md): what may be used commercially
+- [research/README.md](research/README.md): evaluation and model experiments

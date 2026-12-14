@@ -1,0 +1,40 @@
+# TALA Health — common tasks. Run `make help`.
+PY := backend/.venv/bin/python
+HOST ?= 127.0.0.1
+PORT ?= 8000
+# uv runs the project environment in backend/.venv; ignore any other virtualenv active in the shell.
+unexport VIRTUAL_ENV
+
+.PHONY: help setup run test test-model lint format cmmd-data evaluate demo-cases
+
+help:  ## List tasks
+	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
+
+setup:  ## Fetch third-party code and create the backend environment (weights: see docs/setup.md)
+	./scripts/fetch_third_party.sh
+	cd backend && uv sync --extra research
+
+run:  ## Start the app on http://$(HOST):$(PORT) (HOST=0.0.0.0 to share on the network)
+	cd backend && uv run --frozen uvicorn tala.api.app:create_app --factory --host $(HOST) --port $(PORT)
+
+test:  ## Fast tests (domain, use cases, HTTP) with fake models
+	cd backend && uv run --frozen pytest -q -m "not model"
+
+test-model:  ## Slow test: the real model on the demo cases
+	cd backend && uv run --frozen pytest -q -m model
+
+lint:  ## Static checks
+	cd backend && uv run --frozen ruff check src tests ../research
+
+format:  ## Auto-format
+	cd backend && uv run --frozen ruff check --fix src tests ../research && uv run --frozen ruff format src tests ../research
+
+cmmd-data:  ## Download all of CMMD (~23 GB) and score every image once (~1.5 h)
+	$(PY) research/cmmd/fetch_extended.py
+	$(PY) research/cmmd/extract_features.py
+
+evaluate:  ## Measure on all of CMMD and rewrite the model card (backend/config/models)
+	$(PY) research/cmmd/evaluate.py
+
+demo-cases:  ## Rebuild artifacts/demo_cases from the evaluation
+	$(PY) research/cmmd/build_demo_cases.py
