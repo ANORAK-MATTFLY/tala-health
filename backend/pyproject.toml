@@ -29,6 +29,14 @@ dev = ["pytest>=8", "httpx>=0.27", "ruff>=0.8"]
 
 [tool.uv.sources]
 mammofm = { path = "../third_party/Mammo-FM" }
+# On Linux (CI, Docker, servers without a GPU) use PyTorch's CPU-only build: it avoids ~2 GB of CUDA libraries.
+# macOS keeps the regular build, which includes Apple GPU (MPS) support.
+torch = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux'" }]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
 
 [build-system]
 requires = ["hatchling"]

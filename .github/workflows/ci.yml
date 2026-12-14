@@ -1,0 +1,45 @@
+# CI: run the test suite on every push and pull request.
+# Real-model tests need the weights, which are not in git, so only the fast tests (fake models) run here.
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache third-party code
+        uses: actions/cache@v4
+        with:
+          path: third_party
+          key: third-party-${{ hashFiles('scripts/fetch_third_party.sh') }}
+
+      - name: Fetch third-party code (pinned commits)
+        run: scripts/fetch_third_party.sh Mammo-FM
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.10.4"
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+
+      - name: Install dependencies (from uv.lock)
+        working-directory: backend
+        run: uv sync --frozen
+
+      - name: Tests
+        run: make test

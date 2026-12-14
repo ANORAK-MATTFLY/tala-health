@@ -15,6 +15,9 @@ make run      # http://127.0.0.1:8000
 make test
 ```
 
+CI (`.github/workflows/ci.yml`) runs the tests on every push and pull request. The tests that need the real model
+weights (`make test-model`) run locally only, because the weights are not in git.
+
 ## How good is it?
 
 Measured on all 2,601 breasts of CMMD (1,775 Chinese patients, biopsy-confirmed), with the threshold set so that 10% of
