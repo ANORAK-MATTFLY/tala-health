@@ -15,7 +15,8 @@ tala-health/
 │   │   ├── api/             HTTP: FastAPI app, routes, response schemas, presenters; composition root
 │   │   └── shared/          Settings (TALA_* environment variables)
 │   └── tests/               unit/ (domain, use cases), api/ (HTTP with fakes), integration/ (real model)
-├── frontend/                Static French UI: index.html, css/, js/, assets/
+├── client/                  Flutter desktop app (Windows, macOS) that clinicians install; talks to the API
+├── frontend/                Web version of the same UI, served by the backend. Static French UI: index.html, css/, js/, assets/
 ├── research/                Evaluation and experiments; never imported by the backend
 ├── docs/                    This file, setup, licences, model notes
 ├── scripts/                 Repository tooling (fetch third-party code)

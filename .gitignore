@@ -14,3 +14,21 @@ __pycache__/
 .DS_Store
 .idea/
 .vscode/
+
+# Never commit, wherever they are saved: patient images, model weights, secrets and signing certificates
+*.dcm
+*.dicom
+*.pth
+*.pt
+*.safetensors
+.env
+.env.*
+!.env.example
+*.p12
+*.pfx
+*.p8
+*.pem
+*.key
+*.cer
+*.mobileprovision
+*.provisionprofile

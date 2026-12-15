@@ -13,9 +13,11 @@ modules are planned.
 make setup    # third-party code + backend environment (then the weights: docs/setup.md)
 make run      # http://127.0.0.1:8000
 make test
+make client-run   # the desktop app (Flutter), with the server running
 ```
 
-CI (`.github/workflows/ci.yml`) runs the tests on every push and pull request. The tests that need the real model
+CI (`.github/workflows/ci.yml`) runs the tests on every push and pull request. `installers.yml` builds the
+Windows and macOS installers (see [client/README.md](client/README.md)). The tests that need the real model
 weights (`make test-model`) run locally only, because the weights are not in git.
 
 ## How good is it?
@@ -36,6 +38,7 @@ reproduce it: [research/README.md](research/README.md).
 ## Documentation
 
 - [docs/architecture.md](docs/architecture.md): layout, DDD-lite design, request flow, API, adding an exam type
+- [client/README.md](client/README.md): the desktop app, its installers, connecting it to a server
 - [docs/setup.md](docs/setup.md): environment, weights, data
 - [docs/licences.md](docs/licences.md): what may be used commercially
 - [research/README.md](research/README.md): evaluation and model experiments

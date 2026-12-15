@@ -1,0 +1,155 @@
+# Build the desktop client's installers for Windows and macOS, after the tests pass.
+#   - client changed on master, or started by hand (Actions > Installers > Run workflow): downloadable from the run
+#     page for 30 days
+#   - version tag (git tag v1.2.0 && git push origin v1.2.0): also attached to a GitHub release
+# The installers are not signed yet: see client/README.md.
+name: Installers
+
+on:
+  push:
+    branches: [master]
+    tags: ["v*"]
+    paths: # does not apply to tags
+      - "client/**"
+      - ".github/workflows/installers.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  FLUTTER_VERSION: "3.47.9"
+
+jobs:
+  tests:
+    uses: ./.github/workflows/ci.yml
+
+  windows:
+    name: Windows installer
+    needs: tests
+    runs-on: windows-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: client
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+
+      - name: Version (from the tag, else from pubspec.yaml)
+        run: |
+          $version = if ($env:GITHUB_REF -like "refs/tags/v*") { $env:GITHUB_REF_NAME.Substring(1) }
+                     else { (Select-String -Path pubspec.yaml -Pattern "^version: ([^+]+)").Matches[0].Groups[1].Value }
+          if ($version -notmatch "^\d+\.\d+\.\d+$") { throw "Version must look like 1.2.3, got '$version'" }
+          "VERSION=$version" >> $env:GITHUB_ENV
+
+      - name: Build
+        run: flutter build windows --release --build-name=$env:VERSION --build-number=$env:GITHUB_RUN_NUMBER
+
+      - name: Add the Visual C++ runtime (missing on many PCs)
+        run: |
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -property installationPath
+          $crt = Get-ChildItem "$vs\VC\Redist\MSVC\*\x64\Microsoft.VC*.CRT" -Directory | Sort-Object FullName | Select-Object -Last 1
+          if (-not $crt) { throw "Visual C++ runtime not found" }
+          foreach ($dll in "msvcp140.dll", "vcruntime140.dll", "vcruntime140_1.dll") {
+            Copy-Item "$crt\$dll" build\windows\x64\runner\Release -ErrorAction Stop
+          }
+
+      - name: Build the installer
+        run: |
+          choco install innosetup --yes --no-progress
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DAppVersion=$env:VERSION" installer\windows.iss
+          if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed" }
+
+      - name: Check that it installs and starts
+        run: |
+          $dir = "$env:RUNNER_TEMP\tala"
+          $setup = Start-Process build\installer\TALA-Health-Setup.exe -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/DIR=$dir" -Wait -PassThru
+          if ($setup.ExitCode -ne 0) { throw "Installer exited with $($setup.ExitCode)" }
+          $app = Start-Process "$dir\tala_health.exe" -PassThru
+          Start-Sleep -Seconds 10
+          if ($app.HasExited) { throw "The app stopped on its own (exit code $($app.ExitCode))" }
+          Stop-Process $app
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TALA-Health-Windows
+          path: client/build/installer/TALA-Health-Setup.exe
+          if-no-files-found: error
+          retention-days: 30
+
+  macos:
+    name: macOS installer
+    needs: tests
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+
+      - name: Version (from the tag, else from pubspec.yaml)
+        run: |
+          case "$GITHUB_REF" in
+            refs/tags/v*) version="${GITHUB_REF_NAME#v}" ;;
+            *) version="$(sed -n 's/^version: \([^+]*\).*/\1/p' client/pubspec.yaml)" ;;
+          esac
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Version must look like 1.2.3, got '$version'"; exit 1; }
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+
+      - name: Build the installer
+        run: make client-dmg FLUTTER_BUILD_ARGS="--build-name=$VERSION --build-number=$GITHUB_RUN_NUMBER"
+
+      - name: Check that it opens and starts
+        run: |
+          hdiutil attach -quiet -nobrowse -mountpoint "$RUNNER_TEMP/dmg" client/build/TALA-Health.dmg
+          ditto "$RUNNER_TEMP/dmg/TALA Health.app" "$RUNNER_TEMP/TALA Health.app"
+          hdiutil detach -quiet "$RUNNER_TEMP/dmg"
+          codesign --verify --deep --strict "$RUNNER_TEMP/TALA Health.app"
+          "$RUNNER_TEMP/TALA Health.app/Contents/MacOS/tala_health" &
+          pid=$!
+          sleep 10
+          kill -0 "$pid" || { echo "The app stopped on its own"; exit 1; }
+          kill "$pid"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TALA-Health-macOS
+          path: client/build/TALA-Health.dmg
+          if-no-files-found: error
+          retention-days: 30
+
+  release:
+    name: GitHub release
+    needs: [windows, macos]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: installers
+          merge-multiple: true
+
+      - name: Attach both installers to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --verify-tag --title "TALA Health $GITHUB_REF_NAME" --generate-notes
+          gh release upload "$GITHUB_REF_NAME" installers/* --clobber

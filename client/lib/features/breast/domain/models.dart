@@ -1,0 +1,175 @@
+/// Results of a breast analysis, as returned by the TALA server (backend/src/tala/api/schemas.py).
+library;
+
+import 'dart:convert';
+import 'dart:typed_data';
+
+double _d(Object? v) => (v as num?)?.toDouble() ?? 0;
+double? _dn(Object? v) => (v as num?)?.toDouble();
+
+/// "data:image/png;base64,..." -> bytes.
+Uint8List decodeDataUrl(String url) => base64Decode(url.substring(url.indexOf(',') + 1));
+
+class ViewResult {
+  ViewResult({
+    required this.name,
+    required this.view,
+    required this.side,
+    required this.kind,
+    required this.warnings,
+    required this.cancer,
+    required this.mass,
+    required this.calcification,
+    required this.cancerRateInStudy,
+    required this.image,
+    required this.overlay,
+  });
+
+  factory ViewResult.fromJson(Map<String, dynamic> j) => ViewResult(
+        name: j['name'] as String,
+        view: j['view'] as String? ?? '',
+        side: j['side'] as String? ?? '',
+        kind: j['kind'] as String? ?? 'dicom',
+        warnings: List<String>.from(j['warnings'] as List? ?? const []),
+        cancer: _d(j['cancer']),
+        mass: _d(j['mass']),
+        calcification: _d(j['calcification']),
+        cancerRateInStudy: _dn(j['cancer_rate_in_study']),
+        image: decodeDataUrl(j['image'] as String),
+        overlay: decodeDataUrl(j['overlay'] as String),
+      );
+
+  final String name, view, side, kind;
+  final List<String> warnings;
+  final double cancer, mass, calcification;
+  final double? cancerRateInStudy;
+  final Uint8List image, overlay;
+}
+
+class BreastResult {
+  BreastResult({
+    required this.side,
+    required this.views,
+    required this.score,
+    required this.flagged,
+    required this.names,
+    required this.cancerRateInStudy,
+  });
+
+  factory BreastResult.fromJson(Map<String, dynamic> j) => BreastResult(
+        side: j['side'] as String? ?? '',
+        views: (j['views'] as num).toInt(),
+        score: _d(j['score']),
+        flagged: j['flagged'] as bool,
+        names: List<String>.from(j['names'] as List? ?? const []),
+        cancerRateInStudy: _dn(j['cancer_rate_in_study']),
+      );
+
+  final String side;
+  final int views;
+  final double score;
+  final bool flagged;
+  final List<String> names;
+  final double? cancerRateInStudy;
+}
+
+/// How the model performed in its evaluation: drives every "sur 100" figure in the interface.
+class Evaluation {
+  Evaluation({
+    required this.threshold,
+    required this.sensitivity,
+    required this.specificity,
+    required this.flaggedBenign,
+    required this.aucVsNormal,
+    required this.aucVsBenign,
+    required this.dataset,
+    required this.counts,
+    required this.studyPrevalence,
+  });
+
+  factory Evaluation.fromJson(Map<String, dynamic> j) => Evaluation(
+        threshold: _d(j['threshold']),
+        sensitivity: _d(j['sensitivity']),
+        specificity: _d(j['specificity']),
+        flaggedBenign: _d(j['flagged_benign']),
+        aucVsNormal: _d(j['auc_malignant_vs_normal']),
+        aucVsBenign: _d(j['auc_malignant_vs_benign']),
+        dataset: j['dataset'] as String? ?? '',
+        counts: (j['n'] as Map? ?? const {}).map((k, v) => MapEntry(k as String, (v as num).toInt())),
+        studyPrevalence: _dn(j['study_prevalence']),
+      );
+
+  final double threshold, sensitivity, specificity, flaggedBenign, aucVsNormal, aucVsBenign;
+  final String dataset;
+  final Map<String, int> counts;
+  final double? studyPrevalence;
+
+  int get totalBreasts => counts.values.fold(0, (a, b) => a + b);
+}
+
+class Truth {
+  Truth({required this.label, required this.side, required this.age, required this.abnormality});
+
+  factory Truth.fromJson(Map<String, dynamic> j) => Truth(
+        label: j['label'] as String,
+        side: j['side'] as String,
+        age: (j['age'] as num).toInt(),
+        abnormality: j['abnormality'] as String? ?? '',
+      );
+
+  final String label, side, abnormality;
+  final int age;
+
+  bool get isCancer => label == 'Malignant';
+}
+
+class DemoCase {
+  DemoCase({required this.id, required this.title, required this.subtitle, required this.source, this.truth});
+
+  factory DemoCase.fromJson(Map<String, dynamic> j) => DemoCase(
+        id: j['id'] as String,
+        title: j['title'] as String,
+        subtitle: j['subtitle'] as String? ?? '',
+        source: j['source'] as String? ?? '',
+        truth: j['truth'] == null ? null : Truth.fromJson(j['truth'] as Map<String, dynamic>),
+      );
+
+  final String id, title, subtitle, source;
+  final Truth? truth;
+}
+
+class FileProblem {
+  FileProblem(this.name, this.problem);
+
+  factory FileProblem.fromJson(Map<String, dynamic> j) =>
+      FileProblem(j['name'] as String? ?? '', j['problem'] as String? ?? '');
+
+  final String name, problem;
+}
+
+class Analysis {
+  Analysis({
+    required this.views,
+    required this.breasts,
+    required this.problems,
+    required this.evaluation,
+    required this.model,
+    this.demoCase,
+  });
+
+  factory Analysis.fromJson(Map<String, dynamic> j) => Analysis(
+        views: [for (final r in j['results'] as List) ViewResult.fromJson(r as Map<String, dynamic>)],
+        breasts: [for (final b in j['breasts'] as List) BreastResult.fromJson(b as Map<String, dynamic>)],
+        problems: [for (final p in j['problems'] as List? ?? const []) FileProblem.fromJson(p as Map<String, dynamic>)],
+        evaluation: Evaluation.fromJson(j['evaluation'] as Map<String, dynamic>),
+        model: j['model'] as String? ?? '',
+        demoCase: j['case'] == null ? null : DemoCase.fromJson(j['case'] as Map<String, dynamic>),
+      );
+
+  final List<ViewResult> views;
+  final List<BreastResult> breasts;
+  final List<FileProblem> problems;
+  final Evaluation evaluation;
+  final String model;
+  final DemoCase? demoCase;
+}

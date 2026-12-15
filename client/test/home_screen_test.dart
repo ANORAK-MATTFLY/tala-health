@@ -1,0 +1,72 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:tala_health/core/settings.dart';
+import 'package:tala_health/features/breast/data/tala_api.dart';
+import 'package:tala_health/features/breast/presentation/analysis_controller.dart';
+import 'package:tala_health/main.dart';
+
+import 'fixtures.dart';
+
+Future<void> pumpApp(WidgetTester tester, http.Client client, {Size size = const Size(1200, 900)}) async {
+  tester.view.physicalSize = size;
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  SharedPreferences.setMockInitialValues({});
+  final settings = await ServerSettings.load();
+  await tester.pumpWidget(
+    TalaApp(settings: settings, controller: AnalysisController(TalaApi(settings.url, client: client))),
+  );
+  await tester.pumpAndSettle();
+}
+
+Future<void> runCaseA(WidgetTester tester) async {
+  await tester.ensureVisible(find.text('Cas A'));
+  await tester.tap(find.text('Cas A'));
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  testWidgets('a caught cancer: verdict, percentage with its warning, and the real diagnosis', (tester) async {
+    await pumpApp(tester, fakeServer(analysisJson(truth: 'Malignant')));
+    await runCaseA(tester);
+    expect(find.textContaining('Image suspecte'), findsOneWidget);
+    expect(find.text('85 %'), findsWidgets);
+    expect(find.textContaining('Dans cette étude, 1 sein sur 2 avait un cancer'), findsOneWidget);
+    expect(find.textContaining('a bien signalé ce cancer'), findsOneWidget);
+  });
+
+  testWidgets('a missed cancer: never reads as an all-clear', (tester) async {
+    await pumpApp(tester, fakeServer(analysisJson(score: 0.161, flagged: false, rate: 0.4, truth: 'Malignant')));
+    await runCaseA(tester);
+    expect(find.textContaining('Pas de signe suspect détecté'), findsOneWidget);
+    expect(find.textContaining("Cela n'exclut pas un cancer", findRichText: true), findsOneWidget);
+    expect(find.textContaining("n'a pas signalé ce cancer"), findsOneWidget);
+  });
+
+  testWidgets('server down: says so and offers to retry or change the address', (tester) async {
+    await pumpApp(tester, MockClient((_) async => throw http.ClientException('refused')));
+    expect(find.textContaining('Impossible de joindre le serveur TALA'), findsOneWidget);
+    expect(find.text('Réessayer'), findsOneWidget);
+    await tester.ensureVisible(find.text("Changer l'adresse du serveur"));
+    await tester.tap(find.text("Changer l'adresse du serveur"));
+    await tester.pumpAndSettle();
+    expect(find.text('Adresse du serveur TALA'), findsOneWidget);
+  });
+
+  testWidgets('other exam types are marked as coming soon', (tester) async {
+    await pumpApp(tester, fakeServer(analysisJson()));
+    await tester.tap(find.text('Prostate'));
+    await tester.pumpAndSettle();
+    expect(find.text('Bientôt disponible'), findsOneWidget);
+    expect(find.text('Importer une mammographie'), findsNothing);
+  });
+
+  testWidgets('lays out in a narrow window', (tester) async {
+    await pumpApp(tester, fakeServer(analysisJson(truth: 'Malignant')), size: const Size(480, 800));
+    await runCaseA(tester);
+    expect(tester.takeException(), isNull);
+  });
+}

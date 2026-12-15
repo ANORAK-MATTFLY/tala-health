@@ -1,0 +1,45 @@
+import 'dart:convert';
+
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+
+// A 1x1 PNG.
+const _png =
+    'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+
+/// Same shape as backend/src/tala/api/schemas.py (AnalysisOut).
+Map<String, dynamic> analysisJson({double score = 0.783, bool flagged = true, double rate = 0.87, String? truth}) => {
+      'results': [
+        {
+          'name': 'vue_1.dcm', 'view': 'R', 'side': 'R', 'kind': 'dicom', 'warnings': <String>[],
+          'cancer': score, 'mass': 0.2, 'calcification': 0.1, 'cancer_rate_in_study': rate,
+          'image': _png, 'overlay': _png,
+        },
+      ],
+      'breasts': [
+        {'side': 'R', 'views': 1, 'score': score, 'flagged': flagged, 'names': ['vue_1.dcm'], 'cancer_rate_in_study': rate},
+      ],
+      'problems': <Map<String, String>>[],
+      'evaluation': {
+        'threshold': 0.4235, 'sensitivity': 0.4992, 'specificity': 0.9, 'flagged_benign': 0.1187,
+        'auc_malignant_vs_normal': 0.7559, 'auc_malignant_vs_benign': 0.7368, 'dataset': 'CMMD',
+        'n': {'Malignant': 1316, 'Benign': 556, 'Normal': 729}, 'study_prevalence': 0.506,
+      },
+      'model': 'fake',
+      'case': truth == null
+          ? null
+          : {
+              'id': 'A', 'title': 'Cas A', 'subtitle': 'Sein droit', 'source': 'CMMD', 'selection': '',
+              'truth': {'label': truth, 'side': 'R', 'age': 39, 'abnormality': 'mass'},
+            },
+    };
+
+http.Response json(Object body, [int status = 200]) =>
+    http.Response.bytes(utf8.encode(jsonEncode(body)), status, headers: {'content-type': 'application/json'});
+
+const casesJson = [
+  {'id': 'A', 'title': 'Cas A', 'subtitle': 'Sein droit · 39 ans', 'source': 'CMMD', 'selection': ''},
+];
+
+MockClient fakeServer(Map<String, dynamic> analysis) => MockClient((req) async =>
+    req.url.path.endsWith('/analyses') ? json(analysis) : json(casesJson));

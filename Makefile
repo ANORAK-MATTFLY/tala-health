@@ -5,7 +5,7 @@ PORT ?= 8000
 # uv runs the project environment in backend/.venv; ignore any other virtualenv active in the shell.
 unexport VIRTUAL_ENV
 
-.PHONY: help setup run test test-model lint format cmmd-data evaluate demo-cases
+.PHONY: help setup run test test-model lint format cmmd-data evaluate demo-cases client-run client-test client-dmg
 
 help:  ## List tasks
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
@@ -38,3 +38,16 @@ evaluate:  ## Measure on all of CMMD and rewrite the model card (backend/config/
 
 demo-cases:  ## Rebuild artifacts/demo_cases from the evaluation
 	$(PY) research/cmmd/build_demo_cases.py
+
+client-run:  ## Start the desktop app (macOS) in development mode; the server must be running (make run)
+	cd client && flutter run -d macos
+
+client-test:  ## Desktop app tests, with a fake server
+	cd client && flutter analyze && flutter test
+
+client-dmg:  ## Build the macOS installer: client/build/TALA-Health.dmg
+	cd client && flutter build macos --release $(FLUTTER_BUILD_ARGS)
+	rm -rf client/build/dmg client/build/TALA-Health.dmg && mkdir -p client/build/dmg
+	ditto client/build/macos/Build/Products/Release/tala_health.app "client/build/dmg/TALA Health.app"
+	ln -s /Applications client/build/dmg/Applications
+	hdiutil create -quiet -volname "TALA Health" -srcfolder client/build/dmg -format UDZO client/build/TALA-Health.dmg
