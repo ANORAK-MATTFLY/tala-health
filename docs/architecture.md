@@ -19,6 +19,7 @@ tala-health/
 ├── client/                  Flutter desktop app (Windows, macOS) that clinicians install; talks to the API
 ├── packaging/               Turns the server into a program without Python (PyInstaller), put inside the desktop app
 ├── research/                Evaluation and experiments; never imported by the backend
+├── samples/                 Two public mammography exams (4 views each) to try the app
 ├── docs/                    This file, setup, licences, model notes
 ├── scripts/                 Repository tooling (fetch third-party code)
 ├── third_party/   (ignored) Upstream research repos, pinned by scripts/fetch_third_party.sh

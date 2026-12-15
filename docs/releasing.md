@@ -74,3 +74,17 @@ replace the app in Applications. Going back to an older version is not tested: i
 
 Newest first. Added after each release is verified.
 
+### v1.0.0 (2026-12-15)
+
+First release. Commit `d3ce1cb`, [release page](https://github.com/ANORAK-MATTFLY/tala-health/releases/tag/v1.0.0), built in
+17 minutes.
+
+- The installer contains the app, the server and the model: nothing else to install, no internet needed.
+- Hospital accounts with a 4-digit PIN, created in the app at the first start.
+- The analysis runs on the computer itself (default) or on a hospital server, chosen under Réglages.
+- DICOM files can be read on Windows.
+
+Known limits: not signed, no demo cases, no JPEG Lossless or JPEG-LS DICOMs, and the connection to a hospital server is not
+encrypted.
+
+Tested on a real computer: not yet with these files. GitHub's checks passed on Windows and macOS.

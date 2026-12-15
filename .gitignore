@@ -27,6 +27,8 @@ __pycache__/
 # Never commit, wherever they are saved: patient images, model weights, secrets and signing certificates
 *.dcm
 *.dicom
+# ...except these public, de-identified ones (samples/README.md)
+!/samples/mammograms/*/*.dcm
 *.pth
 *.pt
 *.safetensors

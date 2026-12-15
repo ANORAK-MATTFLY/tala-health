@@ -42,6 +42,7 @@ reproduce it: [research/README.md](research/README.md).
 
 - [docs/architecture.md](docs/architecture.md): layout, DDD-lite design, request flow, API, adding an exam type
 - [client/README.md](client/README.md): the desktop app, its installers, connecting it to a server
+- [samples/](samples/README.md): two complete mammography exams to try or demonstrate the app
 - [docs/setup.md](docs/setup.md): environment, weights, data
 - [docs/releasing.md](docs/releasing.md): publishing a version, what to check, history of releases
 - [docs/licences.md](docs/licences.md): what may be used commercially
