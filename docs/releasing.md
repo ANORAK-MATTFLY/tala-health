@@ -1,0 +1,76 @@
+# Releasing
+
+How a version of TALA Health is built, published and recorded. The quickest way is to ask Claude Code to "publish a new
+version" (`/release`): it follows this page, asks before publishing, and updates the [history](#history) afterwards.
+
+## What a release is
+
+A git tag `vX.Y.Z` and a GitHub release of the same name, holding two files that work without internet:
+
+| File | For |
+|---|---|
+| `TALA-Health-Setup.exe` | Windows 10 or 11, 64-bit |
+| `TALA-Health.dmg` | macOS 14 or later, Apple Silicon |
+
+Each contains the app, the server and the model. The repository is private, so only people with access to it see releases.
+
+## What GitHub does
+
+`.github/workflows/installers.yml`:
+
+| You | It builds and checks both installers, then |
+|---|---|
+| Push to `master` a change to the app, the server, `packaging/`, `scripts/` or the workflow | keeps them 30 days on the run's page. **"GitHub release" is skipped: this is normal** |
+| Start it by hand (Actions > Installers > Run workflow) | same |
+| Push a tag `vX.Y.Z` | attaches them to a GitHub release, kept until someone deletes it |
+
+The checks: the automated tests pass; the packaged server analyses a test image, on each system; the installed app starts its
+server, which stops with it. The real model's accuracy is not measured there (`make test-model` and
+[research/README.md](../research/README.md), on a computer that has the data).
+
+## Publish a version
+
+1. **`master` is ready**: everything is committed and pushed, and the latest Installers run succeeded.
+2. **Choose the number** `X.Y.Z`: raise Z for fixes, Y for new features, X when hospitals must do something to update. The
+   tag sets the installers' version; `client/pubspec.yaml` only sets the version of those built without a tag.
+3. **Tag**, pushing only this tag:
+   ```bash
+   git tag v1.2.3 && git push origin v1.2.3
+   ```
+4. **Wait** 10 to 30 minutes: `gh run list --workflow installers.yml --limit 1`. macOS machines can take long to be free.
+5. **Check** that the release has both files: `gh release view v1.2.3`.
+6. **Try the Windows installer on a real PC**: install, create an account, analyse a DICOM. GitHub's check uses a clean
+   machine, without a hospital's antivirus or old hardware.
+7. **Add it to the [history](#history)**.
+
+## When it fails
+
+`gh run view <run id> --log-failed` shows why.
+
+| | Do |
+|---|---|
+| No machine available, network error | `gh run rerun <run id> --failed` |
+| The code or the workflow must change | Fix it on `master`, and publish the next number. Do not move a pushed tag: two different versions would have the same name |
+| A release must be withdrawn | Publish a fixed version, and say so in the old one's notes. Deleting it does not remove it from computers where it is installed |
+
+## Before giving an installer to someone
+
+- **Licence.** It contains Mammo-CLIP (non-commercial). Not to a hospital or a client until BatmanLab agrees:
+  [licences.md](licences.md).
+- **Not signed.** Windows SmartScreen shows a warning; macOS blocks the app on other Macs. Needed: a Windows code-signing
+  certificate, and an Apple Developer ID with notarisation. `packaging/add_server_to_macos_app.sh` already takes
+  `CODESIGN_IDENTITY`; notarisation and the Windows signature remain to be added to the workflow.
+- **No demo cases** in GitHub's installers: their images are not in git. `make client-dmg` builds a macOS one with them.
+- **Compressed DICOMs.** JPEG Lossless and JPEG-LS files cannot be read yet, and hospital archives often use them.
+
+Installing it, where accounts and logs are, forgotten PINs: [client/README.md](../client/README.md).
+
+## Updating a hospital's computer
+
+There is no automatic update. Install the new version over the old one: the account and the settings are kept. On macOS,
+replace the app in Applications. Going back to an older version is not tested: its server may not read a newer database.
+
+## History
+
+Newest first. Added after each release is verified.
+

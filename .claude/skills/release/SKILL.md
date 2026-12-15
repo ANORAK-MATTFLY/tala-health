@@ -6,6 +6,8 @@ argument-hint: "[installers | 1.2.3]"
 
 # Installers and releases
 
+`docs/releasing.md` is the project's page on releasing: read it first. It has the reasons, the known limits and the history.
+
 `.github/workflows/installers.yml` builds both installers:
 
 - **Push to `master`** (when the app or the server changed), or a run started by hand: installers kept 30 days on the
@@ -41,6 +43,14 @@ successful run, or its files have expired: `gh workflow run installers.yml --ref
    `gh run list --workflow installers.yml --branch vX.Y.Z --limit 1 --json databaseId`, then
    `gh run watch <databaseId> --exit-status`.
 6. **Verify**: `gh release view vX.Y.Z --json url,assets` lists `TALA-Health-Setup.exe` and `TALA-Health.dmg`. Give the link.
+7. **Update `docs/releasing.md`**, only once the release is verified:
+   - add the version at the top of "History", in the form of the entries there: date, commit, link, changes that matter to
+     users, known limits, and what was tested on a real computer (say "not yet" rather than guess);
+   - correct anything on the page that this release made untrue (signing, demo cases, DICOM formats, systems, licence), and
+     add to "When it fails" any new problem met on the way.
+
+   Then show the change and offer to commit and push it. It comes after the tag, so it is not part of that version; a change
+   to docs alone does not start a build.
 
 **If it fails**: `gh run view <databaseId> --log-failed`. For a passing problem (no machine, network), use
 `gh run rerun <databaseId> --failed`. If the code needs a fix, publish it as the next version. Never move or delete a
@@ -51,4 +61,4 @@ pushed tag without asking.
 - **Licence**: do not give the installers to a hospital or a client before BatmanLab agrees (`docs/licences.md`). If that
   file says it is settled, drop this reminder.
 - They are not signed (warning on Windows, blocked on other Macs) and have no demo cases. `make client-dmg` builds a macOS
-  one with them. Check `client/README.md`: this may have changed.
+  one with them. Check `docs/releasing.md`: this may have changed.
