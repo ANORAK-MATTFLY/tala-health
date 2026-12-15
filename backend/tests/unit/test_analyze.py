@@ -1,8 +1,8 @@
 import pytest
 
 from tala.breast.application.analyze import AnalyzeMammograms, RunDemoCase
-from tala.breast.domain.errors import NothingToAnalyse, TooManyImages, UnknownDemoCase
-from tala.breast.domain.model import BiopsyResult
+from tala.breast.domain.errors import LabelsNeeded, NothingToAnalyse, TooManyImages, UnknownDemoCase
+from tala.breast.domain.model import BiopsyResult, Laterality, Outcome, View, ViewLabel
 from tests.fakes import FakeCatalog, FakeDecoder, FakeDetector, policy
 
 
@@ -49,3 +49,27 @@ def test_demo_case_report_carries_the_ground_truth(analyze):
 def test_unknown_demo_case(analyze):
     with pytest.raises(UnknownDemoCase):
         RunDemoCase(FakeCatalog(), analyze).execute("Z")
+
+
+def test_the_same_image_twice_is_not_two_views(analyze):
+    report = analyze.execute([("L1.dcm", b""), ("copy of L1.dcm", b"")])
+    assert [n for n, _ in report.problems] == ["copy of L1.dcm"]
+    assert report.verdicts[0].outcome is Outcome.INCOMPLETE
+
+
+def test_pictures_must_be_named_before_anything_is_analysed(analyze, detector, monkeypatch):
+    monkeypatch.setattr(detector, "assess", lambda m: pytest.fail("ran the model"))
+    with pytest.raises(LabelsNeeded) as err:
+        analyze.execute([("L1.dcm", b""), ("a.png", b""), ("bad.txt", b""), ("b.png", b"")])
+    assert err.value.images == [(1, "a.png"), (3, "b.png")]
+
+
+def test_named_pictures_of_one_breast_give_one_verdict(analyze):
+    labels = {0: ViewLabel(Laterality.RIGHT, View.CC), 1: ViewLabel(Laterality.RIGHT, View.MLO)}
+    [verdict] = analyze.execute([("a.png", b""), ("b.png", b"")], labels).verdicts
+    assert (verdict.laterality, verdict.outcome) == (Laterality.RIGHT, Outcome.NO_SIGN)
+
+
+def test_what_a_dicom_file_says_wins_over_a_label(analyze):
+    report = analyze.execute([("L1.dcm", b"")], {0: ViewLabel(Laterality.RIGHT, View.CC)})
+    assert report.verdicts[0].laterality is Laterality.LEFT

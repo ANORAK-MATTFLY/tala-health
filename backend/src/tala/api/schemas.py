@@ -23,6 +23,7 @@ class BreastResult(TypedDict):
     views: int
     score: float
     flagged: bool
+    outcome: str  # "suspicious", "no_sign" or "incomplete" (one view, nothing suspicious: not a result)
     names: list[str]
     cancer_rate_in_study: float | None  # share of breasts with a similar result that had cancer in the study
 
@@ -41,6 +42,7 @@ class Evaluation(TypedDict):
     auc_malignant_vs_benign: float
     dataset: str
     n: dict[str, int]
+    views_disagree: float | None  # share of cancers suspicious on one view only
     study_prevalence: float | None  # share of breasts with cancer in the evaluation study
 
 

@@ -63,6 +63,7 @@ def analysis(report: AnalysisReport) -> schemas.AnalysisOut:
         schemas.BreastResult(
             side=v.laterality.value if v.laterality else "",
             views=len(v.assessments), score=v.score, flagged=v.suspicious,
+            outcome=v.outcome.value,
             names=[a.mammogram.name for a in v.assessments], cancer_rate_in_study=v.cancer_rate_in_study,
         )
         for v in report.verdicts
@@ -82,6 +83,7 @@ def analysis(report: AnalysisReport) -> schemas.AnalysisOut:
             threshold=report.policy.threshold, sensitivity=perf.sensitivity, specificity=perf.specificity,
             flagged_benign=perf.benign_flagged, auc_malignant_vs_normal=perf.auc_cancer_vs_normal,
             auc_malignant_vs_benign=perf.auc_cancer_vs_benign, dataset=perf.dataset, n=perf.counts,
+            views_disagree=perf.views_disagree,
             study_prevalence=report.policy.calibration.prevalence if report.policy.calibration else None,
         ),
         model=report.model_name,

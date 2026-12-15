@@ -66,7 +66,7 @@ therefore shows up as a reviewed diff in the card, never as a constant edited in
 
 | Method and path | Purpose |
 |---|---|
-| `POST /api/breast/analyses` | Analyse 1–4 uploaded images (multipart `files`) |
+| `POST /api/breast/analyses` | Analyse 1–4 uploaded images (multipart `files`). Answers 422 with `labels_needed` when an image does not say which breast and view it shows: send it again with `labels`, e.g. `{"0": {"side": "R", "view": "CC"}}` (by position in `files`) |
 | `GET /api/breast/demo-cases` | List the confirmed demo cases |
 | `POST /api/breast/demo-cases/{id}/analyses` | Analyse one demo case; the response includes the biopsy result |
 | `GET /api/health` | Liveness |

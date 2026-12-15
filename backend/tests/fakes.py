@@ -1,6 +1,8 @@
 """Test doubles for the breast context's ports."""
 from __future__ import annotations
 
+import zlib
+
 import numpy as np
 
 from tala.breast.domain.errors import UnknownDemoCase, UnreadableImage
@@ -15,6 +17,7 @@ from tala.breast.domain.model import (
     PerformanceSummary,
     Probability,
     SourceFormat,
+    View,
 )
 
 PERFORMANCE = PerformanceSummary("test set", 0.78, 0.78, 0.47, 0.9, 0.11, {"Malignant": 1})
@@ -24,19 +27,22 @@ def policy(threshold: float = 0.5) -> AlertPolicy:
     return AlertPolicy(threshold, PERFORMANCE)
 
 
-def mammogram(name: str = "a.dcm", side: Laterality | None = Laterality.LEFT) -> Mammogram:
-    return Mammogram(name, np.zeros((16, 8), dtype=np.uint8), SourceFormat.DICOM, laterality=side)
+def mammogram(name: str = "a.dcm", side: Laterality | None = Laterality.LEFT, view: View | None = None) -> Mammogram:
+    return Mammogram(name, np.zeros((16, 8), dtype=np.uint8), SourceFormat.DICOM, laterality=side, view=view)
 
 
 class FakeDecoder:
-    """Names encode the side: 'L*.dcm' left, 'R*.dcm' right, '*.png' unknown, 'bad*' unreadable."""
+    """Names encode the side: 'L*.dcm' left, 'R*.dcm' right, '*.png' unknown, 'bad*' unreadable. 'CC' or 'MLO' in the
+    name gives the view. The pixels depend on the name, and 'copy of X' has those of X."""
 
     def decode(self, name: str, data: bytes) -> Mammogram:
         if name.startswith("bad"):
             raise UnreadableImage("illisible")
         side = {"L": Laterality.LEFT, "R": Laterality.RIGHT}.get(name[0]) if name.endswith(".dcm") else None
         fmt = SourceFormat.DICOM if name.endswith(".dcm") else SourceFormat.PICTURE
-        return Mammogram(name, np.full((16, 8), 100, dtype=np.uint8), fmt, laterality=side)
+        view = next((v for v in View if v.value in name), None)
+        pixels = np.full((16, 8), zlib.crc32(name.removeprefix("copy of ").encode()) % 256, dtype=np.uint8)
+        return Mammogram(name, pixels, fmt, laterality=side, view=view)
 
 
 class FakeDetector:

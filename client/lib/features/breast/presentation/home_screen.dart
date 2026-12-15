@@ -8,6 +8,7 @@ import '../data/tala_api.dart';
 import '../domain/models.dart';
 import 'analysis_controller.dart';
 import 'widgets/dialogs.dart';
+import 'widgets/label_dialog.dart';
 import 'widgets/results.dart';
 
 /// Exam types shown as tabs. Only breast has a model today.
@@ -45,15 +46,27 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
-    controller.addListener(_scrollToOutcome);
+    controller.addListener(_onChange);
     controller.loadCases();
   }
 
   @override
   void dispose() {
-    controller.removeListener(_scrollToOutcome);
+    controller.removeListener(_onChange);
     _scroll.dispose();
     super.dispose();
+  }
+
+  bool _asking = false;
+
+  Future<void> _onChange() async {
+    _scrollToOutcome();
+    if (controller.toLabel.isEmpty || controller.busy || _asking) return;
+    _asking = true;
+    final labels = await showLabelDialog(context, controller.files, controller.toLabel);
+    _asking = false;
+    if (!mounted) return;
+    labels == null ? controller.clear() : await controller.submitLabels(labels);
   }
 
   void _scrollToOutcome() {
@@ -70,13 +83,13 @@ class _HomeScreenState extends State<HomeScreen> {
         }
       });
 
-  Future<void> _upload(List<XFile> files) async {
+  Future<void> _upload(List<XFile> files, {bool add = false}) async {
     if (files.isEmpty || kind != ExamKind.breast || controller.busy) return;
-    await controller.analyzeFiles(files);
+    await controller.analyzeFiles(files, add: add);
   }
 
   // No type filter: many DICOM exports have no file extension. The server says which files it cannot read.
-  Future<void> _pick() async => _upload(await openFiles(confirmButtonText: 'Analyser'));
+  Future<void> _pick({bool add = false}) async => _upload(await openFiles(confirmButtonText: 'Analyser'), add: add);
 
   Future<void> _openSettings() async {
     if (await showSettingsDialog(context, widget.settings)) controller.api = TalaApi(widget.settings.url);
@@ -225,7 +238,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 FilledButton(onPressed: enabled ? _pick : null, child: const Text('Importer une mammographie')),
                 const SizedBox(height: 12),
                 Text(
-                  '1 à 4 images (CC ou MLO, un ou deux seins). DICOM de préférence ; PNG et JPEG acceptés mais non validés.',
+                  'Les deux vues de chaque sein (CC et MLO), soit 4 images pour un examen complet. DICOM de préférence ; PNG et JPEG acceptés mais non validés.',
                   textAlign: TextAlign.center,
                   style: TextStyle(fontSize: 13, color: c.text2),
                 ),
@@ -317,6 +330,19 @@ class _HomeScreenState extends State<HomeScreen> {
           title: "Résultat de l'analyse",
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             for (final b in result.breasts) BreastVerdict(breast: b, evaluation: result.evaluation),
+            if (controller.canAddViews && result.breasts.any((b) => b.views < 2))
+              Padding(
+                padding: const EdgeInsets.only(bottom: 14),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: FilledButton.icon(
+                    onPressed: controller.busy ? null : () => _pick(add: true),
+                    icon: const Icon(Icons.add_photo_alternate_outlined),
+                    label: const Text('Ajouter une vue à cet examen'),
+                  ),
+                ),
+              ),
+            MissingBreastNotice(breasts: result.breasts),
           ]),
         ),
         if (result.demoCase?.truth != null) ...[

@@ -23,6 +23,27 @@ def _is_dicom(name: str, data: bytes) -> bool:
     return (len(data) > 132 and data[128:132] == b"DICM") or name.lower().endswith((".dcm", ".dicom"))
 
 
+# Ordinary X-ray and scanned-film labels: old mammography units sometimes use them, or leave the label empty.
+VAGUE_MODALITIES = {"", "CR", "DX", "RG", "OT", "SC"}
+EXAM_NAMES = {"CT": "un scanner", "MR": "une IRM", "US": "une échographie", "PT": "une TEP", "NM": "une scintigraphie"}
+NO_LABEL_WARNING = "Ce fichier DICOM n'indique pas qu'il s'agit d'une mammographie. Vérifiez que c'est la bonne image."
+
+
+def _check_exam_type(header: pydicom.Dataset) -> tuple[str, ...]:
+    """Refuse what is labelled as another exam; return a warning when the label does not settle it."""
+    modality = str(header.get("Modality", "") or "").strip().upper()
+    body_part = str(header.get("BodyPartExamined", "") or "").strip().upper()
+    if modality == "MG":
+        return ()
+    if modality not in VAGUE_MODALITIES:
+        raise UnreadableImage(f"Ce fichier est {EXAM_NAMES.get(modality, f'un examen de type {modality}')}, "
+                              "pas une mammographie.")
+    if body_part and "BREAST" not in body_part:
+        raise UnreadableImage(f"Ce fichier est une radiographie d'une autre partie du corps ({body_part}), "
+                              "pas une mammographie.")
+    return (NO_LABEL_WARNING,)
+
+
 class MammoFmDecoder:
     def decode(self, name: str, data: bytes) -> Mammogram:
         if _is_dicom(name, data):
@@ -34,6 +55,7 @@ class MammoFmDecoder:
             header = pydicom.dcmread(io.BytesIO(data), stop_before_pixels=True, force=True)
         except Exception as exc:
             raise UnreadableImage("Fichier DICOM illisible.") from exc
+        warnings = _check_exam_type(header)
         if str(header.get("PresentationIntentType", "")).upper() == "FOR PROCESSING":
             raise UnreadableImage("Image « For Processing » (brute) : utilisez l'image « For Presentation ».")
         import mammofm  # heavy import, kept local to this adapter
@@ -53,6 +75,7 @@ class MammoFmDecoder:
             source_format=SourceFormat.DICOM,
             laterality=Laterality(side) if side in ("L", "R") else None,
             view=View.MLO if view in ("MLO", "ML") else View.CC if view == "CC" else None,
+            warnings=warnings,
         )
 
     def _decode_picture(self, name: str, data: bytes) -> Mammogram:
@@ -62,7 +85,11 @@ class MammoFmDecoder:
         except (UnidentifiedImageError, OSError) as exc:
             raise UnreadableImage(
                 "Ni un fichier DICOM ni une image lisible. Enregistrez les photos en JPEG ou PNG.") from exc
-        gray = np.asarray(ImageOps.exif_transpose(picture).convert("L"), dtype=np.float32)
+        picture = ImageOps.exif_transpose(picture)
+        if picture.mode.startswith(("I", "F")):  # 16-bit exports: Pillow's convert("L") would turn them all white
+            values = np.asarray(picture, dtype=np.float32)
+            picture = Image.fromarray(((values - values.min()) / (np.ptp(values) or 1) * 255).astype(np.uint8))
+        gray = np.asarray(picture.convert("L"), dtype=np.float32)
         # Crop to the breast: drop the dark background around it, like Mammo-FM's DICOM converter.
         mask = gray > max(10.0, float(np.percentile(gray, 5)) + 10.0)
         if mask.any():

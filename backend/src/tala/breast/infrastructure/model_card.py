@@ -25,6 +25,7 @@ def load_alert_policy(card_path: Path) -> AlertPolicy:
             sensitivity=float(op["sensitivity"]),
             specificity=float(op["specificity"]),
             benign_flagged=float(op["benign_flagged"]),
+            views_disagree=op.get("views_disagree_on_cancers"),
             counts={k: int(v) for k, v in card["evaluation"]["counts"].items()},
         ),
     )

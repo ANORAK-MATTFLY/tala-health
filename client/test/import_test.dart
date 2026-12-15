@@ -2,11 +2,14 @@
 import 'dart:io';
 
 import 'package:file_selector_platform_interface/file_selector_platform_interface.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
+
+import 'package:tala_health/features/breast/domain/models.dart';
 
 import 'fixtures.dart';
 import 'home_screen_test.dart' show pumpApp;
@@ -29,14 +32,17 @@ void main() {
   late Directory dir;
   late List<http.Request> uploads;
   late http.Client server;
+  late Map<String, dynamic> Function(http.Request) answer;
 
   setUp(() {
     dir = Directory.systemTemp.createTempSync('tala');
     uploads = [];
+    answer = (_) => analysisJson();
     server = MockClient((req) async {
       if (!req.url.path.endsWith('/analyses')) return json(casesJson);
       uploads.add(req);
-      return json(analysisJson());
+      final body = answer(req);
+      return json(body, body.containsKey('detail') ? 422 : 200);
     });
   });
   tearDown(() => dir.deleteSync(recursive: true));
@@ -134,5 +140,61 @@ void main() {
     await settle(tester);
     expect(sentNames(), ['vue_1.dcm']);
     expect(find.textContaining('Image suspecte'), findsOneWidget);
+  });
+
+  testWidgets('the missing view is added to the same exam', (tester) async {
+    await pumpApp(tester, server);
+    answer = (_) => analysisJson(score: 0.1, flagged: false, views: 1, outcome: 'incomplete');
+    await drop(tester, [file('vue_1.dcm')]);
+    uploads.clear();
+    answer = (_) => analysisJson(score: 0.1, flagged: false);
+    FileSelectorPlatform.instance = FakePicker([file('vue_3.dcm')]);
+    await tester.ensureVisible(find.text('Ajouter une vue à cet examen'));
+    await tester.tap(find.text('Ajouter une vue à cet examen'));
+    await settle(tester);
+    expect(sentNames(), ['vue_1.dcm', 'vue_3.dcm']);
+    expect(find.textContaining('Pas de signe suspect'), findsOneWidget);
+    expect(find.text('Ajouter une vue à cet examen'), findsNothing);
+  });
+
+  group('images that do not say what they show', () {
+    setUp(() => answer = (req) => String.fromCharCodes(req.bodyBytes).contains('name="labels"')
+        ? analysisJson()
+        : {
+            'detail': {
+              'message': 'Indiquez le sein et la vue de chaque image.',
+              'labels_needed': [{'position': 0, 'name': 'a.png'}, {'position': 1, 'name': 'b.png'}],
+            },
+          });
+
+    testWidgets('are named by the user, then analysed', (tester) async {
+      await pumpApp(tester, server);
+      await drop(tester, [file('a.png'), file('b.png')]);
+      expect(find.text('Que montre chaque image ?'), findsOneWidget);
+      uploads.clear();
+      await tester.tap(find.text('Analyser')); // disabled until both are named
+      await settle(tester);
+      expect(uploads, isEmpty);
+      for (final (i, choice) in ['Sein droit, de face (CC)', 'Sein droit, oblique (MLO)'].indexed) {
+        await tester.tap(find.byType(DropdownButtonFormField<ViewLabel>).at(i));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(choice).last);
+        await tester.pumpAndSettle();
+      }
+      await tester.tap(find.text('Analyser'));
+      await settle(tester);
+      expect(String.fromCharCodes(uploads.single.bodyBytes),
+          contains('{"0":{"side":"R","view":"CC"},"1":{"side":"R","view":"MLO"}}'));
+      expect(find.textContaining('Image suspecte'), findsOneWidget);
+    });
+
+    testWidgets('are not analysed when the user cancels', (tester) async {
+      await pumpApp(tester, server);
+      await drop(tester, [file('a.png'), file('b.png')]);
+      await tester.tap(find.text('Annuler'));
+      await settle(tester);
+      expect(uploads.length, 1);
+      expect(find.text('Que montre chaque image ?'), findsNothing);
+    });
   });
 }

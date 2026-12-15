@@ -8,7 +8,7 @@ const _png =
     'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
 
 /// Same shape as backend/src/tala/api/schemas.py (AnalysisOut).
-Map<String, dynamic> analysisJson({double score = 0.783, bool flagged = true, double rate = 0.87, String? truth}) => {
+Map<String, dynamic> analysisJson({double score = 0.783, bool flagged = true, double rate = 0.87, String? truth, int views = 2, String side = 'R', String? outcome}) => {
       'results': [
         {
           'name': 'vue_1.dcm', 'view': 'R', 'side': 'R', 'kind': 'dicom', 'warnings': <String>[],
@@ -17,13 +17,16 @@ Map<String, dynamic> analysisJson({double score = 0.783, bool flagged = true, do
         },
       ],
       'breasts': [
-        {'side': 'R', 'views': 1, 'score': score, 'flagged': flagged, 'names': ['vue_1.dcm'], 'cancer_rate_in_study': rate},
+        {
+          'side': side, 'views': views, 'score': score, 'flagged': flagged, 'names': ['vue_1.dcm'],
+          'outcome': outcome ?? (flagged ? 'suspicious' : 'no_sign'), 'cancer_rate_in_study': rate,
+        },
       ],
       'problems': <Map<String, String>>[],
       'evaluation': {
         'threshold': 0.4235, 'sensitivity': 0.4992, 'specificity': 0.9, 'flagged_benign': 0.1187,
         'auc_malignant_vs_normal': 0.7559, 'auc_malignant_vs_benign': 0.7368, 'dataset': 'CMMD',
-        'n': {'Malignant': 1316, 'Benign': 556, 'Normal': 729}, 'study_prevalence': 0.506,
+        'n': {'Malignant': 1316, 'Benign': 556, 'Normal': 729}, 'study_prevalence': 0.506, 'views_disagree': 0.2485,
       },
       'model': 'fake',
       'case': truth == null

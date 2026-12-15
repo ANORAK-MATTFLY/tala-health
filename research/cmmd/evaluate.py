@@ -101,6 +101,11 @@ def main() -> None:
     views = images.merge(breasts[["patient", "side", "label"]], on=["patient", "side"])
     view_calibration = study_calibration(views["p"].to_numpy(), (views["label"] == "Malignant").to_numpy())
 
+    # How often one view of a cancer passes the threshold and the other does not: why one view is not enough.
+    cancers = views[views["label"] == "Malignant"].groupby(["patient", "side"])["p"].agg(["min", "max", "size"])
+    cancers = cancers[cancers["size"] == 2]
+    views_disagree = float(((cancers["min"] <= threshold) & (cancers["max"] > threshold)).mean())
+
     card_path = settings.model_card
     card = json.loads(card_path.read_text()) if card_path.exists() else {}
     card.update({
@@ -121,6 +126,7 @@ def main() -> None:
             "specificity": SPECIFICITY,
             "sensitivity": round(report["operating_points"]["spec90"]["sensitivity"], 4),
             "benign_flagged": round(report["operating_points"]["spec90"]["benign_flagged"], 4),
+            "views_disagree_on_cancers": round(views_disagree, 4),
         },
         "calibration": calibration,
         "view_calibration": view_calibration,

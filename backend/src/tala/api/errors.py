@@ -1,4 +1,7 @@
-"""Every error has one shape, `{"detail": {"message": ..., "files": [...]}}`, with a message in French for the user."""
+"""Every error has one shape, `{"detail": {"message": ...}}`, with a message in French for the user.
+
+`files` adds why each file was refused; `labels_needed` lists the images to name before sending them again.
+"""
 from __future__ import annotations
 
 from django.core.exceptions import DisallowedHost
@@ -7,14 +10,14 @@ from rest_framework.exceptions import MethodNotAllowed, ParseError, UnsupportedM
 from rest_framework.response import Response
 from rest_framework.views import exception_handler
 
-from tala.breast.domain.errors import NothingToAnalyse, TooManyImages, UnknownDemoCase
+from tala.breast.domain.errors import LabelsNeeded, NothingToAnalyse, TooManyImages, UnknownDemoCase
 
 
 class TooLarge(Exception):
     pass
 
 
-STATUS = {TooManyImages: 422, NothingToAnalyse: 422, UnknownDemoCase: 404, TooLarge: 413}
+STATUS = {LabelsNeeded: 422, TooManyImages: 422, NothingToAnalyse: 422, UnknownDemoCase: 404, TooLarge: 413}
 FRAMEWORK_MESSAGES = {
     MethodNotAllowed: "Méthode non autorisée.",
     ParseError: "Requête illisible.",
@@ -27,6 +30,8 @@ def handle(exc: Exception, context: dict) -> Response | None:
         detail: dict = {"message": str(exc)}
         if isinstance(exc, NothingToAnalyse):
             detail["files"] = [{"name": n, "problem": p} for n, p in exc.problems]
+        if isinstance(exc, LabelsNeeded):
+            detail["labels_needed"] = [{"position": i, "name": n} for i, n in exc.images]
         return Response({"detail": detail}, status=STATUS[type(exc)])
     response = exception_handler(exc, context)
     if response is not None:

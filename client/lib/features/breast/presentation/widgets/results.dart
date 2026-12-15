@@ -127,37 +127,71 @@ class BreastVerdict extends StatelessWidget {
     final views = breast.views > 1 ? 'analyse des ${breast.views} vues' : "analyse d'une seule vue";
     final missed = 'environ 1 cancer sur ${oneIn(1 - ev.sensitivity)}';
     final falseAlarm = 'environ 1 sein sans anomalie sur ${oneIn(1 - ev.specificity)}';
-    final body = TextStyle(fontSize: 14, color: c.text, height: 1.55);
+    final onOneViewOnly = ev.viewsDisagree == null ? "plus d'un cancer" : 'environ 1 cancer sur ${oneIn(ev.viewsDisagree!)}';
+    const bold = TextStyle(fontWeight: FontWeight.w700);
+    final (title, ink) = switch (breast.outcome) {
+      Outcome.suspicious => ('⚠ Image suspecte : à faire relire en priorité par un radiologue', c.errInk),
+      Outcome.noSign => ('✓ Pas de signe suspect détecté', c.okInk),
+      Outcome.incomplete => ('Examen incomplet : ajoutez la deuxième vue de ce sein', c.warnInk),
+    };
+    final incomplete = breast.outcome == Outcome.incomplete;
     return Padding(
       padding: const EdgeInsets.only(bottom: 14),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(who, style: TextStyle(fontSize: 14, color: c.text2)),
         const SizedBox(height: 2),
-        Text(
-          breast.flagged ? '⚠ Image suspecte : à faire relire en priorité par un radiologue' : '✓ Pas de signe suspect détecté',
-          style: TextStyle(fontSize: 22, fontWeight: FontWeight.w500, color: breast.flagged ? c.errInk : c.okInk),
-        ),
+        Text(title, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w500, color: ink)),
         const SizedBox(height: 12),
-        if (breast.cancerRateInStudy != null)
-          StudyRate(
-            rate: breast.cancerRateInStudy!,
-            prevalence: ev.studyPrevalence,
-            unit: 'des seins ayant un résultat semblable avaient un cancer',
-          ),
-        AlertGauge(score: breast.score, threshold: ev.threshold, flagged: breast.flagged),
-        const SizedBox(height: 10),
-        Text.rich(TextSpan(style: body, children: [
-          TextSpan(text: '${strength(breast.score, ev.threshold)} · $views.\n'),
-          if (breast.flagged)
-            TextSpan(text: "Ce n'est pas un diagnostic : le modèle signale aussi $falseAlarm.")
-          else ...[
-            const TextSpan(text: "Cela n'exclut pas un cancer", style: TextStyle(fontWeight: FontWeight.w700)),
-            TextSpan(text: ' : le modèle laisse passer $missed. '
-                "L'avis du radiologue et l'examen clinique restent indispensables."),
-          ],
+        // No percentage or gauge for an incomplete exam: they would read as a result.
+        if (!incomplete) ...[
+          if (breast.cancerRateInStudy != null)
+            StudyRate(
+              rate: breast.cancerRateInStudy!,
+              prevalence: ev.studyPrevalence,
+              unit: breast.views > 1
+                  ? 'des seins ayant un résultat semblable avaient un cancer'
+                  : 'des vues ayant un résultat semblable montraient un sein atteint de cancer',
+            ),
+          AlertGauge(score: breast.score, threshold: ev.threshold, flagged: breast.flagged),
+          const SizedBox(height: 10),
+        ],
+        Text.rich(TextSpan(style: TextStyle(fontSize: 14, color: c.text, height: 1.55), children: [
+          if (!incomplete) TextSpan(text: '${strength(breast.score, ev.threshold)} · $views.\n'),
+          ...switch (breast.outcome) {
+            Outcome.suspicious => [
+                TextSpan(text: "Ce n'est pas un diagnostic : le modèle signale aussi $falseAlarm."),
+                if (breast.views < 2)
+                  const TextSpan(text: ' Ajoutez la deuxième vue de ce sein pour un résultat plus sûr.'),
+              ],
+            Outcome.noSign => [
+                const TextSpan(text: "Cela n'exclut pas un cancer", style: bold),
+                TextSpan(text: ' : le modèle laisse passer $missed. '
+                    "L'avis du radiologue et l'examen clinique restent indispensables."),
+              ],
+            Outcome.incomplete => [
+                const TextSpan(text: 'Ce sein n\'a pas de résultat.', style: bold),
+                TextSpan(text: ' Rien de suspect sur ${breast.views > 1 ? 'ces images, mais elles montrent la même vue' : 'cette vue, mais une seule vue ne suffit pas'}. '
+                    'Dans notre étude, $onOneViewOnly n\'était visible pour le modèle que sur une des deux vues.'),
+              ],
+          },
         ])),
       ]),
     );
+  }
+}
+
+/// Says when only one breast was analysed. Not an error: some patients have had a mastectomy.
+class MissingBreastNotice extends StatelessWidget {
+  const MissingBreastNotice({super.key, required this.breasts});
+
+  final List<BreastResult> breasts;
+
+  @override
+  Widget build(BuildContext context) {
+    final sides = {for (final b in breasts) b.side};
+    if (sides.length != 1 || sides.single.isEmpty) return const SizedBox.shrink();
+    return Text("Le sein ${sideName(sides.single == 'R' ? 'L' : 'R')} n'a pas été analysé.",
+        style: TextStyle(fontSize: 14, color: context.tala.text2));
   }
 }
 
@@ -386,7 +420,7 @@ class ConfidencePanel extends StatelessWidget {
       }),
       const SizedBox(height: 12),
       Text.rich(TextSpan(style: TextStyle(fontSize: 13, color: c.text2), children: [
-        TextSpan(text: 'Mesuré sur ${thousands(ev.totalBreasts)} seins dont le diagnostic est connu (base publique CMMD, patientes chinoises). '),
+        TextSpan(text: 'Mesuré sur ${thousands(ev.totalBreasts)} seins, avec deux vues par sein, dont le diagnostic est connu (base publique CMMD, patientes chinoises). '),
         const TextSpan(text: 'Jamais encore vérifié sur des patientes africaines', style: TextStyle(fontWeight: FontWeight.w700)),
         const TextSpan(text: ' : les chiffres peuvent être différents en RDC.'),
       ])),

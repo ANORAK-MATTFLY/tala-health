@@ -15,7 +15,7 @@
       "Normal": 729
     },
     "script": "research/cmmd/evaluate.py",
-    "date": "2026-12-14"
+    "date": "2026-12-15"
   },
   "performance": {
     "auc_cancer_vs_normal": 0.7559,
@@ -34,7 +34,8 @@
     "threshold": 0.4235,
     "specificity": 0.9,
     "sensitivity": 0.4992,
-    "benign_flagged": 0.1187
+    "benign_flagged": 0.1187,
+    "views_disagree_on_cancers": 0.2485
   },
   "calibration": {
     "method": "isotonic regression on breast scores",

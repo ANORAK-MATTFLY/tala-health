@@ -42,6 +42,14 @@ class Mammogram:
 
 
 @dataclass(frozen=True)
+class ViewLabel:
+    """Which breast and view an image shows, given by the user when the file does not say."""
+
+    laterality: Laterality
+    view: View
+
+
+@dataclass(frozen=True)
 class Probability:
     value: float
 
@@ -92,6 +100,12 @@ class StudyCalibration:
         return pts[-1][1]
 
 
+class Outcome(StrEnum):
+    SUSPICIOUS = "suspicious"
+    NO_SIGN = "no_sign"
+    INCOMPLETE = "incomplete"  # nothing suspicious, but without both views that is not a result
+
+
 @dataclass(frozen=True)
 class BreastVerdict:
     """The decision for one breast: the mean cancer score over its views, compared with the alert threshold."""
@@ -100,7 +114,15 @@ class BreastVerdict:
     assessments: tuple[ViewAssessment, ...]
     score: float
     suspicious: bool
+    complete: bool  # both views (CC and MLO) were analysed
     cancer_rate_in_study: float | None = None  # see StudyCalibration
+
+    @property
+    def outcome(self) -> Outcome:
+        """An alert counts even on one view. "No sign" needs both: each view can hide what the other shows."""
+        if self.suspicious:
+            return Outcome.SUSPICIOUS
+        return Outcome.NO_SIGN if self.complete else Outcome.INCOMPLETE
 
 
 @dataclass(frozen=True)
@@ -113,6 +135,7 @@ class PerformanceSummary:
     sensitivity: float
     specificity: float
     benign_flagged: float
+    views_disagree: float | None = None  # share of cancers where one view passes the threshold and the other does not
     counts: dict[str, int] = field(default_factory=dict)
 
 
@@ -141,15 +164,25 @@ class AlertPolicy:
             groups.setdefault(key, []).append(a)
         verdicts = []
         for views in groups.values():
+            complete = _has_both_views(views)
+            # A breast's calibration was measured on two views, so a lone view uses the one measured on single views.
+            calibration = self.calibration if complete else self.view_calibration
             score = float(np.mean([v.findings.cancer.value for v in views]))
             verdicts.append(BreastVerdict(
                 laterality=views[0].mammogram.laterality,
                 assessments=tuple(views),
                 score=score,
                 suspicious=score > self.threshold,
-                cancer_rate_in_study=self.calibration.cancer_rate(score) if self.calibration else None,
+                complete=complete,
+                cancer_rate_in_study=calibration.cancer_rate(score) if calibration else None,
             ))
         return verdicts
+
+
+def _has_both_views(assessments: list[ViewAssessment]) -> bool:
+    """Two different views. Some DICOM files do not name theirs: two such images are trusted to be the two views."""
+    views = [a.mammogram.view for a in assessments]
+    return len(views) >= 2 and (None in views or len(set(views)) >= 2)
 
 
 class BiopsyResult(StrEnum):

@@ -16,5 +16,13 @@ class NothingToAnalyse(BreastDomainError):
         self.problems = problems
 
 
+class LabelsNeeded(BreastDomainError):
+    """Some images do not say which breast and view they show. `images` holds their (position, file name)."""
+
+    def __init__(self, images: list[tuple[int, str]]):
+        super().__init__("Indiquez le sein et la vue de chaque image.")
+        self.images = images
+
+
 class UnknownDemoCase(BreastDomainError):
     pass

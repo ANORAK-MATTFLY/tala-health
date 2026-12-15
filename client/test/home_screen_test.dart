@@ -69,4 +69,25 @@ void main() {
     await runCaseA(tester);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('one view without signs is never shown as a result', (tester) async {
+    await pumpApp(tester, fakeServer(analysisJson(score: 0.1, flagged: false, rate: 0.35, views: 1, outcome: 'incomplete')));
+    await runCaseA(tester);
+    expect(find.textContaining('Examen incomplet'), findsOneWidget);
+    expect(find.textContaining('environ 1 cancer sur 4', findRichText: true), findsOneWidget);
+    expect(find.textContaining('Pas de signe suspect'), findsNothing);
+  });
+
+  testWidgets('an alert on one view is still shown, and asks for the other', (tester) async {
+    await pumpApp(tester, fakeServer(analysisJson(views: 1)));
+    await runCaseA(tester);
+    expect(find.textContaining('Image suspecte'), findsOneWidget);
+    expect(find.textContaining('Ajoutez la deuxième vue', findRichText: true), findsOneWidget);
+  });
+
+  testWidgets('says which breast was not analysed', (tester) async {
+    await pumpApp(tester, fakeServer(analysisJson()));
+    await runCaseA(tester);
+    expect(find.text("Le sein gauche n'a pas été analysé."), findsOneWidget);
+  });
 }

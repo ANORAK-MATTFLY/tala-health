@@ -46,12 +46,25 @@ class ViewResult {
   final Uint8List image, overlay;
 }
 
+/// What the server concludes for a breast (backend: Outcome).
+enum Outcome {
+  suspicious,
+  noSign,
+
+  /// Nothing suspicious, but without both views of the breast that is not a result.
+  incomplete;
+
+  static Outcome parse(String value) =>
+      switch (value) { 'suspicious' => suspicious, 'no_sign' => noSign, _ => incomplete };
+}
+
 class BreastResult {
   BreastResult({
     required this.side,
     required this.views,
     required this.score,
     required this.flagged,
+    required this.outcome,
     required this.names,
     required this.cancerRateInStudy,
   });
@@ -61,6 +74,7 @@ class BreastResult {
         views: (j['views'] as num).toInt(),
         score: _d(j['score']),
         flagged: j['flagged'] as bool,
+        outcome: Outcome.parse(j['outcome'] as String),
         names: List<String>.from(j['names'] as List? ?? const []),
         cancerRateInStudy: _dn(j['cancer_rate_in_study']),
       );
@@ -69,6 +83,7 @@ class BreastResult {
   final int views;
   final double score;
   final bool flagged;
+  final Outcome outcome;
   final List<String> names;
   final double? cancerRateInStudy;
 }
@@ -85,6 +100,7 @@ class Evaluation {
     required this.dataset,
     required this.counts,
     required this.studyPrevalence,
+    required this.viewsDisagree,
   });
 
   factory Evaluation.fromJson(Map<String, dynamic> j) => Evaluation(
@@ -97,12 +113,16 @@ class Evaluation {
         dataset: j['dataset'] as String? ?? '',
         counts: (j['n'] as Map? ?? const {}).map((k, v) => MapEntry(k as String, (v as num).toInt())),
         studyPrevalence: _dn(j['study_prevalence']),
+        viewsDisagree: _dn(j['views_disagree']),
       );
 
   final double threshold, sensitivity, specificity, flaggedBenign, aucVsNormal, aucVsBenign;
   final String dataset;
   final Map<String, int> counts;
   final double? studyPrevalence;
+
+  /// Share of cancers that one view showed as suspicious and the other did not.
+  final double? viewsDisagree;
 
   int get totalBreasts => counts.values.fold(0, (a, b) => a + b);
 }
@@ -136,6 +156,18 @@ class DemoCase {
 
   final String id, title, subtitle, source;
   final Truth? truth;
+}
+
+/// Which breast and view an image shows, chosen by the user when the file does not say.
+enum ViewLabel {
+  rightCc('R', 'CC', 'Sein droit, de face (CC)'),
+  rightMlo('R', 'MLO', 'Sein droit, oblique (MLO)'),
+  leftCc('L', 'CC', 'Sein gauche, de face (CC)'),
+  leftMlo('L', 'MLO', 'Sein gauche, oblique (MLO)');
+
+  const ViewLabel(this.side, this.view, this.text);
+
+  final String side, view, text;
 }
 
 class FileProblem {

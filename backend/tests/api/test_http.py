@@ -19,8 +19,8 @@ def client(monkeypatch):
     return Client(headers={"host": "127.0.0.1"}, raise_request_exception=False)
 
 
-def upload(client, *names, data=b"x"):
-    return client.post("/api/breast/analyses", {"files": [SimpleUploadedFile(n, data) for n in names]})
+def upload(client, *names, data=b"x", **fields):
+    return client.post("/api/breast/analyses", {"files": [SimpleUploadedFile(n, data) for n in names], **fields})
 
 
 def test_health(client):
@@ -33,6 +33,7 @@ def test_analysis_returns_views_verdicts_and_evaluation(client):
     body = res.json()
     assert [r["cancer"] for r in body["results"]] == [0.9, 0.7]
     assert body["breasts"] == [{"side": "L", "views": 2, "score": pytest.approx(0.8), "flagged": True,
+                                "outcome": "suspicious",
                                 "names": ["L1.dcm", "L2.dcm"], "cancer_rate_in_study": None}]
     assert body["evaluation"]["threshold"] == 0.5
     assert body["results"][0]["overlay"].startswith("data:image/png;base64,")
@@ -91,3 +92,13 @@ def test_refuses_unknown_host_names(client):
     res = client.get("/api/health", headers={"host": "evil.example"})
     assert res.status_code == 400
     assert "TALA_ALLOWED_HOSTS" in res.json()["detail"]["message"]
+
+
+def test_asks_for_the_breast_and_view_then_accepts_them(client):
+    res = upload(client, "L1.dcm", "a.png")
+    assert res.status_code == 422
+    assert res.json()["detail"]["labels_needed"] == [{"position": 1, "name": "a.png"}]
+    res = upload(client, "L1.dcm", "a.png", labels=json.dumps({"1": {"side": "R", "view": "CC"}}))
+    assert [(b["side"], b["outcome"]) for b in res.json()["breasts"]] == [("L", "suspicious"), ("R", "incomplete")]
+    for wrong in ("x", "[]", '{"1": {"side": "X", "view": "CC"}}', '{"1": "R"}'):
+        assert upload(client, "a.png", labels=wrong).status_code == 400

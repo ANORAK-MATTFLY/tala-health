@@ -2,10 +2,20 @@
 from __future__ import annotations
 
 import threading
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
-from tala.breast.domain.errors import NothingToAnalyse, TooManyImages, UnreadableImage
-from tala.breast.domain.model import AlertPolicy, BreastVerdict, DemoCase, ViewAssessment
+import numpy as np
+
+from tala.breast.domain.errors import LabelsNeeded, NothingToAnalyse, TooManyImages, UnreadableImage
+from tala.breast.domain.model import (
+    AlertPolicy,
+    BreastVerdict,
+    DemoCase,
+    Mammogram,
+    SourceFormat,
+    ViewAssessment,
+    ViewLabel,
+)
 from tala.breast.domain.ports import CancerDetector, DemoCaseCatalog, MammogramDecoder
 
 MAX_IMAGES = 4
@@ -30,16 +40,33 @@ class AnalyzeMammograms:
         self._policy = policy
         self._lock = threading.Lock()  # one inference at a time: the GPU is shared
 
-    def execute(self, uploads: list[tuple[str, bytes]]) -> AnalysisReport:
+    def execute(self, uploads: list[tuple[str, bytes]], labels: dict[int, ViewLabel] | None = None) -> AnalysisReport:
+        """`labels` (by position in `uploads`) says what an image shows when its file does not."""
         if len(uploads) > MAX_IMAGES:
             raise TooManyImages(f"Importez au plus {MAX_IMAGES} images à la fois.")
-        assessments, problems = [], []
-        for name, data in uploads:
+        mammograms, problems, unlabelled = [], [], []
+        for position, (name, data) in enumerate(uploads):
             try:
                 mammogram = self._decoder.decode(name, data)
             except UnreadableImage as exc:
                 problems.append((name, str(exc)))
                 continue
+            twin = next((m for m in mammograms if np.array_equal(m.pixels, mammogram.pixels)), None)
+            if twin is not None:
+                problems.append((name, f"Même image que {twin.name}. Ajoutez l'autre vue de ce sein."))
+                continue
+            if _needs_label(mammogram):
+                label = (labels or {}).get(position)
+                if label is None:
+                    unlabelled.append((position, name))
+                else:
+                    mammogram = replace(mammogram, laterality=label.laterality, view=label.view)
+            mammograms.append(mammogram)
+        if unlabelled:  # asked before the slow part
+            raise LabelsNeeded(unlabelled)
+
+        assessments = []
+        for mammogram in mammograms:
             with self._lock:
                 findings = self._detector.assess(mammogram)
             assessments.append(ViewAssessment(mammogram, findings))
@@ -52,6 +79,11 @@ class AnalyzeMammograms:
             policy=self._policy,
             model_name=self._detector.model_name,
         )
+
+
+def _needs_label(mammogram: Mammogram) -> bool:
+    """A picture never says what it shows. A DICOM file nearly always names the breast, and that is enough."""
+    return mammogram.laterality is None or (mammogram.source_format is SourceFormat.PICTURE and mammogram.view is None)
 
 
 class RunDemoCase:

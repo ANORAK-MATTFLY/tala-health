@@ -16,6 +16,13 @@ class TalaApiException implements Exception {
   String toString() => message;
 }
 
+/// The server needs to know what these images show (positions in the list that was sent).
+class LabelsNeededException extends TalaApiException {
+  LabelsNeededException(super.message, this.positions);
+
+  final List<int> positions;
+}
+
 /// An image the user picked or dropped.
 class UploadFile {
   UploadFile(this.name, this.bytes);
@@ -55,13 +62,19 @@ class TalaApi {
     return Analysis.fromJson(body as Map<String, dynamic>);
   }
 
-  Future<Analysis> analyze(List<UploadFile> files) async {
+  /// [labels] names, by position, the images whose file does not say which breast and view it shows.
+  Future<Analysis> analyze(List<UploadFile> files, {Map<int, ViewLabel> labels = const {}}) async {
     if (files.isEmpty) throw TalaApiException('Ajoutez au moins une image.');
     if (files.length > maxImages) throw TalaApiException('Importez au plus $maxImages images à la fois.');
     final body = await _send(() async {
       final req = http.MultipartRequest('POST', _uri('/api/breast/analyses'));
       for (final f in files) {
         req.files.add(http.MultipartFile.fromBytes('files', f.bytes, filename: f.name));
+      }
+      if (labels.isNotEmpty) {
+        req.fields['labels'] = jsonEncode({
+          for (final MapEntry(:key, :value) in labels.entries) '$key': {'side': value.side, 'view': value.view},
+        });
       }
       return http.Response.fromStream(await _client.send(req));
     });
@@ -89,6 +102,10 @@ class TalaApi {
     if (res.statusCode >= 200 && res.statusCode < 300) return body;
     final detail = body is Map ? body['detail'] : null;
     if (detail is Map) {
+      final needed = detail['labels_needed'] as List?;
+      if (needed != null) {
+        throw LabelsNeededException(detail['message'] as String? ?? '', [for (final n in needed) n['position'] as int]);
+      }
       throw TalaApiException(
         detail['message'] as String? ?? 'Erreur ${res.statusCode}.',
         [for (final f in detail['files'] as List? ?? const []) FileProblem.fromJson(f as Map<String, dynamic>)],

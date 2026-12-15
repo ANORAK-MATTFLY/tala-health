@@ -29,7 +29,7 @@ Future<void> showHelpDialog(BuildContext context, {Evaluation? evaluation}) {
         child: SingleChildScrollView(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
             bullet('1. ', "Choisissez le type d'examen. Seul le cancer du sein est disponible pour l'instant."),
-            bullet('2. ', 'Importez 1 à 4 vues de mammographie (de préférence les 2 vues d\'un même sein), ou lancez un cas confirmé.'),
+            bullet('2. ', 'Importez les 2 vues de chaque sein (CC et MLO), ou lancez un cas confirmé. Une seule vue ne suffit pas pour conclure.'),
             bullet('3. ', 'Lisez le résultat pour chaque sein : « image suspecte » ou « pas de signe suspect ».'),
             bullet('4. ', 'Regardez les zones colorées sur chaque vue : ce sont les endroits à relire en priorité.'),
             const SizedBox(height: 14),
