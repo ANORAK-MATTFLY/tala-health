@@ -14,8 +14,8 @@ setup:  ## Fetch third-party code and create the backend environment (weights: s
 	./scripts/fetch_third_party.sh
 	cd backend && uv sync --extra research
 
-run:  ## Start the app on http://$(HOST):$(PORT) (HOST=0.0.0.0 to share on the network)
-	cd backend && uv run --frozen uvicorn tala.api.app:create_app --factory --host $(HOST) --port $(PORT)
+run:  ## Start the server on http://$(HOST):$(PORT) (HOST=0.0.0.0 to share on the network)
+	cd backend && uv run --frozen uvicorn tala.api.asgi:application --host $(HOST) --port $(PORT)
 
 test:  ## Fast tests (domain, use cases, HTTP) with fake models
 	cd backend && uv run --frozen pytest -q -m "not model"

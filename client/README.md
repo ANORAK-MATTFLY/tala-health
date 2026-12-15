@@ -17,8 +17,6 @@ cd client && flutter test integration_test -d macos   # the app against the runn
 - `lib/core/`: theme, French wording rules, server address (saved on the computer)
 - `lib/features/breast/`: `domain/` (results), `data/` (API client), `presentation/` (screen, widgets)
 
-The wording rules in `lib/core/wording.dart` mirror `frontend/js/app.js`. Change both together.
-
 ## Installers
 
 GitHub builds both (`.github/workflows/installers.yml`) after the tests pass, checks that each one installs and starts,
@@ -41,5 +39,5 @@ have a Windows code-signing certificate and an Apple Developer ID (with notarisa
 
 ## Connecting to a hospital server
 
-Start the server with `HOST=0.0.0.0 make run`, then set its address in the app under Réglages. The server has no login
+Start the server with `HOST=0.0.0.0 TALA_ALLOWED_HOSTS=<its address> make run`, then set that address in the app under Réglages. The server has no login
 and uses plain HTTP: add authentication and HTTPS before sending real patient images over a network.

@@ -1,10 +1,10 @@
-"""HTTP response models: the contract with the frontend (frontend/js/app.js)."""
+"""Shape of the JSON responses: the contract with the desktop client (client/lib/features/breast/domain/models.dart)."""
 from __future__ import annotations
 
-from pydantic import BaseModel
+from typing import TypedDict
 
 
-class ViewResult(BaseModel):
+class ViewResult(TypedDict):
     name: str
     view: str  # e.g. "R CC", "L", "" when unknown
     side: str  # "L", "R" or ""
@@ -13,26 +13,26 @@ class ViewResult(BaseModel):
     cancer: float
     mass: float
     calcification: float
-    cancer_rate_in_study: float | None = None  # share of views with a similar score that showed cancer in the study
+    cancer_rate_in_study: float | None  # share of views with a similar score that showed cancer in the study
     image: str  # PNG data URL of the prepared mammogram
     overlay: str  # PNG data URL with the heatmap
 
 
-class BreastResult(BaseModel):
+class BreastResult(TypedDict):
     side: str
     views: int
     score: float
     flagged: bool
     names: list[str]
-    cancer_rate_in_study: float | None = None  # share of breasts with a similar result that had cancer in the study
+    cancer_rate_in_study: float | None  # share of breasts with a similar result that had cancer in the study
 
 
-class Problem(BaseModel):
+class Problem(TypedDict):
     name: str
     problem: str
 
 
-class Evaluation(BaseModel):
+class Evaluation(TypedDict):
     threshold: float
     sensitivity: float
     specificity: float
@@ -41,17 +41,17 @@ class Evaluation(BaseModel):
     auc_malignant_vs_benign: float
     dataset: str
     n: dict[str, int]
-    study_prevalence: float | None = None  # share of breasts with cancer in the evaluation study
+    study_prevalence: float | None  # share of breasts with cancer in the evaluation study
 
 
-class Truth(BaseModel):
+class Truth(TypedDict):
     label: str
     side: str
     age: int
     abnormality: str
 
 
-class DemoCaseOut(BaseModel):
+class DemoCaseOut(TypedDict):
     id: str
     title: str
     subtitle: str
@@ -63,10 +63,10 @@ class DemoCaseResult(DemoCaseOut):
     truth: Truth
 
 
-class AnalysisOut(BaseModel):
+class AnalysisOut(TypedDict):
     results: list[ViewResult]
     breasts: list[BreastResult]
     problems: list[Problem]
     evaluation: Evaluation
     model: str
-    case: DemoCaseResult | None = None
+    case: DemoCaseResult | None

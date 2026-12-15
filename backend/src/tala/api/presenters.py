@@ -71,7 +71,7 @@ def analysis(report: AnalysisReport) -> schemas.AnalysisOut:
     if report.demo_case:
         c, t = report.demo_case, report.demo_case.truth
         case = schemas.DemoCaseResult(
-            **demo_case(c).model_dump(),
+            **demo_case(c),
             truth=schemas.Truth(label=t.result.value, side=t.laterality.value, age=t.age, abnormality=t.abnormality),
         )
     return schemas.AnalysisOut(

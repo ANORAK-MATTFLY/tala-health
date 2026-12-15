@@ -11,7 +11,7 @@ modules are planned.
 
 ```bash
 make setup    # third-party code + backend environment (then the weights: docs/setup.md)
-make run      # http://127.0.0.1:8000
+make run      # the server, on http://127.0.0.1:8000 (API only, Django)
 make test
 make client-run   # the desktop app (Flutter), with the server running
 ```

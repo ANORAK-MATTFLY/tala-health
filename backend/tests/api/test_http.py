@@ -1,24 +1,26 @@
-import pytest
-from fastapi.testclient import TestClient
+import json
 
-from tala.api.app import UseCases, create_app
+import pytest
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import Client
+
+from tala.api import container
+from tala.api.container import UseCases
 from tala.breast.application.analyze import AnalyzeMammograms, RunDemoCase
-from tala.shared.config import Settings
 from tests.fakes import FakeCatalog, FakeDecoder, FakeDetector, policy
 
 
 @pytest.fixture
-def client():
+def client(monkeypatch):
     detector = FakeDetector()
     detector.scores = {"L1.dcm": 0.9, "L2.dcm": 0.7}
     analyze = AnalyzeMammograms(FakeDecoder(), detector, policy(0.5))
-    app = create_app(Settings.from_env(), UseCases(analyze, RunDemoCase(FakeCatalog(), analyze)))
-    return TestClient(app)
+    monkeypatch.setattr(container, "_use_cases", UseCases(analyze, RunDemoCase(FakeCatalog(), analyze)))
+    return Client(headers={"host": "127.0.0.1"}, raise_request_exception=False)
 
 
-def test_serves_the_frontend(client):
-    assert "TALA" in client.get("/").text
-    assert client.get("/css/app.css").status_code == 200
+def upload(client, *names, data=b"x"):
+    return client.post("/api/breast/analyses", {"files": [SimpleUploadedFile(n, data) for n in names]})
 
 
 def test_health(client):
@@ -26,7 +28,7 @@ def test_health(client):
 
 
 def test_analysis_returns_views_verdicts_and_evaluation(client):
-    res = client.post("/api/breast/analyses", files=[("files", ("L1.dcm", b"x")), ("files", ("L2.dcm", b"x"))])
+    res = upload(client, "L1.dcm", "L2.dcm")
     assert res.status_code == 200
     body = res.json()
     assert [r["cancer"] for r in body["results"]] == [0.9, 0.7]
@@ -37,7 +39,7 @@ def test_analysis_returns_views_verdicts_and_evaluation(client):
 
 
 def test_unreadable_upload_gives_a_422_with_reasons(client):
-    res = client.post("/api/breast/analyses", files=[("files", ("bad.txt", b"x"))])
+    res = upload(client, "bad.txt")
     assert res.status_code == 422
     assert res.json()["detail"]["files"] == [{"name": "bad.txt", "problem": "illisible"}]
 
@@ -47,3 +49,45 @@ def test_demo_cases(client):
     body = client.post("/api/breast/demo-cases/A/analyses").json()
     assert body["case"]["truth"]["label"] == "Malignant"
     assert client.post("/api/breast/demo-cases/Z/analyses").status_code == 404
+
+
+def test_refuses_no_file_and_too_many_files(client):
+    for res in (client.post("/api/breast/analyses"), upload(client, *[f"L{i}.dcm" for i in range(5)])):
+        assert res.status_code == 422
+        assert "image" in res.json()["detail"]["message"]
+
+
+def test_refuses_files_and_requests_that_are_too_large(client, settings_override):
+    settings_override(MAX_FILE_BYTES=10)
+    res = upload(client, "L1.dcm", data=b"x" * 11)
+    assert (res.status_code, res.json()["detail"]["message"]) == (413, "L1.dcm dépasse 150 Mo.")
+    settings_override(MAX_REQUEST_BYTES=10)
+    assert upload(client, "L1.dcm").status_code == 413
+
+
+def test_large_uploads_never_touch_the_disk(client, monkeypatch):
+    def no_temporary_file(*args, **kwargs):
+        raise AssertionError("wrote an upload to disk")
+
+    monkeypatch.setattr("django.core.files.uploadedfile.TemporaryUploadedFile.__init__", no_temporary_file)
+    assert upload(client, "L1.dcm", data=b"x" * 5_000_000).status_code == 200
+
+
+def test_every_error_is_json_with_a_message(client, monkeypatch):
+    def broken():
+        raise RuntimeError("secret detail")
+
+    assert client.get("/api/nope").status_code == 404
+    assert client.get("/api/breast/analyses").status_code == 405
+    monkeypatch.setattr(container, "use_cases", broken)
+    failed = client.get("/api/breast/demo-cases")
+    assert failed.status_code == 500
+    assert "secret" not in failed.content.decode()
+    for res in (client.get("/api/nope"), client.get("/api/breast/analyses"), failed):
+        assert json.loads(res.content)["detail"]["message"]
+
+
+def test_refuses_unknown_host_names(client):
+    res = client.get("/api/health", headers={"host": "evil.example"})
+    assert res.status_code == 400
+    assert "TALA_ALLOWED_HOSTS" in res.json()["detail"]["message"]

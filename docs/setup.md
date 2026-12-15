@@ -37,10 +37,22 @@ make demo-cases   # build artifacts/demo_cases from the evaluation
 ## 4. Run and test
 
 ```bash
-make run          # http://127.0.0.1:8000 (HOST=0.0.0.0 make run to share on the network)
+make run          # the server, http://127.0.0.1:8000 
+make client-run   # the desktop app, in another terminal
 make test         # fast tests
 make test-model   # the real model on demo cases A and C
 ```
 
 Settings can be overridden with environment variables: `TALA_ARTIFACTS_DIR`, `TALA_THIRD_PARTY_DIR`,
-`TALA_FRONTEND_DIR`, `TALA_MODEL_CARD`.
+`TALA_MODEL_CARD`, `TALA_CANCER_HEAD`, `TALA_TIME_ZONE`, `TALA_DEBUG=1`.
+
+To let other computers connect, name the address they will use. Any other address is refused:
+
+```bash
+HOST=0.0.0.0 TALA_ALLOWED_HOSTS=192.168.1.20 make run
+```
+
+**There is no login yet:** do this on a trusted network only, and never with real patient images.
+
+Django commands: `cd backend && uv run python manage.py check`. `manage.py runserver` works too and reloads on code
+changes, but loads the model at the first request.

@@ -1,0 +1,14 @@
+from django.urls import path
+
+from tala.api import errors, views
+
+urlpatterns = [
+    path("api/health", views.Health.as_view()),
+    path("api/breast/analyses", views.Analyses.as_view()),
+    path("api/breast/demo-cases", views.DemoCases.as_view()),
+    path("api/breast/demo-cases/<str:case_id>/analyses", views.DemoCaseAnalyses.as_view()),
+]
+
+handler400 = errors.bad_request
+handler404 = errors.not_found
+handler500 = errors.server_error

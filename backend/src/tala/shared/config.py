@@ -20,7 +20,6 @@ def _path(var: str, default: Path) -> Path:
 class Settings:
     artifacts_dir: Path
     third_party_dir: Path
-    frontend_dir: Path
     model_card: Path
     cancer_head: Path | None = None  # re-trained cancer head for a site (research/finetune/adapt_to_site.py)
 
@@ -41,7 +40,6 @@ class Settings:
         return cls(
             artifacts_dir=_path("TALA_ARTIFACTS_DIR", REPO_ROOT / "artifacts"),
             third_party_dir=_path("TALA_THIRD_PARTY_DIR", REPO_ROOT / "third_party"),
-            frontend_dir=_path("TALA_FRONTEND_DIR", REPO_ROOT / "frontend"),
             model_card=_path("TALA_MODEL_CARD", REPO_ROOT / "backend" / "config" / "models" / "mammo_clip_cancer.json"),
             cancer_head=_path("TALA_CANCER_HEAD", Path()) if "TALA_CANCER_HEAD" in os.environ else None,
         )

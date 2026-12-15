@@ -1,7 +1,7 @@
 """The real model on a confirmed demo case. Slow (loads ~350 MB of weights); run with `make test-model`."""
 import pytest
 
-from tala.api.app import build_use_cases
+from tala.api.container import build_use_cases
 from tala.shared.config import Settings
 
 pytestmark = pytest.mark.model

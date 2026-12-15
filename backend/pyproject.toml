@@ -4,9 +4,9 @@ version = "0.1.0"
 description = "TALA Health: AI-assisted medical image analysis (breast cancer detection on mammograms)."
 requires-python = ">=3.11,<3.12"
 dependencies = [
-  "fastapi>=0.115,<0.116",
+  "django>=5.2,<5.3",  # LTS, supported until April 2028; Django 6 needs Python 3.12
+  "djangorestframework>=3.16,<4",
   "uvicorn>=0.33,<0.34",
-  "python-multipart>=0.0.20",
   "numpy>=2.2,<3",
   "pillow>=12,<13",
   "pydicom>=3,<4",
@@ -25,7 +25,7 @@ research = [
 ]
 
 [dependency-groups]
-dev = ["pytest>=8", "httpx>=0.27", "ruff>=0.8"]
+dev = ["pytest>=8", "ruff>=0.8"]
 
 [tool.uv.sources]
 mammofm = { path = "../third_party/Mammo-FM" }

@@ -4,7 +4,7 @@ import '../../../../core/theme.dart';
 import '../../../../core/wording.dart';
 import '../../domain/models.dart';
 
-/// A white rounded card with a title, like the web interface's sections.
+/// A white rounded card with a title.
 class SectionCard extends StatelessWidget {
   const SectionCard({super.key, required this.title, required this.child});
 

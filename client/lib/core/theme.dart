@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// TALA colours, the same tokens as the web design, in light and dark.
+/// TALA colours, in light and dark.
 @immutable
 class TalaColors extends ThemeExtension<TalaColors> {
   const TalaColors({

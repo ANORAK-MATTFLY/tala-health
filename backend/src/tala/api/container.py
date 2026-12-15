@@ -1,0 +1,47 @@
+"""Composition root: the only place that knows which adapters are used.
+
+Tests replace `use_cases` with fakes, so they never load the model.
+"""
+from __future__ import annotations
+
+import logging
+import threading
+import time
+from dataclasses import dataclass
+
+from tala.breast.application.analyze import AnalyzeMammograms, RunDemoCase
+from tala.shared.config import Settings
+
+log = logging.getLogger("tala")
+
+
+@dataclass(frozen=True)
+class UseCases:
+    analyze: AnalyzeMammograms
+    demo_cases: RunDemoCase
+
+
+def build_use_cases(settings: Settings) -> UseCases:
+    from tala.breast.infrastructure.decoders import MammoFmDecoder
+    from tala.breast.infrastructure.demo_cases import FileSystemDemoCaseCatalog
+    from tala.breast.infrastructure.mammo_clip import MammoClipDetector
+    from tala.breast.infrastructure.model_card import load_alert_policy
+
+    started = time.time()
+    detector = MammoClipDetector(settings.mammo_clip_weights, settings.mammo_clip_src, settings.cancer_head)
+    log.info("Mammo-CLIP classifiers loaded in %.1fs", time.time() - started)
+    analyze = AnalyzeMammograms(MammoFmDecoder(), detector, load_alert_policy(settings.model_card))
+    return UseCases(analyze, RunDemoCase(FileSystemDemoCaseCatalog(settings.demo_cases_dir), analyze))
+
+
+_lock = threading.Lock()
+_use_cases: UseCases | None = None
+
+
+def use_cases() -> UseCases:
+    """Loaded once per process: by asgi.py at start, or on the first request under `manage.py runserver`."""
+    global _use_cases
+    with _lock:
+        if _use_cases is None:
+            _use_cases = build_use_cases(Settings.from_env())
+        return _use_cases

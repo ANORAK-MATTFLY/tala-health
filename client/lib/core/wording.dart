@@ -1,5 +1,4 @@
 /// Plain-language French wording for clinicians: natural frequencies ("environ 1 sur 2"), no AI jargon.
-/// Mirrors the rules of the web interface so both say exactly the same thing.
 library;
 
 /// 0.5 -> 2, 0.1 -> 10: for phrases like "environ 1 cancer sur 2".

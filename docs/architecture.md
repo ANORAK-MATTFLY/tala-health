@@ -4,19 +4,18 @@
 
 ```
 tala-health/
-├── backend/                 Python package `tala`: the server. The only code that ships.
+├── backend/                 Python package `tala`: the server
 │   ├── pyproject.toml       Dependencies (uv); uv.lock pins them exactly
 │   ├── config/models/       Model cards: threshold + measured performance (written by research/, reviewed)
 │   ├── src/tala/
 │   │   ├── breast/          Bounded context: breast imaging
-│   │   │   ├── domain/          Model, rules and ports. Pure Python: no FastAPI, no PyTorch
+│   │   │   ├── domain/          Model, rules and ports. Pure Python: no Django, no PyTorch
 │   │   │   ├── application/     Use cases: AnalyzeMammograms, RunDemoCase
 │   │   │   └── infrastructure/  Adapters: Mammo-CLIP detector, DICOM/PNG decoder, demo cases, model card
-│   │   ├── api/             HTTP: FastAPI app, routes, response schemas, presenters; composition root
+│   │   ├── api/             HTTP: Django settings, URLs, views, errors, response shapes; composition root
 │   │   └── shared/          Settings (TALA_* environment variables)
 │   └── tests/               unit/ (domain, use cases), api/ (HTTP with fakes), integration/ (real model)
 ├── client/                  Flutter desktop app (Windows, macOS) that clinicians install; talks to the API
-├── frontend/                Web version of the same UI, served by the backend. Static French UI: index.html, css/, js/, assets/
 ├── research/                Evaluation and experiments; never imported by the backend
 ├── docs/                    This file, setup, licences, model notes
 ├── scripts/                 Repository tooling (fetch third-party code)
@@ -46,7 +45,7 @@ parts of Domain-Driven Design that pay off, and skip the ones that would only ad
 ## Request flow
 
 ```
-browser ── POST /api/breast/analyses ──▶ api/app.py (route)
+desktop app ── POST /api/breast/analyses ──▶ api/views.py      
                                           └─▶ AnalyzeMammograms.execute(uploads)          application
                                                 ├─▶ MammogramDecoder.decode()  ◀── MammoFmDecoder         infrastructure
                                                 ├─▶ CancerDetector.assess()    ◀── MammoClipDetector      infrastructure
@@ -54,8 +53,8 @@ browser ── POST /api/breast/analyses ──▶ api/app.py (route)
                                           ◀── presenters.analysis(report) → JSON (images as PNG data URLs)
 ```
 
-The composition root (`api/app.py: build_use_cases`) is the only place that knows which adapters are used.
-Tests build the same app with fakes and never load a model.
+The composition root (`api/container.py`) is the only place that knows which adapters are used.
+Tests replace them with fakes and never load a model.
 
 ## Where the threshold comes from
 
@@ -71,13 +70,13 @@ therefore shows up as a reviewed diff in the card, never as a constant edited in
 | `GET /api/breast/demo-cases` | List the confirmed demo cases |
 | `POST /api/breast/demo-cases/{id}/analyses` | Analyse one demo case; the response includes the biopsy result |
 | `GET /api/health` | Liveness |
-| `GET /api/docs` | Interactive OpenAPI documentation |
 
 ## Adding an exam type (example: cervix)
 
 1. `src/tala/cervix/domain`: its image type, findings and rules, plus ports for its model.
 2. `src/tala/cervix/application`: its use case.
 3. `src/tala/cervix/infrastructure`: the model adapter.
-4. Wire it in `api/app.py` under `/api/cervix/...` and enable the tab in `frontend/js/app.js`.
+4. Wire it in `api/container.py`, add its views under `/api/cervix/...` in `api/urls.py`, and enable its tab in the client (`ExamKind` in
+   `client/lib/features/breast/presentation/home_screen.dart`).
 
 Contexts don't import each other. Anything truly shared goes in `shared/`.
