@@ -25,5 +25,5 @@ class TalaApp extends StatelessWidget {
         theme: buildTheme(Brightness.light),
         darkTheme: buildTheme(Brightness.dark),
         home: HomeScreen(settings: settings, controller: controller),
-      );
+      ); // MaterialAPP
 }
