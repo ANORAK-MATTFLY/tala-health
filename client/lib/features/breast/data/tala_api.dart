@@ -16,11 +16,11 @@ class TalaApiException implements Exception {
   String toString() => message;
 }
 
-/// The server needs to know what these images show (positions in the list that was sent).
+/// The server needs to know what these images show.
 class LabelsNeededException extends TalaApiException {
-  LabelsNeededException(super.message, this.positions);
+  LabelsNeededException(super.message, this.images);
 
-  final List<int> positions;
+  final List<ImageToLabel> images;
 }
 
 /// An image the user picked or dropped.
@@ -154,7 +154,8 @@ class TalaApi {
     if (detail is Map) {
       final needed = detail['labels_needed'] as List?;
       if (needed != null) {
-        throw LabelsNeededException(detail['message'] as String? ?? '', [for (final n in needed) n['position'] as int]);
+        throw LabelsNeededException(detail['message'] as String? ?? '', 
+            [for (final n in needed) ImageToLabel.fromJson(n as Map<String, dynamic>)]);
       }
       throw TalaApiException(
         detail['message'] as String? ?? 'Erreur ${res.statusCode}.',

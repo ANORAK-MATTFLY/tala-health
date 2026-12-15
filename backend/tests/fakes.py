@@ -32,15 +32,16 @@ def mammogram(name: str = "a.dcm", side: Laterality | None = Laterality.LEFT, vi
 
 
 class FakeDecoder:
-    """Names encode the side: 'L*.dcm' left, 'R*.dcm' right, '*.png' unknown, 'bad*' unreadable. 'CC' or 'MLO' in the
-    name gives the view. The pixels depend on the name, and 'copy of X' has those of X."""
+    """Names encode the side: 'L*.dcm' left, 'R*.dcm' right, '*.png' unknown, 'bad*' unreadable. '1', '2', 'CC' or
+    'MLO' in the name gives the view (1 is CC, 2 is MLO). The pixels depend on the name, and 'copy of X' has
+    those of X."""
 
     def decode(self, name: str, data: bytes) -> Mammogram:
         if name.startswith("bad"):
             raise UnreadableImage("illisible")
         side = {"L": Laterality.LEFT, "R": Laterality.RIGHT}.get(name[0]) if name.endswith(".dcm") else None
         fmt = SourceFormat.DICOM if name.endswith(".dcm") else SourceFormat.PICTURE
-        view = next((v for v in View if v.value in name), None)
+        view = next((v for v, n in ((View.CC, "1"), (View.MLO, "2")) if v.value in name or n in name), None)
         pixels = np.full((16, 8), zlib.crc32(name.removeprefix("copy of ").encode()) % 256, dtype=np.uint8)
         return Mammogram(name, pixels, fmt, laterality=side, view=view)
 

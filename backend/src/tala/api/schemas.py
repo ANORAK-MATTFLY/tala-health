@@ -42,6 +42,15 @@ class Problem(TypedDict):
     problem: str
 
 
+class ImageToLabel(TypedDict):
+    """An image whose view, and perhaps breast, the user must name (422 with `labels_needed`)."""
+
+    position: int  # in the files sent
+    name: str
+    side: str  # "L" or "R" when the file says it, else ""
+    preview: str  # PNG data URL: the app cannot show a DICOM itself
+
+
 class Evaluation(TypedDict):
     threshold: float
     sensitivity: float

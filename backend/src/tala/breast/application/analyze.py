@@ -12,7 +12,6 @@ from tala.breast.domain.model import (
     BreastVerdict,
     DemoCase,
     Mammogram,
-    SourceFormat,
     ViewAssessment,
     ViewLabel,
 )
@@ -58,9 +57,10 @@ class AnalyzeMammograms:
             if _needs_label(mammogram):
                 label = (labels or {}).get(position)
                 if label is None:
-                    unlabelled.append((position, name))
+                    unlabelled.append((position, mammogram))
                 else:
-                    mammogram = replace(mammogram, laterality=label.laterality, view=label.view)
+                    mammogram = replace(mammogram, laterality=mammogram.laterality or label.laterality,
+                                        view=mammogram.view or label.view)
             mammograms.append(mammogram)
         if unlabelled:  # asked before the slow part
             raise LabelsNeeded(unlabelled)
@@ -82,8 +82,8 @@ class AnalyzeMammograms:
 
 
 def _needs_label(mammogram: Mammogram) -> bool:
-    """A picture never says what it shows. A DICOM file nearly always names the breast, and that is enough."""
-    return mammogram.laterality is None or (mammogram.source_format is SourceFormat.PICTURE and mammogram.view is None)
+    """Without both, we cannot tell whether the exam is complete. Pictures never say them; DICOM files usually do."""
+    return mammogram.laterality is None or mammogram.view is None
 
 
 class RunDemoCase:

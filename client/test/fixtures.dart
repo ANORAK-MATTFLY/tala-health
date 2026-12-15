@@ -3,17 +3,18 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
-// A 1x1 PNG.
-const _png =
+/// A 1x1 PNG.
+const png =
     'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
 
 /// Same shape as backend/src/tala/api/schemas.py (AnalysisOut).
-Map<String, dynamic> analysisJson({double score = 0.783, bool flagged = true, double rate = 0.87, String? truth, int views = 2, String side = 'R', String? outcome}) => {
+Map<String, dynamic> analysisJson({double score = 0.783, bool flagged = true, double rate = 0.87, String? truth, int views = 2, String side = 'R', String? outcome, List<String> shown = const ['R CC', 'R MLO']}) => {
       'results': [
+        for (final view in shown)
         {
-          'name': 'vue_1.dcm', 'view': 'R', 'side': 'R', 'kind': 'dicom', 'warnings': <String>[],
+          'name': '$view.dcm', 'view': view, 'side': view[0], 'kind': 'dicom', 'warnings': <String>[],
           'cancer': score, 'mass': 0.2, 'calcification': 0.1, 'cancer_rate_in_study': rate,
-          'image': _png, 'overlay': _png,
+          'image': png, 'overlay': png,
         },
       ],
       'breasts': [

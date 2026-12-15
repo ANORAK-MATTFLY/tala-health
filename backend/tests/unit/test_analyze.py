@@ -61,13 +61,23 @@ def test_pictures_must_be_named_before_anything_is_analysed(analyze, detector, m
     monkeypatch.setattr(detector, "assess", lambda m: pytest.fail("ran the model"))
     with pytest.raises(LabelsNeeded) as err:
         analyze.execute([("L1.dcm", b""), ("a.png", b""), ("bad.txt", b""), ("b.png", b"")])
-    assert err.value.images == [(1, "a.png"), (3, "b.png")]
+    assert [(i, m.name) for i, m in err.value.images] == [(1, "a.png"), (3, "b.png")]
 
 
 def test_named_pictures_of_one_breast_give_one_verdict(analyze):
     labels = {0: ViewLabel(Laterality.RIGHT, View.CC), 1: ViewLabel(Laterality.RIGHT, View.MLO)}
     [verdict] = analyze.execute([("a.png", b""), ("b.png", b"")], labels).verdicts
     assert (verdict.laterality, verdict.outcome) == (Laterality.RIGHT, Outcome.NO_SIGN)
+
+
+def test_a_dicom_file_that_does_not_name_its_view_is_asked_about(analyze):
+    with pytest.raises(LabelsNeeded) as err:
+        analyze.execute([("L1.dcm", b""), ("L.dcm", b"")])
+    assert [(i, m.name, m.laterality) for i, m in err.value.images] == [(1, "L.dcm", Laterality.LEFT)]
+    for view, outcome in ((View.MLO, Outcome.NO_SIGN), (View.CC, Outcome.INCOMPLETE)):
+        # The breast written in the file wins over the one chosen.
+        [verdict] = analyze.execute([("L1.dcm", b""), ("L.dcm", b"")], {1: ViewLabel(Laterality.RIGHT, view)}).verdicts
+        assert (verdict.laterality, verdict.outcome) == (Laterality.LEFT, outcome)
 
 
 def test_what_a_dicom_file_says_wins_over_a_label(analyze):

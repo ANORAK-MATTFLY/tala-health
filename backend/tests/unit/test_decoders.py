@@ -72,3 +72,21 @@ def test_a_16_bit_png_keeps_its_detail():
     plain = MammoFmDecoder().decode("a.png", png((breast_pixels() / 2100 * 255).astype(np.uint8))).pixels
     assert deep.std() > 20
     assert np.abs(deep.astype(int) - plain.astype(int)).mean() < 3
+
+
+def view_code(value: str) -> pydicom.Sequence:
+    code = pydicom.Dataset()
+    code.CodeValue, code.CodingSchemeDesignator, code.CodeMeaning = value, "SCT", "view"
+    return pydicom.Sequence([code])
+
+
+@pytest.mark.parametrize(("tags", "view"), [
+    ({"ViewPosition": "", "ViewCodeSequence": view_code("399162004")}, View.CC),
+    ({"ViewPosition": "", "ViewCodeSequence": view_code("R-10226")}, View.MLO),
+    ({"ViewPosition": "ML"}, View.MLO),
+    ({"ViewPosition": "", "ViewCodeSequence": view_code("999")}, None),
+    ({"ViewPosition": "", "ViewCodeSequence": pydicom.Sequence([])}, None),
+    ({"ViewPosition": ""}, None),
+])
+def test_reads_the_view_from_either_field(tags, view):
+    assert MammoFmDecoder().decode("a.dcm", dicom(**tags)).view is view

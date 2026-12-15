@@ -1,3 +1,11 @@
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from tala.breast.domain.model import Mammogram
+
+
 class BreastDomainError(Exception):
     """Base class: errors with a message safe to show to the user (in French, like the interface)."""
 
@@ -17,9 +25,9 @@ class NothingToAnalyse(BreastDomainError):
 
 
 class LabelsNeeded(BreastDomainError):
-    """Some images do not say which breast and view they show. `images` holds their (position, file name)."""
+    """Some images do not say which breast and view they show. `images` holds them by position."""
 
-    def __init__(self, images: list[tuple[int, str]]):
+    def __init__(self, images: list[tuple[int, Mammogram]]):
         super().__init__("Indiquez le sein et la vue de chaque image.")
         self.images = images
 

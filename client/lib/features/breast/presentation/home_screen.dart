@@ -1,5 +1,6 @@
 import 'package:desktop_drop/desktop_drop.dart';
 import 'package:file_selector/file_selector.dart';
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
 
 import '../../../core/logo.dart';
@@ -65,7 +66,7 @@ class _HomeScreenState extends State<HomeScreen> {
     _scrollToOutcome();
     if (controller.toLabel.isEmpty || controller.busy || _asking) return;
     _asking = true;
-    final labels = await showLabelDialog(context, controller.files, controller.toLabel);
+    final labels = await showLabelDialog(context, controller.toLabel);
     _asking = false;
     if (!mounted) return;
     labels == null ? controller.clear() : await controller.submitLabels(labels);
@@ -236,13 +237,20 @@ class _HomeScreenState extends State<HomeScreen> {
             : Column(mainAxisAlignment: MainAxisAlignment.center, children: [
                 Icon(Icons.upload_rounded, size: 52, color: c.accent),
                 const SizedBox(height: 14),
-                const Text('Déposer votre image de mammographie ici ou',
+                const Text('Déposer vos images de mammographie ici ou',
                     textAlign: TextAlign.center, style: TextStyle(fontSize: 17)),
                 const SizedBox(height: 10),
                 FilledButton(onPressed: enabled ? _pick : null, child: const Text('Importer une mammographie')),
                 const SizedBox(height: 12),
                 Text(
                   'Les deux vues de chaque sein (CC et MLO), soit 4 images pour un examen complet. DICOM de préférence ; PNG et JPEG acceptés mais non validés.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 13, color: c.text2),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'Pour choisir plusieurs images à la fois, maintenez la touche '
+                  '${defaultTargetPlatform == TargetPlatform.macOS ? '⌘' : 'Ctrl'} en cliquant, ou déposez tout le dossier.',
                   textAlign: TextAlign.center,
                   style: TextStyle(fontSize: 13, color: c.text2),
                 ),
@@ -342,20 +350,13 @@ class _HomeScreenState extends State<HomeScreen> {
         SectionCard(
           title: "Résultat de l'analyse",
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            for (final b in result.breasts) BreastVerdict(breast: b, evaluation: result.evaluation),
-            if (controller.canAddViews && result.breasts.any((b) => b.views < 2))
-              Padding(
-                padding: const EdgeInsets.only(bottom: 14),
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: FilledButton.icon(
-                    onPressed: controller.busy ? null : () => _pick(add: true),
-                    icon: const Icon(Icons.add_photo_alternate_outlined),
-                    label: const Text('Ajouter une vue à cet examen'),
-                  ),
-                ),
+            if (result.demoCase == null && result.missingViews.isNotEmpty)
+              IncompleteExamBanner(
+                missing: result.missingViews,
+                onAdd: controller.canAddViews && !controller.busy ? () => _pick(add: true) : null,
               ),
-            MissingBreastNotice(breasts: result.breasts),
+            for (final b in result.breasts) BreastVerdict(breast: b, evaluation: result.evaluation),
+            if (result.demoCase != null) MissingBreastNotice(breasts: result.breasts),
           ]),
         ),
         if (result.demoCase?.truth != null) ...[

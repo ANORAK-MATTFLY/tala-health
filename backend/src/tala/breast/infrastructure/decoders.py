@@ -45,6 +45,24 @@ def _check_exam_type(header: pydicom.Dataset) -> tuple[str, ...]:
     return (NO_LABEL_WARNING,)
 
 
+# Two fields can name the view: an old one with an abbreviation, and the one made for mammography with a code (SNOMED
+# CT, or SNOMED RT in older files). A medio-lateral view is taken from the side like an oblique one, and counts as it.
+VIEW_POSITIONS = {"CC": View.CC, "MLO": View.MLO, "ML": View.MLO}
+VIEW_CODES = {
+    "399162004": View.CC, "R-10242": View.CC,
+    "399368009": View.MLO, "R-10226": View.MLO,
+    "399260004": View.MLO, "R-10224": View.MLO,
+}
+
+
+def _view(header: pydicom.Dataset) -> View | None:
+    position = str(header.get("ViewPosition", "") or "").strip().upper()
+    if position:
+        return VIEW_POSITIONS.get(position)
+    codes = header.get("ViewCodeSequence") or []
+    return VIEW_CODES.get(str(codes[0].get("CodeValue", "")).strip()) if len(codes) else None
+
+
 class MammoFmDecoder:
     def decode(self, name: str, data: bytes) -> Mammogram:
         if _is_dicom(name, data):
@@ -70,13 +88,12 @@ class MammoFmDecoder:
         except Exception as exc:
             raise UnreadableImage("Impossible de lire l'image contenue dans ce fichier DICOM.") from exc
         side = str(header.get("ImageLaterality", "") or "").upper()
-        view = str(header.get("ViewPosition", "") or "").upper()
         return Mammogram(
             name=name,
             pixels=np.asarray(image.convert("L").resize(INPUT_SIZE, Image.BILINEAR), dtype=np.uint8),
             source_format=SourceFormat.DICOM,
             laterality=Laterality(side) if side in ("L", "R") else None,
-            view=View.MLO if view in ("MLO", "ML") else View.CC if view == "CC" else None,
+            view=_view(header),
             warnings=warnings,
         )
 

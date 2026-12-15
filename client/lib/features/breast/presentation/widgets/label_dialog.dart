@@ -3,23 +3,21 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme.dart';
-import '../../data/tala_api.dart';
 import '../../domain/models.dart';
 
 /// Asks which breast and view each image shows. Returns null when cancelled. Nothing is guessed from the file name:
 /// a wrong breast would be worse than a question.
-Future<Map<int, ViewLabel>?> showLabelDialog(BuildContext context, List<UploadFile> files, List<int> positions) =>
+Future<Map<int, ViewLabel>?> showLabelDialog(BuildContext context, List<ImageToLabel> images) =>
     showDialog<Map<int, ViewLabel>>(
       context: context,
       barrierDismissible: false,
-      builder: (_) => _LabelDialog(files: files, positions: positions),
+      builder: (_) => _LabelDialog(images: images),
     );
 
 class _LabelDialog extends StatefulWidget {
-  const _LabelDialog({required this.files, required this.positions});
+  const _LabelDialog({required this.images});
 
-  final List<UploadFile> files;
-  final List<int> positions;
+  final List<ImageToLabel> images;
 
   @override
   State<_LabelDialog> createState() => _LabelDialogState();
@@ -37,9 +35,9 @@ class _LabelDialogState extends State<_LabelDialog> {
         width: 520,
         child: SingleChildScrollView(
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('Ces fichiers ne précisent pas le sein ni la vue. Il faut les connaître pour réunir les deux vues '
-                "d'un même sein.", style: TextStyle(fontSize: 14, color: c.text2)),
-            for (final i in widget.positions)
+            Text('Ces fichiers ne précisent pas la vue, ou le sein. Il faut les connaître pour savoir si '
+                "l'examen est complet.", style: TextStyle(fontSize: 14, color: c.text2)),
+            for (final image in widget.images)
               Padding(
                 padding: const EdgeInsets.only(top: 16),
                 child: Row(children: [
@@ -48,22 +46,22 @@ class _LabelDialogState extends State<_LabelDialog> {
                     height: 96,
                     color: Colors.black,
                     child: Image.memory(
-                      Uint8List.fromList(widget.files[i].bytes),
-                      cacheHeight: 192,
+                      image.preview ?? Uint8List(0),
+                      fit: BoxFit.contain,
                       errorBuilder: (_, _, _) => const Icon(Icons.image_outlined, color: Colors.white54),
                     ),
                   ),
                   const SizedBox(width: 14),
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(widget.files[i].name, overflow: TextOverflow.ellipsis),
+                      Text(image.name, overflow: TextOverflow.ellipsis),
                       const SizedBox(height: 6),
                       DropdownButtonFormField<ViewLabel>(
                         isExpanded: true,
                         decoration: const InputDecoration(border: OutlineInputBorder(), isDense: true),
                         hint: const Text('Choisir le sein et la vue'),
-                        items: [for (final l in ViewLabel.values) DropdownMenuItem(value: l, child: Text(l.text))],
-                        onChanged: (l) => setState(() => labels[i] = l!),
+                        items: [for (final l in image.choices) DropdownMenuItem(value: l, child: Text(l.text))],
+                        onChanged: (l) => setState(() => labels[image.position] = l!),
                       ),
                     ]),
                   ),
@@ -75,7 +73,7 @@ class _LabelDialogState extends State<_LabelDialog> {
       actions: [
         TextButton(onPressed: () => Navigator.pop(context), child: const Text('Annuler')),
         FilledButton(
-          onPressed: labels.length < widget.positions.length ? null : () => Navigator.pop(context, labels),
+          onPressed: labels.length < widget.images.length ? null : () => Navigator.pop(context, labels),
           child: const Text('Analyser'),
         ),
       ],

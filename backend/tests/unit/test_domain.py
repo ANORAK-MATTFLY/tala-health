@@ -63,7 +63,7 @@ def test_study_calibration_interpolates_and_clips():
 
 def test_verdict_carries_the_study_cancer_rate():
     policy = AlertPolicy(0.5, PERFORMANCE, StudyCalibration(((0.0, 0.0), (1.0, 1.0)), prevalence=0.5))
-    [verdict] = policy.verdicts([assessment(0.8, Laterality.LEFT), assessment(0.8, Laterality.LEFT)])
+    [verdict] = policy.verdicts([assessment(0.8, Laterality.LEFT, v) for v in View])
     assert verdict.cancer_rate_in_study == pytest.approx(0.8)
 
 
@@ -72,7 +72,7 @@ def test_verdict_carries_the_study_cancer_rate():
     ([None], Outcome.INCOMPLETE, Outcome.SUSPICIOUS),
     ([View.CC, View.CC], Outcome.INCOMPLETE, Outcome.SUSPICIOUS),
     ([View.CC, View.MLO], Outcome.NO_SIGN, Outcome.SUSPICIOUS),
-    ([None, None], Outcome.NO_SIGN, Outcome.SUSPICIOUS),
+    ([None, None], Outcome.INCOMPLETE, Outcome.SUSPICIOUS),
 ])
 def test_no_sign_needs_both_views_but_an_alert_does_not(views, low, high):
     for score, expected in ((0.1, low), (0.9, high)):
@@ -90,4 +90,4 @@ def test_a_lone_view_uses_the_percentages_measured_on_lone_views():
     breast, view = (StudyCalibration(((0.0, rate), (1.0, rate)), prevalence=0.5) for rate in (0.9, 0.6))
     p = AlertPolicy(0.5, PERFORMANCE, breast, view)
     assert p.verdicts([assessment(0.8, Laterality.LEFT)])[0].cancer_rate_in_study == 0.6
-    assert p.verdicts([assessment(0.8, Laterality.LEFT)] * 2)[0].cancer_rate_in_study == 0.9
+    assert p.verdicts([assessment(0.8, Laterality.LEFT, v) for v in View])[0].cancer_rate_in_study == 0.9

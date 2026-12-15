@@ -69,15 +69,19 @@ void main() {
       );
 
   Future<void> drop(WidgetTester tester, List<String> paths, {Offset? at}) async {
-    final where = at ?? tester.getCenter(find.textContaining('Déposer votre image'));
+    final where = at ?? tester.getCenter(find.textContaining('Déposer vos images'));
     await send(tester, 'entered', [where.dx, where.dy]);
     await tester.pump();
     await send(tester, 'updated', [where.dx, where.dy]);
     await tester.pump();
-    await send(tester, 'performOperation_macos', [
-      for (final p in paths)
-        {'path': p, 'apple-bookmark': null, 'isDirectory': Directory(p).existsSync(), 'fromPromise': false},
-    ]);
+    if (Platform.isWindows) {
+      await send(tester, 'performOperation', paths);
+    } else {
+      await send(tester, 'performOperation_macos', [
+        for (final p in paths)
+          {'path': p, 'apple-bookmark': null, 'isDirectory': Directory(p).existsSync(), 'fromPromise': false},
+      ]);
+    }
     await settle(tester);
   }
 
@@ -96,7 +100,7 @@ void main() {
 
   testWidgets('a drop while a dialog is open does nothing', (tester) async {
     await pumpApp(tester, server);
-    final where = tester.getCenter(find.textContaining('Déposer votre image'));
+    final where = tester.getCenter(find.textContaining('Déposer vos images'));
     await tester.tap(find.byTooltip('Aide'));
     await tester.pumpAndSettle();
     await drop(tester, [file('vue_1.dcm')], at: where);
@@ -144,17 +148,53 @@ void main() {
 
   testWidgets('the missing view is added to the same exam', (tester) async {
     await pumpApp(tester, server);
-    answer = (_) => analysisJson(score: 0.1, flagged: false, views: 1, outcome: 'incomplete');
+    answer = (_) => analysisJson(score: 0.1, flagged: false, views: 1, outcome: 'incomplete', shown: ['R CC']);
     await drop(tester, [file('vue_1.dcm')]);
     uploads.clear();
-    answer = (_) => analysisJson(score: 0.1, flagged: false);
+    answer = (_) => analysisJson(score: 0.1, flagged: false, shown: ['R CC', 'R MLO', 'L CC', 'L MLO']);
     FileSelectorPlatform.instance = FakePicker([file('vue_3.dcm')]);
-    await tester.ensureVisible(find.text('Ajouter une vue à cet examen'));
-    await tester.tap(find.text('Ajouter une vue à cet examen'));
+    await tester.ensureVisible(find.text('Ajouter les images manquantes'));
+    await tester.tap(find.text('Ajouter les images manquantes'));
     await settle(tester);
     expect(sentNames(), ['vue_1.dcm', 'vue_3.dcm']);
     expect(find.textContaining('Pas de signe suspect'), findsOneWidget);
-    expect(find.text('Ajouter une vue à cet examen'), findsNothing);
+    expect(find.text('Ajouter les images manquantes'), findsNothing);
+    expect(find.textContaining('Examen incomplet'), findsNothing);
+  });
+
+  testWidgets('several images chosen at once are all sent', (tester) async {
+    await pumpApp(tester, server);
+    final names = ['droit_CC.dcm', 'droit_MLO.dcm', 'gauche_CC.dcm', 'gauche_MLO.dcm'];
+    FileSelectorPlatform.instance = FakePicker([for (final n in names) file(n)]);
+    await tester.tap(find.text('Importer une mammographie'));
+    await settle(tester);
+    expect(sentNames(), names);
+  });
+
+  testWidgets('an incomplete exam says so and what is missing, even with an alert', (tester) async {
+    await pumpApp(tester, server);
+    answer = (_) => analysisJson(views: 1, shown: ['R CC']);
+    await drop(tester, [file('droit_CC.dcm')]);
+    expect(find.text('⚠ Examen incomplet : 1 vue sur 4'), findsOneWidget);
+    for (final missing in ['Sein droit, oblique (MLO)', 'Sein gauche, de face (CC)', 'Sein gauche, oblique (MLO)']) {
+      expect(find.text('•  $missing'), findsOneWidget);
+    }
+    expect(find.textContaining('Image suspecte'), findsOneWidget);
+  });
+
+  testWidgets('a file that names the breast is only asked for its view', (tester) async {
+    await pumpApp(tester, server);
+    answer = (_) => {
+          'detail': {
+            'message': 'Indiquez le sein et la vue de chaque image.',
+            'labels_needed': [{'position': 0, 'name': 'a.dcm', 'side': 'L', 'preview': png}],
+          },
+        };
+    await drop(tester, [file('a.dcm')]);
+    await tester.tap(find.byType(DropdownButtonFormField<ViewLabel>));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Sein gauche,'), findsWidgets);
+    expect(find.textContaining('Sein droit,'), findsNothing); // the comma: a demo case says "Sein droit · 39 ans"
   });
 
   group('images that do not say what they show', () {

@@ -16,8 +16,8 @@ class AnalysisController extends ChangeNotifier {
   TalaApiException? error;
   bool busy = false;
 
-  /// Positions in [files] that the user must name before the analysis can run.
-  List<int> toLabel = const [];
+  /// Images of [files] that the user must name before the analysis can run.
+  List<ImageToLabel> toLabel = const [];
   List<UploadFile> files = const [];
   Map<int, ViewLabel> _labels = {};
 
@@ -78,7 +78,7 @@ class AnalysisController extends ChangeNotifier {
     try {
       result = await call();
     } on LabelsNeededException catch (e) {
-      toLabel = e.positions;
+      toLabel = e.images;
     } on TalaApiException catch (e) {
       error = e;
     } finally {

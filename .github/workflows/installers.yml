@@ -77,6 +77,9 @@ jobs:
           if ($version -notmatch "^\d+\.\d+\.\d+$") { throw "Version must look like 1.2.3, got '$version'" }
           "VERSION=$version" >> $env:GITHUB_ENV
 
+      - name: App tests, on Windows
+        run: flutter test
+
       - name: Package the server, and check it
         working-directory: backend
         env:

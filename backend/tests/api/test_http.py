@@ -99,7 +99,9 @@ def test_refuses_unknown_host_names(client):
 def test_asks_for_the_breast_and_view_then_accepts_them(client):
     res = upload(client, "L1.dcm", "a.png")
     assert res.status_code == 422
-    assert res.json()["detail"]["labels_needed"] == [{"position": 1, "name": "a.png"}]
+    [needed] = res.json()["detail"]["labels_needed"]
+    assert needed.pop("preview").startswith("data:image/png;base64,")
+    assert needed == {"position": 1, "name": "a.png", "side": ""}
     res = upload(client, "L1.dcm", "a.png", labels=json.dumps({"1": {"side": "R", "view": "CC"}}))
     assert [(b["side"], b["outcome"]) for b in res.json()["breasts"]] == [("L", "suspicious"), ("R", "incomplete")]
     for wrong in ("x", "[]", '{"1": {"side": "X", "view": "CC"}}', '{"1": "R"}'):

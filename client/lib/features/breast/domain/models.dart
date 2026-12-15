@@ -39,7 +39,8 @@ class ViewResult {
         overlay: decodeDataUrl(j['overlay'] as String),
       );
 
-  final String name, view, side, kind;
+  final String name, side, kind;
+  final String view; // 'R CC', 'L MLO'...
   final List<String> warnings;
   final double cancer, mass, calcification;
   final double? cancerRateInStudy;
@@ -170,6 +171,26 @@ enum ViewLabel {
   final String side, view, text;
 }
 
+/// An image whose view, and perhaps breast, the user must name.
+class ImageToLabel {
+  ImageToLabel({required this.position, required this.name, required this.side, required this.preview});
+
+  factory ImageToLabel.fromJson(Map<String, dynamic> j) => ImageToLabel(
+        position: j['position'] as int,
+        name: j['name'] as String? ?? '',
+        side: j['side'] as String? ?? '',
+        preview: j['preview'] == null ? null : decodeDataUrl(j['preview'] as String),
+      );
+
+  final int position; // in the files sent
+  final String name;
+  final String side; // 'R' or 'L' when the file says it, else ''
+  final Uint8List? preview;
+
+  /// Only the breast the file names, when it does: the server would keep that one.
+  Iterable<ViewLabel> get choices => ViewLabel.values.where((l) => side.isEmpty || l.side == side);
+}
+
 class FileProblem {
   FileProblem(this.name, this.problem);
 
@@ -204,4 +225,10 @@ class Analysis {
   final Evaluation evaluation;
   final String model;
   final DemoCase? demoCase;
+
+  /// What a complete exam still needs: both views of both breasts.
+  List<ViewLabel> get missingViews {
+    final shown = {for (final v in views) v.view};
+    return [for (final l in ViewLabel.values) if (!shown.contains('${l.side} ${l.view}')) l];
+  }
 }

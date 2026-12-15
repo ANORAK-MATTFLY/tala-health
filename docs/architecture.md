@@ -86,7 +86,7 @@ last 12 hours; the server stores only their hash. Logout, a new PIN or deactivat
 | `POST /api/auth/setup` | Create the first account and sign in: same body and answer as login. Only inside the installed app and before it has an account, otherwise 404 |
 | `POST /api/auth/login` | JSON `name` (the hospital's) and `password` (the 4-digit PIN). Returns `token` and `hospital`. 10 attempts per minute per address, then 429 |
 | `POST /api/auth/logout` | End this session |
-| `POST /api/breast/analyses` | Analyse 1–4 uploaded images (multipart `files`). Answers 422 with `labels_needed` when an image does not say which breast and view it shows: send it again with `labels`, e.g. `{"0": {"side": "R", "view": "CC"}}` (by position in `files`) |
+| `POST /api/breast/analyses` | Analyse 1–4 uploaded images (multipart `files`). Answers 422 with `labels_needed` (position, name, breast if known, preview) when an image does not say which breast and view it shows: send them again with `labels`, e.g. `{"0": {"side": "R", "view": "CC"}}` (by position in `files`) |
 | `GET /api/breast/demo-cases` | List the confirmed demo cases |
 | `POST /api/breast/demo-cases/{id}/analyses` | Analyse one demo case; the response includes the biopsy result |
 | `GET /api/health` | Liveness |

@@ -18,6 +18,7 @@ from rest_framework.exceptions import (
 from rest_framework.response import Response
 from rest_framework.views import exception_handler
 
+from tala.api import presenters
 from tala.breast.domain.errors import LabelsNeeded, NothingToAnalyse, TooManyImages, UnknownDemoCase
 
 
@@ -48,7 +49,7 @@ def handle(exc: Exception, context: dict) -> Response | None:
         if isinstance(exc, NothingToAnalyse):
             detail["files"] = [{"name": n, "problem": p} for n, p in exc.problems]
         if isinstance(exc, LabelsNeeded):
-            detail["labels_needed"] = [{"position": i, "name": n} for i, n in exc.images]
+            detail["labels_needed"] = [presenters.image_to_label(i, m) for i, m in exc.images]
         return Response({"detail": detail}, status=STATUS[type(exc)])
     response = exception_handler(exc, context)
     if response is not None:

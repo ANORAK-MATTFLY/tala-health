@@ -41,6 +41,11 @@ def _view_label(m: Mammogram) -> str:
     return " ".join(x for x in ((m.laterality.value if m.laterality else ""), (m.view.value if m.view else "")) if x)
 
 
+def image_to_label(position: int, m: Mammogram) -> schemas.ImageToLabel:
+    return schemas.ImageToLabel(position=position, name=m.name, side=m.laterality.value if m.laterality else "",
+                                preview=_data_url(Image.fromarray(m.pixels), max_side=320))
+
+
 def demo_case(case: DemoCase) -> schemas.DemoCaseOut:
     return schemas.DemoCaseOut(id=case.id, title=case.title, subtitle=case.subtitle,
                                source=case.source, selection=case.selection)

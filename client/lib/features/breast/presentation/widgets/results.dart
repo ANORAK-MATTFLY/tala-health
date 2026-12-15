@@ -132,7 +132,7 @@ class BreastVerdict extends StatelessWidget {
     final (title, ink) = switch (breast.outcome) {
       Outcome.suspicious => ('⚠ Image suspecte : à faire relire en priorité par un radiologue', c.errInk),
       Outcome.noSign => ('✓ Pas de signe suspect détecté', c.okInk),
-      Outcome.incomplete => ('Examen incomplet : ajoutez la deuxième vue de ce sein', c.warnInk),
+      Outcome.incomplete => ('Pas de résultat : ajoutez la deuxième vue de ce sein', c.warnInk),
     };
     final incomplete = breast.outcome == Outcome.incomplete;
     return Padding(
@@ -180,7 +180,51 @@ class BreastVerdict extends StatelessWidget {
   }
 }
 
-/// Says when only one breast was analysed. Not an error: some patients have had a mastectomy.
+/// Above the result of an exam without its 4 images, whatever the result: says which are missing, and offers to add them.
+class IncompleteExamBanner extends StatelessWidget {
+  const IncompleteExamBanner({super.key, required this.missing, required this.onAdd});
+
+  final List<ViewLabel> missing;
+  final VoidCallback? onAdd; // null when no more image can be added
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.tala;
+    final ink = TextStyle(fontSize: 14, color: c.warnInk, height: 1.5);
+    return Container(
+      margin: const EdgeInsets.only(bottom: 20),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: c.warnBg,
+        border: Border.all(color: c.warnInk),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('⚠ Examen incomplet : ${4 - missing.length} vue${missing.length < 3 ? 's' : ''} sur 4',
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: c.warnInk)),
+        const SizedBox(height: 6),
+        Text('Il manque :', style: ink),
+        for (final l in missing) Text('•  ${l.text}', style: ink),
+        const SizedBox(height: 6),
+        Text(
+            onAdd == null
+                ? "Importez à nouveau l'examen avec ses 4 vues."
+                : "Ajoutez ces images, sauf si la patiente n'a plus ce sein (mastectomie).",
+            style: ink),
+        if (onAdd != null) ...[
+          const SizedBox(height: 12),
+          FilledButton.icon(
+            onPressed: onAdd,
+            icon: const Icon(Icons.add_photo_alternate_outlined),
+            label: const Text('Ajouter les images manquantes'),
+          ),
+        ],
+      ]),
+    );
+  }
+}
+
+/// For a demo case, which shows one breast only. Other exams have the banner above.
 class MissingBreastNotice extends StatelessWidget {
   const MissingBreastNotice({super.key, required this.breasts});
 

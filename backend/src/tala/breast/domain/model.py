@@ -180,9 +180,8 @@ class AlertPolicy:
 
 
 def _has_both_views(assessments: list[ViewAssessment]) -> bool:
-    """Two different views. Some DICOM files do not name theirs: two such images are trusted to be the two views."""
-    views = [a.mammogram.view for a in assessments]
-    return len(views) >= 2 and (None in views or len(set(views)) >= 2)
+    """Two different views, both named: an image that does not say its view proves nothing."""
+    return {View.CC, View.MLO} <= {a.mammogram.view for a in assessments}
 
 
 class BiopsyResult(StrEnum):
