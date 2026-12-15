@@ -5,12 +5,15 @@ PORT ?= 8000
 # uv runs the project environment in backend/.venv; ignore any other virtualenv active in the shell.
 unexport VIRTUAL_ENV
 
-.PHONY: help setup run hospital test test-model lint format cmmd-data evaluate demo-cases client-run client-test server-bundle client-dmg
+.PHONY: help setup hooks run hospital test test-model lint format cmmd-data evaluate demo-cases client-run client-test server-bundle client-dmg
 
 help:  ## List tasks
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
 
-setup:  ## Fetch third-party code and create the backend environment (weights: see docs/setup.md)
+hooks:  ## Install the git hook that refuses a push to master (changes go through a pull request)
+	install -m 755 .githooks/pre-push "$$(git rev-parse --git-path hooks)/pre-push"
+
+setup: hooks  ## Fetch third-party code and create the backend environment (weights: see docs/setup.md)
 	./scripts/fetch_third_party.sh
 	cd backend && uv sync --extra research
 

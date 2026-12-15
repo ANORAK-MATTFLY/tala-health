@@ -49,8 +49,8 @@ successful run, or its files have expired: `gh workflow run installers.yml --ref
    - correct anything on the page that this release made untrue (signing, demo cases, DICOM formats, systems, licence), and
      add to "When it fails" any new problem met on the way.
 
-   Then show the change and offer to commit and push it. It comes after the tag, so it is not part of that version; a change
-   to docs alone does not start a build.
+   Then open a pull request with it, from a new branch (see `CLAUDE.md`). It comes after the tag, so it is not part of that
+   version; a change to docs alone does not start a build.
 
 **If it fails**: `gh run view <databaseId> --log-failed`. For a passing problem (no machine, network), use
 `gh run rerun <databaseId> --failed`. If the code needs a fix, publish it as the next version. Never move or delete a

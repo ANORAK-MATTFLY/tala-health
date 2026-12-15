@@ -1,0 +1,10 @@
+#!/bin/sh
+# Refuses a push to master: changes go through a pull request (CLAUDE.md). Tags and other branches are not affected.
+# Installed by `make hooks`. On purpose, once: git push --no-verify
+while read -r _ _ remote_ref _; do
+  if [ "$remote_ref" = refs/heads/master ]; then
+    echo "Refused: master only changes through a pull request. Push a branch instead:" >&2
+    echo "  git switch -c my-change && git push -u origin my-change && gh pr create" >&2
+    exit 1
+  fi
+done
