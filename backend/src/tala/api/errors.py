@@ -6,7 +6,15 @@ from __future__ import annotations
 
 from django.core.exceptions import DisallowedHost
 from django.http import JsonResponse
-from rest_framework.exceptions import MethodNotAllowed, ParseError, UnsupportedMediaType
+from rest_framework.exceptions import (
+    AuthenticationFailed,
+    MethodNotAllowed,
+    NotAuthenticated,
+    ParseError,
+    Throttled,
+    UnsupportedMediaType,
+    ValidationError,
+)
 from rest_framework.response import Response
 from rest_framework.views import exception_handler
 
@@ -17,8 +25,17 @@ class TooLarge(Exception):
     pass
 
 
-STATUS = {LabelsNeeded: 422, TooManyImages: 422, NothingToAnalyse: 422, UnknownDemoCase: 404, TooLarge: 413}
+class WrongCredentials(Exception):
+    pass
+
+
+STATUS = {LabelsNeeded: 422, TooManyImages: 422, NothingToAnalyse: 422, UnknownDemoCase: 404, TooLarge: 413,
+          WrongCredentials: 401}
 FRAMEWORK_MESSAGES = {
+    NotAuthenticated: "Connectez-vous pour continuer.",
+    AuthenticationFailed: "Votre session a expiré. Reconnectez-vous.",
+    Throttled: "Trop de tentatives de connexion. Réessayez dans une minute.",
+    ValidationError: "Indiquez le nom de l'hôpital et le code PIN.",
     MethodNotAllowed: "Méthode non autorisée.",
     ParseError: "Requête illisible.",
     UnsupportedMediaType: "Format de requête non pris en charge.",

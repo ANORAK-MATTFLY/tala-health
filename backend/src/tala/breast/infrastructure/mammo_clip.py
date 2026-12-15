@@ -38,8 +38,8 @@ def _load_efficientnet_class(mammo_clip_src: Path):
     return importlib.import_module(f"{_PKG}.efficientnet_custom").EfficientNet
 
 
-def _device() -> torch.device:
-    return torch.device("mps" if torch.backends.mps.is_available() else "cpu")
+def _device(name: str | None) -> torch.device:
+    return torch.device(name or ("mps" if torch.backends.mps.is_available() else "cpu"))
 
 
 class _Classifier(torch.nn.Module):
@@ -66,9 +66,10 @@ class MammoClipDetector:
     """Mammo-CLIP's three classifiers. `cancer_head` optionally replaces the cancer classifier's final linear layer
     with one re-trained on local data (research/finetune): same shape, so the heatmap still works."""
 
-    def __init__(self, weights_dir: Path, mammo_clip_src: Path, cancer_head: Path | None = None):
+    def __init__(self, weights_dir: Path, mammo_clip_src: Path, cancer_head: Path | None = None,
+                 device: str | None = None):
         efficientnet = _load_efficientnet_class(mammo_clip_src)
-        self._device = _device()
+        self._device = _device(device)
         self._models = {}
         for task in TASKS:
             checkpoint = next((weights_dir / task).glob("*.pth"))

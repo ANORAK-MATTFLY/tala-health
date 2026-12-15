@@ -7,9 +7,14 @@ import io
 import numpy as np
 from PIL import Image
 
+from tala.accounts.models import Hospital
 from tala.api import schemas
 from tala.breast.application.analyze import AnalysisReport
 from tala.breast.domain.model import DemoCase, Mammogram, SourceFormat
+
+
+def login(hospital: Hospital, token: str) -> schemas.LoginOut:
+    return schemas.LoginOut(token=token, hospital=schemas.HospitalOut(name=hospital.name))
 
 
 def _data_url(img: Image.Image, max_side: int = 760) -> str:

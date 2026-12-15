@@ -4,6 +4,9 @@ from tala.api import errors, views
 
 urlpatterns = [
     path("api/health", views.Health.as_view()),
+    path("api/auth/setup", views.Setup.as_view()),
+    path("api/auth/login", views.Login.as_view()),
+    path("api/auth/logout", views.Logout.as_view()),
     path("api/breast/analyses", views.Analyses.as_view()),
     path("api/breast/demo-cases", views.DemoCases.as_view()),
     path("api/breast/demo-cases/<str:case_id>/analyses", views.DemoCaseAnalyses.as_view()),

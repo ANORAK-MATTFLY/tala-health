@@ -9,7 +9,7 @@ import '../domain/models.dart';
 class AnalysisController extends ChangeNotifier {
   AnalysisController(this._api);
 
-  TalaApi _api;
+  final TalaApi _api;
   List<DemoCase> cases = const [];
   String? casesError;
   Analysis? result;
@@ -23,16 +23,6 @@ class AnalysisController extends ChangeNotifier {
 
   /// A view can be added to the last exam, unless it was a demo case or is already full.
   bool get canAddViews => files.isNotEmpty && files.length < TalaApi.maxImages;
-
-  TalaApi get api => _api;
-
-  set api(TalaApi value) {
-    _api = value;
-    _forget();
-    result = null;
-    error = null;
-    loadCases();
-  }
 
   Future<void> loadCases() async {
     try {

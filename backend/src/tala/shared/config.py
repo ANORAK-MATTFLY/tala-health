@@ -2,10 +2,13 @@
 from __future__ import annotations
 
 import os
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-REPO_ROOT = Path(__file__).resolve().parents[4]  # backend/src/tala/shared/config.py -> repository root
+# The installed app (packaging/tala_server.spec) carries the files it needs in the same layout as the repository.
+_FROZEN = getattr(sys, "frozen", False)
+REPO_ROOT = Path(sys._MEIPASS) if _FROZEN else Path(__file__).resolve().parents[4]
 
 
 def _path(var: str, default: Path) -> Path:
@@ -16,12 +19,17 @@ def _path(var: str, default: Path) -> Path:
     return path if path.is_absolute() else REPO_ROOT / path
 
 
+def database_path() -> Path:
+    return _path("TALA_DATABASE", REPO_ROOT / "backend" / "tala.sqlite3")
+
+
 @dataclass(frozen=True)
 class Settings:
     artifacts_dir: Path
     third_party_dir: Path
     model_card: Path
     cancer_head: Path | None = None  # re-trained cancer head for a site (research/finetune/adapt_to_site.py)
+    device: str | None = None  # "cpu" to leave the GPU unused; by default the Apple GPU when there is one
 
     @property
     def mammo_clip_weights(self) -> Path:
@@ -42,4 +50,5 @@ class Settings:
             third_party_dir=_path("TALA_THIRD_PARTY_DIR", REPO_ROOT / "third_party"),
             model_card=_path("TALA_MODEL_CARD", REPO_ROOT / "backend" / "config" / "models" / "mammo_clip_cancer.json"),
             cancer_head=_path("TALA_CANCER_HEAD", Path()) if "TALA_CANCER_HEAD" in os.environ else None,
+            device=os.environ.get("TALA_DEVICE"),
         )

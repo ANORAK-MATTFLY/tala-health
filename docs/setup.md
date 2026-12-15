@@ -14,16 +14,10 @@ make setup        # clones third_party/ at pinned commits, then creates backend/
 The app needs the Mammo-CLIP fine-tuned classifiers in `artifacts/weights/mammo-clip-downstream/`:
 
 ```bash
-mkdir -p artifacts/weights/mammo-clip-downstream && cd artifacts/weights/mammo-clip-downstream
-curl -L -o b5_fold0.zip \
-  https://huggingface.co/shawn24/Mammo-CLIP/resolve/main/Downstream-checkpoints/Downstream_evalualtion_b5_fold0.zip
-unzip -q b5_fold0.zip classification/Models.zip
-unzip -q classification/Models.zip 'Models/Classifier/fine_tune/cancer/*' \
-  'Models/Classifier/fine_tune/mass/*' 'Models/Classifier/fine_tune/calcification/*'
-rm -rf classification __MACOSX
+scripts/fetch_weights.sh   # 849 MB download, checked against scripts/weights.sha256
 ```
 
-The checkpoints are Python pickles: download them only from the official Hugging Face repository above.
+The checkpoints are Python pickles, which can run code: use only these checked files.
 **Licence: CC BY-NC-SA 4.0, internal use only** (see `licences.md`).
 
 ## 3. Demo cases and evaluation data (not in git)
@@ -37,14 +31,15 @@ make demo-cases   # build artifacts/demo_cases from the evaluation
 ## 4. Run and test
 
 ```bash
-make run          # the server, http://127.0.0.1:8000 
+make hospital     # create an account: asks for the hospital's name and a 4-digit PIN
+make run          # the server, http://127.0.0.1:8000
 make client-run   # the desktop app, in another terminal
 make test         # fast tests
 make test-model   # the real model on demo cases A and C
 ```
 
 Settings can be overridden with environment variables: `TALA_ARTIFACTS_DIR`, `TALA_THIRD_PARTY_DIR`,
-`TALA_MODEL_CARD`, `TALA_CANCER_HEAD`, `TALA_TIME_ZONE`, `TALA_DEBUG=1`.
+`TALA_MODEL_CARD`, `TALA_CANCER_HEAD`, `TALA_DATABASE`, `TALA_TIME_ZONE`, `TALA_DEVICE=cpu`, `TALA_DEBUG=1`.
 
 To let other computers connect, name the address they will use. Any other address is refused:
 
@@ -52,7 +47,22 @@ To let other computers connect, name the address they will use. Any other addres
 HOST=0.0.0.0 TALA_ALLOWED_HOSTS=192.168.1.20 make run
 ```
 
-**There is no login yet:** do this on a trusted network only, and never with real patient images.
+**The server uses plain HTTP**, so PINs and images can be read on the network: do this on a trusted network only,
+and put the server behind HTTPS before using it with real patient images.
+
+### Hospital accounts
+
+Each hospital has one account with a 4-digit PIN, created on the server: there is no public sign-up. It signs in
+with its name (capitals and accents do not matter) and PIN. Its ID, shown at creation, is made from the name:
+"Hôpital Général de Goma" becomes `hopital-general-de-goma`. A login lasts 12 hours. Accounts are
+in `backend/tala.sqlite3` (not in git: back it up), which `make run` creates and updates.
+
+```bash
+make hospital                                                         # create: asks for the name and PIN
+cd backend && uv run python manage.py changepassword <ID>    # new PIN; signs out everyone using it
+cd backend && uv run python manage.py shell -c \
+  "Hospital.objects.filter(username='<ID>').update(is_active=False)"   # close the account
+```
 
 Django commands: `cd backend && uv run python manage.py check`. `manage.py runserver` works too and reloads on code
 changes, but loads the model at the first request.

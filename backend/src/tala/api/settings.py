@@ -1,21 +1,26 @@
 """Django settings. Paths to the model and data are not here: see tala.shared.config.
 
-There is no database, session or account yet. They come with authentication: define the project's own user model
-BEFORE the first migration, because Django makes it hard to change afterwards.
+The database holds only hospital accounts and their open sessions (tala.accounts): no image, patient or result.
 """
 import os
 
 from django.core.management.utils import get_random_secret_key
 
-# Signs nothing yet, so a new key at each start is harmless. With sessions it will have to be set and kept.
+from tala.shared.config import database_path
+
+# Signs nothing (login tokens are random and kept in the database), so a new key at each start is harmless.
 SECRET_KEY = os.environ.get("TALA_SECRET_KEY") or get_random_secret_key()
 DEBUG = os.environ.get("TALA_DEBUG") == "1"
 # The names or addresses clients may use for this server, e.g. TALA_ALLOWED_HOSTS=192.168.1.20,tala.hopital.cd
 ALLOWED_HOSTS = ["127.0.0.1", "localhost", *filter(None, os.environ.get("TALA_ALLOWED_HOSTS", "").split(","))]
 
+# Set by tala.api.standalone: the server runs inside the desktop app, for this computer only. Its user may then create
+# the first account from the app; on a shared server only an administrator can (create_hospital).
+STANDALONE = os.environ.get("TALA_STANDALONE") == "1"
+
 ROOT_URLCONF = "tala.api.urls"
 ASGI_APPLICATION = "tala.api.asgi.application"
-INSTALLED_APPS = ["rest_framework"]
+INSTALLED_APPS = ["django.contrib.contenttypes", "django.contrib.auth", "rest_framework", "tala.accounts"]
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     "django.middleware.common.CommonMiddleware",  # this is what enforces ALLOWED_HOSTS
@@ -24,9 +29,15 @@ APPEND_SLASH = False
 USE_TZ = True
 TIME_ZONE = os.environ.get("TALA_TIME_ZONE", "Africa/Kinshasa")  # for the logs
 
+DATABASES = {"default": {"ENGINE": "django.db.backends.sqlite3", "NAME": database_path()}}
+AUTH_USER_MODEL = "accounts.Hospital"
+AUTH_PASSWORD_VALIDATORS = [{"NAME": "tala.accounts.validators.PinValidator"}]
+
+# Closed by default: a new endpoint needs a login unless it says otherwise.
 REST_FRAMEWORK = {
-    "DEFAULT_AUTHENTICATION_CLASSES": [],
-    "DEFAULT_PERMISSION_CLASSES": [],
+    "DEFAULT_AUTHENTICATION_CLASSES": ["tala.api.authentication.BearerAuthentication"],
+    "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
+    "NUM_PROXIES": 0,  # ignore X-Forwarded-For, which a client could change to escape the login limit
     "UNAUTHENTICATED_USER": None,
     "DEFAULT_PARSER_CLASSES": ["rest_framework.parsers.MultiPartParser", "rest_framework.parsers.JSONParser"],
     "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],

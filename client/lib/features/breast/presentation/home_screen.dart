@@ -2,9 +2,10 @@ import 'package:desktop_drop/desktop_drop.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 
+import '../../../core/logo.dart';
 import '../../../core/settings.dart';
 import '../../../core/theme.dart';
-import '../data/tala_api.dart';
+import '../../account/session.dart';
 import '../domain/models.dart';
 import 'analysis_controller.dart';
 import 'widgets/dialogs.dart';
@@ -24,10 +25,10 @@ enum ExamKind {
 }
 
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key, required this.settings, required this.controller});
+  const HomeScreen({super.key, required this.settings, required this.session});
 
   final ServerSettings settings;
-  final AnalysisController controller;
+  final Session session;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -41,7 +42,8 @@ class _HomeScreenState extends State<HomeScreen> {
   bool dragging = false;
   Object? _shown; // the result or error already scrolled to
 
-  AnalysisController get controller => widget.controller;
+  // Created with the screen, so signing out leaves no patient image or result for the next user.
+  late final controller = AnalysisController(widget.session.api);
 
   @override
   void initState() {
@@ -92,7 +94,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _pick({bool add = false}) async => _upload(await openFiles(confirmButtonText: 'Analyser'), add: add);
 
   Future<void> _openSettings() async {
-    if (await showSettingsDialog(context, widget.settings)) controller.api = TalaApi(widget.settings.url);
+    await showSettingsDialog(context, widget.settings); // TalaApp connects to the new server
   }
 
   @override
@@ -103,6 +105,8 @@ class _HomeScreenState extends State<HomeScreen> {
             _Header(
               onHelp: () => showHelpDialog(context, evaluation: controller.result?.evaluation),
               onSettings: _openSettings,
+              hospital: widget.session.hospital ?? '',
+              onSignOut: widget.session.signOut,
             ),
             Expanded(
               child: SingleChildScrollView(
@@ -242,26 +246,35 @@ class _HomeScreenState extends State<HomeScreen> {
                   textAlign: TextAlign.center,
                   style: TextStyle(fontSize: 13, color: c.text2),
                 ),
-                const SizedBox(height: 4),
-                TextButton(onPressed: () => _reveal(_casesKey), child: const Text('ou essayer un cas confirmé')),
+                if (_showCases) ...[
+                  const SizedBox(height: 4),
+                  TextButton(onPressed: () => _reveal(_casesKey), child: const Text('ou essayer un cas confirmé')),
+                ],
               ]),
       ),
     );
   }
 
+  /// The server may have no demo case: they are not in git, so installers built by GitHub have none.
+  bool get _showCases => controller.cases.isNotEmpty || controller.casesError != null;
+
   Widget _legal(BuildContext context) {
     final c = context.tala;
+    final images = widget.settings.useLocal
+        ? 'Les images sont analysées sur cet ordinateur'
+        : "Les images sont envoyées au serveur TALA pour l'analyse";
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 760),
         child: Column(children: [
           Text.rich(
-            TextSpan(style: TextStyle(fontSize: 13, color: c.text2), children: const [
-              TextSpan(text: 'Mode recherche, usage interne uniquement', style: TextStyle(fontWeight: FontWeight.w700)),
+            TextSpan(style: TextStyle(fontSize: 13, color: c.text2), children: [
+              const TextSpan(
+                  text: 'Mode recherche, usage interne uniquement', style: TextStyle(fontWeight: FontWeight.w700)),
               TextSpan(
                 text: ' : modèle Mammo-CLIP sous licence non commerciale (CC BY-NC-SA 4.0), à ne pas présenter à un client '
                     "sans l'autorisation de ses auteurs. Ce résultat n'est pas un diagnostic et ne remplace pas l'avis d'un "
-                    'radiologue. Les images sont envoyées au serveur TALA pour l\'analyse et ne sont pas conservées.',
+                    'radiologue. $images et ne sont pas conservées.',
               ),
             ]),
             textAlign: TextAlign.center,
@@ -282,7 +295,7 @@ class _HomeScreenState extends State<HomeScreen> {
     const gap = SizedBox(height: 16);
     return [
       const SizedBox(height: 20),
-      SectionCard(
+      if (_showCases) SectionCard(
         key: _casesKey,
         title: 'Cas confirmés de démonstration',
         child: controller.casesError != null
@@ -361,9 +374,10 @@ class _HomeScreenState extends State<HomeScreen> {
 }
 
 class _Header extends StatelessWidget {
-  const _Header({required this.onHelp, required this.onSettings});
+  const _Header({required this.onHelp, required this.onSettings, required this.hospital, required this.onSignOut});
 
-  final VoidCallback onHelp, onSettings;
+  final VoidCallback onHelp, onSettings, onSignOut;
+  final String hospital;
 
   @override
   Widget build(BuildContext context) {
@@ -373,25 +387,21 @@ class _Header extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 16),
       decoration: BoxDecoration(color: c.surface, border: Border(bottom: BorderSide(color: c.border))),
       child: Row(children: [
-        const SizedBox(width: 96),
-        Expanded(
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-            Text.rich(TextSpan(style: const TextStyle(fontSize: 24), children: [
-              const TextSpan(text: 'TALA '),
-              TextSpan(text: 'Health', style: TextStyle(color: c.accent, fontWeight: FontWeight.w500)),
-            ])),
-            const SizedBox(width: 6),
-            Icon(Icons.local_hospital_rounded, color: c.accent),
-          ]),
+        SizedBox(
+          width: 144,
+          child: Tooltip(
+            message: hospital,
+            child: Text(hospital,
+                maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, color: c.text2)),
           ),
         ),
+        const Expanded(child: FittedBox(fit: BoxFit.scaleDown, child: TalaLogo())),
         SizedBox(
-          width: 96,
+          width: 144,
           child: Row(mainAxisAlignment: MainAxisAlignment.end, children: [
             IconButton(tooltip: 'Réglages', onPressed: onSettings, icon: const Icon(Icons.settings_outlined)),
             IconButton(tooltip: 'Aide', onPressed: onHelp, icon: Icon(Icons.help_outline, color: c.accent)),
+            IconButton(tooltip: 'Se déconnecter', onPressed: onSignOut, icon: const Icon(Icons.logout)),
           ]),
         ),
       ]),

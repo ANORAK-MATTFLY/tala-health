@@ -1,43 +1,74 @@
 # TALA Health desktop client
 
-Flutter app (French) that clinicians install on Windows or macOS. It sends mammograms to a TALA server and shows the
-result. It contains no model: the server must be running and reachable.
+Flutter app (French) that clinicians install on Windows or macOS. The installer contains everything: the app, the TALA
+server and its model. The analysis runs on the same computer, without internet. The app can also use a shared server.
 
 ## Develop
 
 ```bash
 make run           # the server, in one terminal
+make hospital      # once: an account (asks for a name and a PIN) to sign in with
 make client-run    # the app (macOS), in another
 make client-test   # analysis and tests, with a fake server
-cd client && flutter test integration_test -d macos   # the app against the running server and the real model
+# The app against the running server and the real model:
+cd client && flutter test integration_test -d macos "--dart-define=TALA_HOSPITAL=<name>" --dart-define=TALA_PIN=...
 ```
 
 ## Layout
 
-- `lib/core/`: theme, French wording rules, server address (saved on the computer)
+- `lib/core/`: theme, French wording rules, which server to use (saved on the computer), the server inside the app
+- `lib/features/account/`: first start, login screen and the signed-in session (in memory only: closing the app signs out)
 - `lib/features/breast/`: `domain/` (results), `data/` (API client), `presentation/` (screen, widgets)
 
 ## Installers
 
-GitHub builds both (`.github/workflows/installers.yml`) after the tests pass, checks that each one installs and starts,
-and keeps them for 30 days on the run's page (Actions > Installers):
+GitHub builds both (`.github/workflows/installers.yml`) after the tests pass, checks that each one installs, starts and
+analyses an image, and keeps them for 30 days on the run's page (Actions > Installers):
 
-- `TALA-Health-Setup.exe`: Windows 64-bit, in French, no administrator rights needed
-- `TALA-Health.dmg`: macOS 12 or later, Intel and Apple Silicon
+| | Needs |
+|---|---|
+| `TALA-Health-Setup.exe` (French, no administrator rights) | Windows 10 or 11, 64-bit |
+| `TALA-Health.dmg` | macOS 14 or later, Apple Silicon. On an Intel Mac the app can only use a shared server (PyTorch no longer supports Intel Macs) |
 
-It runs when `client/` changes on `master`, or by hand from the Actions page. To publish a version, which also creates
+Plan for 8 GB of memory and 2 GB of free disk. The installers are over 500 MB: copy them on a USB stick where the
+connection is slow. GitHub's have no demonstration cases, which are not in git; `make client-dmg` includes them when
+`artifacts/demo_cases` exists.
+
+**Do not give them to a hospital before Mammo-CLIP's authors agree**: see [docs/licences.md](../docs/licences.md).
+
+It runs when the app or the server changes on `master`, or by hand from the Actions page. To publish a version, which also creates
 a GitHub release holding both installers:
 
 ```bash
 git tag v1.0.0 && git push origin v1.0.0
 ```
 
-`make client-dmg` builds the macOS one locally.
+`make client-dmg` builds the macOS one locally (about 3 minutes).
 
 **Neither is signed yet.** Windows SmartScreen shows a warning, and macOS blocks the app on other computers, until we
 have a Windows code-signing certificate and an Apple Developer ID (with notarisation).
 
-## Connecting to a hospital server
+## On a hospital's computer
 
-Start the server with `HOST=0.0.0.0 TALA_ALLOWED_HOSTS=<its address> make run`, then set that address in the app under Réglages. The server has no login
-and uses plain HTTP: add authentication and HTTPS before sending real patient images over a network.
+1. Install and open the app. The first start can take a minute or more while the antivirus reads the new files.
+2. Create the hospital's account: its name and a 4-digit PIN, asked each time the app is opened.
+
+The account and the log (`server.log`, for support) are in:
+
+- Windows: `%LOCALAPPDATA%\TALA Health`
+- macOS: `~/Library/Containers/health.tala.talaHealth/Data/Library/Application Support/TALA Health`
+
+No image or result is ever saved there. **Forgotten PIN:** close the app and delete `tala.sqlite3` in that folder; the app
+then asks to create the account again.
+
+## Connecting to a shared server
+
+For several computers using one server. The server inside the app stays the default. Start the shared one with
+`HOST=0.0.0.0 TALA_ALLOWED_HOSTS=<its address> make run`, create the hospital's account on it with `make hospital` (see
+[docs/setup.md](../docs/setup.md)), then set its address in the app under Réglages.
+
+That server uses plain HTTP, so PINs and images can be read on the network: put it behind HTTPS before using it with real
+patient images.
+
+With `make client-run`, `make run` on this computer stands in for the server inside the app, which that build does not
+contain.

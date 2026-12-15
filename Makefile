@@ -5,7 +5,7 @@ PORT ?= 8000
 # uv runs the project environment in backend/.venv; ignore any other virtualenv active in the shell.
 unexport VIRTUAL_ENV
 
-.PHONY: help setup run test test-model lint format cmmd-data evaluate demo-cases client-run client-test client-dmg
+.PHONY: help setup run hospital test test-model lint format cmmd-data evaluate demo-cases client-run client-test server-bundle client-dmg
 
 help:  ## List tasks
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
@@ -15,7 +15,12 @@ setup:  ## Fetch third-party code and create the backend environment (weights: s
 	cd backend && uv sync --extra research
 
 run:  ## Start the server on http://$(HOST):$(PORT) (HOST=0.0.0.0 to share on the network)
+	cd backend && uv run --frozen python manage.py migrate --verbosity 0
 	cd backend && uv run --frozen uvicorn tala.api.asgi:application --host $(HOST) --port $(PORT)
+
+hospital:  ## Create a hospital account (asks for its name and a 4-digit PIN)
+	cd backend && uv run --frozen python manage.py migrate --verbosity 0
+	cd backend && uv run --frozen python manage.py create_hospital
 
 test:  ## Fast tests (domain, use cases, HTTP) with fake models
 	cd backend && uv run --frozen pytest -q -m "not model"
@@ -45,8 +50,17 @@ client-run:  ## Start the desktop app (macOS) in development mode; the server mu
 client-test:  ## Desktop app tests, with a fake server
 	cd client && flutter analyze && flutter test
 
-client-dmg:  ## Build the macOS installer: client/build/TALA-Health.dmg
+# Its own environment, without the research and test packages. $(CURDIR) because uv runs in backend/.
+server-bundle: export UV_PROJECT_ENVIRONMENT := $(CURDIR)/backend/.venv-package
+server-bundle:  ## Package the server to run without Python (packaging/dist/tala-server), and check it
+	cd backend && uv sync --frozen --no-default-groups --group package
+	cd backend && uv run --frozen --no-sync pyinstaller --noconfirm --log-level WARN \
+		--distpath ../packaging/dist --workpath ../packaging/build ../packaging/tala_server.spec
+	cd backend && uv run --frozen --no-sync python ../packaging/smoke_test.py ../packaging/dist/tala-server/tala-server
+
+client-dmg: server-bundle  ## Build the macOS installer, server included: client/build/TALA-Health.dmg
 	cd client && flutter build macos --release $(FLUTTER_BUILD_ARGS)
+	packaging/add_server_to_macos_app.sh client/build/macos/Build/Products/Release/tala_health.app
 	rm -rf client/build/dmg client/build/TALA-Health.dmg && mkdir -p client/build/dmg
 	ditto client/build/macos/Build/Products/Release/tala_health.app "client/build/dmg/TALA Health.app"
 	ln -s /Applications client/build/dmg/Applications

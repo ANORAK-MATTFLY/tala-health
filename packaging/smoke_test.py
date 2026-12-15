@@ -1,0 +1,122 @@
+"""Check a packaged server as the desktop app uses it: start it, create the account, analyse a DICOM, stop it.
+
+    python packaging/smoke_test.py <tala-server executable>
+
+The DICOM is synthetic, so this checks that everything needed is in the package, not the quality of the model.
+"""
+from __future__ import annotations
+
+import io
+import json
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+import numpy as np
+import pydicom
+from pydicom.dataset import FileDataset, FileMetaDataset
+from pydicom.uid import DigitalMammographyXRayImageStorageForPresentation, ExplicitVRLittleEndian, generate_uid
+
+START_TIMEOUT = 300
+# The server watches its parent, so it is started by a process that we can kill, like the app.
+LAUNCHER = """
+import os, subprocess, sys
+subprocess.Popen([*sys.argv[1:], "--parent-pid", str(os.getpid())])
+sys.stdin.read()
+"""
+
+
+def synthetic_mammogram() -> bytes:
+    rows, cols = 1600, 1200
+    y, x = np.mgrid[:rows, :cols]
+    inside = (x / 800) ** 2 + ((y - rows / 2) / 700) ** 2 < 1
+    pixels = np.where(inside, 1500 + np.random.default_rng(0).normal(0, 200, (rows, cols)), 0).clip(0, 4095)
+    meta = FileMetaDataset()
+    meta.MediaStorageSOPClassUID = DigitalMammographyXRayImageStorageForPresentation
+    meta.MediaStorageSOPInstanceUID = generate_uid()
+    meta.TransferSyntaxUID = ExplicitVRLittleEndian
+    ds = FileDataset("", {}, file_meta=meta, preamble=b"\0" * 128)
+    ds.SOPClassUID, ds.SOPInstanceUID = meta.MediaStorageSOPClassUID, meta.MediaStorageSOPInstanceUID
+    ds.Modality, ds.PresentationIntentType = "MG", "FOR PRESENTATION"
+    ds.ImageLaterality, ds.ViewPosition = "L", "CC"
+    ds.PhotometricInterpretation, ds.SamplesPerPixel = "MONOCHROME2", 1
+    ds.Rows, ds.Columns = rows, cols
+    ds.BitsAllocated, ds.BitsStored, ds.HighBit, ds.PixelRepresentation = 16, 12, 11, 0
+    ds.PixelData = pixels.astype("<u2").tobytes()
+    out = io.BytesIO()
+    pydicom.dcmwrite(out, ds)
+    return out.getvalue()
+
+
+def post(url: str, body: bytes, content_type: str, token: str = "") -> dict:
+    headers = {"Content-Type": content_type, **({"Authorization": f"Bearer {token}"} if token else {})}
+    try:
+        with urllib.request.urlopen(urllib.request.Request(url, body, headers), timeout=300) as res:
+            return json.load(res)
+    except urllib.error.HTTPError as exc:
+        raise SystemExit(f"{url}: {exc.code} {exc.read().decode()}") from exc
+
+
+def analyse(url: str, token: str) -> None:
+    boundary = "tala-smoke-test"
+    body = (f'--{boundary}\r\nContent-Disposition: form-data; name="files"; filename="vue.dcm"\r\n'
+            "Content-Type: application/octet-stream\r\n\r\n").encode()
+    body += synthetic_mammogram() + f"\r\n--{boundary}--\r\n".encode()
+    started = time.time()
+    answer = post(f"{url}/api/breast/analyses", body, f"multipart/form-data; boundary={boundary}", token)
+    assert not answer["problems"], answer["problems"]
+    assert 0 <= answer["results"][0]["cancer"] <= 1
+    print(f"Analysed one image in {time.time() - started:.1f} s")
+
+
+def is_up(url: str) -> bool:
+    try:
+        urllib.request.urlopen(f"{url}/api/health", timeout=5).close()
+        return True
+    except OSError:
+        return False
+
+
+def check(server: Path, folder: Path) -> None:
+    ready_file, log = folder / "ready.json", folder / "data" / "server.log"
+    started = time.time()
+    app = subprocess.Popen([sys.executable, "-c", LAUNCHER, str(server), "--ready-file", str(ready_file),
+                            "--data-dir", str(folder / "data")], stdin=subprocess.PIPE)
+    try:
+        while not ready_file.exists():
+            if time.time() - started > START_TIMEOUT:
+                raise SystemExit(f"Not ready after {START_TIMEOUT} s")
+            time.sleep(0.2)
+        ready = json.loads(ready_file.read_text())
+        url = ready["url"]
+        print(f"Ready in {time.time() - started:.1f} s at {url}")
+        assert ready["setup_needed"] is True
+
+        account = json.dumps({"name": "Hôpital d'essai", "password": "4826"}).encode()
+        token = post(f"{url}/api/auth/setup", account, "application/json")["token"]
+        analyse(url, token)
+    except BaseException:
+        if log.exists():
+            print(log.read_text(encoding="utf-8", errors="replace")[-8000:], file=sys.stderr)
+        raise
+    finally:
+        app.kill()
+        app.wait()
+    deadline = time.time() + 15
+    while is_up(url):
+        if time.time() > deadline:
+            raise SystemExit("The server is still running after the app was killed")
+        time.sleep(0.5)
+    print("Stopped with the app")
+
+
+if __name__ == "__main__":
+    if len(sys.argv) != 2:
+        raise SystemExit(__doc__)
+    # ignore_cleanup_errors: Windows may still hold the log for an instant after the server ends.
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+        check(Path(sys.argv[1]).resolve(), Path(tmp))

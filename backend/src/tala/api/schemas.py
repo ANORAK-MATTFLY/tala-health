@@ -4,6 +4,15 @@ from __future__ import annotations
 from typing import TypedDict
 
 
+class HospitalOut(TypedDict):
+    name: str
+
+
+class LoginOut(TypedDict):
+    token: str  # sent back as `Authorization: Bearer <token>`
+    hospital: HospitalOut
+
+
 class ViewResult(TypedDict):
     name: str
     view: str  # e.g. "R CC", "L", "" when unknown

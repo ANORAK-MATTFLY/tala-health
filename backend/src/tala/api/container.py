@@ -28,7 +28,8 @@ def build_use_cases(settings: Settings) -> UseCases:
     from tala.breast.infrastructure.model_card import load_alert_policy
 
     started = time.time()
-    detector = MammoClipDetector(settings.mammo_clip_weights, settings.mammo_clip_src, settings.cancer_head)
+    detector = MammoClipDetector(settings.mammo_clip_weights, settings.mammo_clip_src, settings.cancer_head,
+                                 settings.device)
     log.info("Mammo-CLIP classifiers loaded in %.1fs", time.time() - started)
     analyze = AnalyzeMammograms(MammoFmDecoder(), detector, load_alert_policy(settings.model_card))
     return UseCases(analyze, RunDemoCase(FileSystemDemoCaseCatalog(settings.demo_cases_dir), analyze))

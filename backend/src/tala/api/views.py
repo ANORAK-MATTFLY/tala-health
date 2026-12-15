@@ -4,20 +4,81 @@ from __future__ import annotations
 import json
 
 from django.conf import settings
-from rest_framework.exceptions import ParseError
+from django.contrib.auth import authenticate
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError as DjangoValidationError
+from rest_framework import serializers
+from rest_framework.exceptions import NotFound, ParseError
+from rest_framework.parsers import JSONParser
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from tala.accounts.models import Hospital, Session
 from tala.api import container, presenters
-from tala.api.errors import TooLarge
+from tala.api.authentication import LoginThrottle
+from tala.api.errors import TooLarge, WrongCredentials
 from tala.breast.domain.errors import NothingToAnalyse
 from tala.breast.domain.model import Laterality, View, ViewLabel
 
 
 class Health(APIView):
+    authentication_classes = []
+    permission_classes = []
+
     def get(self, request: Request) -> Response:
         return Response({"status": "ok"})
+
+
+class Credentials(serializers.Serializer):
+    name = serializers.CharField(max_length=200)
+    password = serializers.CharField(max_length=200, trim_whitespace=False)
+
+
+class Login(APIView):
+    authentication_classes = []
+    permission_classes = []
+    throttle_classes = [LoginThrottle]
+
+    def post(self, request: Request) -> Response:
+        credentials = Credentials(data=request.data)
+        credentials.is_valid(raise_exception=True)
+        username = Hospital.username_for(credentials.validated_data["name"])
+        hospital = authenticate(request, username=username, password=credentials.validated_data["password"])
+        if hospital is None:
+            raise WrongCredentials("Nom de l'hôpital ou code PIN incorrect.")
+        return Response(presenters.login(hospital, Session.open(hospital)))
+
+
+class Setup(APIView):
+    """The desktop app's first start: create this computer's account and sign in. Only when the server runs inside the
+    app, and only while there is no account."""
+
+    authentication_classes = []
+    permission_classes = []
+    throttle_classes = [LoginThrottle]
+    parser_classes = [JSONParser]  # a web page open in a browser cannot send JSON here without being allowed to
+
+    def post(self, request: Request) -> Response:
+        if not settings.STANDALONE or Hospital.objects.exists():
+            raise NotFound
+        credentials = Credentials(data=request.data)
+        credentials.is_valid(raise_exception=True)
+        name, pin = credentials.validated_data["name"], credentials.validated_data["password"]
+        try:
+            validate_password(pin)
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError from exc
+        if not Hospital.username_for(name):
+            raise serializers.ValidationError
+        hospital = Hospital.objects.create_hospital(name, pin)
+        return Response(presenters.login(hospital, Session.open(hospital)))
+
+
+class Logout(APIView):
+    def post(self, request: Request) -> Response:
+        request.auth.delete()
+        return Response(status=204)
 
 
 class Analyses(APIView):

@@ -19,6 +19,17 @@ void main() {
     expect(result.evaluation.totalBreasts, 2601);
   });
 
+  test('uploads carry the login', () async {
+    late http.Request sent;
+    final api = TalaApi('http://srv', client: withLogin(MockClient((req) async {
+      sent = req;
+      return json(analysisJson());
+    })));
+    expect(await api.login('hgr kinshasa', 'x'), 'HGR Kinshasa');
+    await api.analyze([UploadFile('a.dcm', [1])]);
+    expect(sent.headers['Authorization'], 'Bearer jeton');
+  });
+
   test('refuses more than four images without calling the server', () async {
     final api = TalaApi('http://srv', client: MockClient((_) async => fail('called')));
     await expectLater(
@@ -46,6 +57,6 @@ void main() {
     final api = TalaApi('http://srv', client: MockClient((_) async => throw http.ClientException('refused')));
     await expectLater(api.demoCases(),
         throwsA(isA<TalaApiException>().having((e) => e.message, 'message', contains('Impossible de joindre'))));
-    expect(await api.isReachable(), isFalse);
+    expect(await api.problem(), isNotNull);
   });
 }

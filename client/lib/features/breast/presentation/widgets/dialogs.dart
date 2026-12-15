@@ -54,7 +54,7 @@ Future<void> showHelpDialog(BuildContext context, {Evaluation? evaluation}) {
   );
 }
 
-/// Server address, with a connection test. Returns true when the address was changed.
+/// Which server to use, with a connection test. Returns true when a choice was saved.
 Future<bool> showSettingsDialog(BuildContext context, ServerSettings settings) async {
   final changed = await showDialog<bool>(context: context, builder: (_) => _SettingsDialog(settings: settings));
   return changed ?? false;
@@ -74,6 +74,7 @@ class _SettingsDialogState extends State<_SettingsDialog> {
   String? message;
   bool? ok;
   bool testing = false;
+  late bool local = widget.settings.useLocal;
 
   void _show(String text, bool success) => setState(() {
         message = text;
@@ -93,18 +94,16 @@ class _SettingsDialogState extends State<_SettingsDialog> {
       message = null;
       ok = null;
     });
-    final reachable = await TalaApi(url).isReachable();
+    final api = TalaApi(url);
+    final problem = await api.problem().whenComplete(api.close);
     if (!mounted) return;
-    setState(() {
-      testing = false;
-      ok = reachable;
-      message = reachable ? 'Connexion réussie : le serveur TALA répond.' : 'Aucun serveur TALA ne répond à cette adresse.';
-    });
+    setState(() => testing = false);
+    _show(problem ?? 'Connexion réussie : le serveur TALA répond.', problem == null);
   }
 
   Future<void> _save() async {
     try {
-      await widget.settings.setUrl(controller.text);
+      await (local ? widget.settings.setLocal() : widget.settings.setUrl(controller.text));
       if (mounted) Navigator.pop(context, true);
     } on FormatException catch (e) {
       _show(e.message, false);
@@ -125,21 +124,47 @@ class _SettingsDialogState extends State<_SettingsDialog> {
       content: SizedBox(
         width: 460,
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Text('Adresse du serveur TALA', style: TextStyle(fontWeight: FontWeight.w600)),
-          const SizedBox(height: 6),
-          TextField(
-            controller: controller,
-            decoration: const InputDecoration(
-              hintText: 'http://192.168.1.20:8000',
-              border: OutlineInputBorder(),
-              isDense: true,
+          if (widget.settings.local != null) ...[
+            const Text("Où faire l'analyse", style: TextStyle(fontWeight: FontWeight.w600)),
+            RadioGroup<bool>(
+              groupValue: local,
+              onChanged: (value) => setState(() {
+                local = value!;
+                message = null;
+              }),
+              child: const Column(children: [
+                RadioListTile(
+                  value: true,
+                  contentPadding: EdgeInsets.zero,
+                  title: Text('Moteur intégré (recommandé)'),
+                  subtitle: Text('Rien à installer. Sans réseau ni internet : les images ne quittent pas cet ordinateur.'),
+                ),
+                RadioListTile(
+                  value: false,
+                  contentPadding: EdgeInsets.zero,
+                  title: Text("Serveur de l'hôpital"),
+                  subtitle: Text("Un autre ordinateur du réseau, qui fait l'analyse pour plusieurs postes."),
+                ),
+              ]),
             ),
-            onSubmitted: (_) => _save(),
-          ),
-          const SizedBox(height: 6),
-          Text("L'ordinateur qui fait tourner le modèle, sur le réseau de l'hôpital ou en ligne. "
-              'Les images y sont envoyées pour l\'analyse et ne sont pas conservées.',
-              style: TextStyle(fontSize: 12, color: c.text2)),
+          ],
+          if (!local) ...[
+            const Text('Adresse du serveur TALA', style: TextStyle(fontWeight: FontWeight.w600)),
+            const SizedBox(height: 6),
+            TextField(
+              controller: controller,
+              decoration: const InputDecoration(
+                hintText: 'http://192.168.1.20:8000',
+                border: OutlineInputBorder(),
+                isDense: true,
+              ),
+              onSubmitted: (_) => _save(),
+            ),
+            const SizedBox(height: 6),
+            Text("L'administrateur du serveur vous donne son adresse. "
+                "Les images y sont envoyées pour l'analyse et ne sont pas conservées.",
+                style: TextStyle(fontSize: 12, color: c.text2)),
+          ],
           if (message != null) ...[
             const SizedBox(height: 10),
             Text(message!, style: TextStyle(fontSize: 13, color: ok == true ? c.okInk : c.errInk)),
@@ -147,12 +172,13 @@ class _SettingsDialogState extends State<_SettingsDialog> {
         ]),
       ),
       actions: [
-        TextButton(
-          onPressed: testing ? null : _test,
-          child: testing
-              ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
-              : const Text('Tester la connexion'),
-        ),
+        if (!local)
+          TextButton(
+            onPressed: testing ? null : _test,
+            child: testing
+                ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                : const Text('Tester la connexion'),
+          ),
         TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Annuler')),
         FilledButton(onPressed: _save, child: const Text('Enregistrer')),
       ],

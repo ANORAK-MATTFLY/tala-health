@@ -4,8 +4,17 @@
 /third_party/
 /research/outputs/
 
+# Hospital accounts
+*.sqlite3
+*.sqlite3-journal
+
+# The packaged server (make server-bundle)
+/packaging/build/
+/packaging/dist/
+
 # Environments and caches
 .venv/
+.venv-package/
 /.venvs/
 __pycache__/
 *.pyc

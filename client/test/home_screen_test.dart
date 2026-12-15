@@ -4,21 +4,22 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tala_health/core/settings.dart';
+import 'package:tala_health/features/account/session.dart';
 import 'package:tala_health/features/breast/data/tala_api.dart';
-import 'package:tala_health/features/breast/presentation/analysis_controller.dart';
 import 'package:tala_health/main.dart';
 
 import 'fixtures.dart';
 
+/// The app, already signed in.
 Future<void> pumpApp(WidgetTester tester, http.Client client, {Size size = const Size(1200, 900)}) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   SharedPreferences.setMockInitialValues({});
   final settings = await ServerSettings.load();
-  await tester.pumpWidget(
-    TalaApp(settings: settings, controller: AnalysisController(TalaApi(settings.url, client: client))),
-  );
+  final session = Session(TalaApi(settings.url, client: withLogin(client)));
+  await session.signIn('HGR Kinshasa', '4826');
+  await tester.pumpWidget(TalaApp(settings: settings, session: session));
   await tester.pumpAndSettle();
 }
 

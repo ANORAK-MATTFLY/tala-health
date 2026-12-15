@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import io
 import tempfile
+from pathlib import Path
 
 import numpy as np
 import pydicom
@@ -61,10 +62,11 @@ class MammoFmDecoder:
         import mammofm  # heavy import, kept local to this adapter
 
         try:
-            with tempfile.NamedTemporaryFile(suffix=".dcm") as tmp:
-                tmp.write(data)
-                tmp.flush()
-                image = mammofm.preprocess(tmp.name)
+            # Not NamedTemporaryFile: Windows does not let Mammo-FM open a file that we still hold open.
+            with tempfile.TemporaryDirectory() as tmp:
+                path = Path(tmp) / "image.dcm"
+                path.write_bytes(data)
+                image = mammofm.preprocess(str(path))
         except Exception as exc:
             raise UnreadableImage("Impossible de lire l'image contenue dans ce fichier DICOM.") from exc
         side = str(header.get("ImageLaterality", "") or "").upper()

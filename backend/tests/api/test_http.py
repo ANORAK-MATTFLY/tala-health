@@ -4,6 +4,7 @@ import pytest
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import Client
 
+from tala.accounts.models import Hospital, Session
 from tala.api import container
 from tala.api.container import UseCases
 from tala.breast.application.analyze import AnalyzeMammograms, RunDemoCase
@@ -11,12 +12,13 @@ from tests.fakes import FakeCatalog, FakeDecoder, FakeDetector, policy
 
 
 @pytest.fixture
-def client(monkeypatch):
+def client(monkeypatch, db):
     detector = FakeDetector()
     detector.scores = {"L1.dcm": 0.9, "L2.dcm": 0.7}
     analyze = AnalyzeMammograms(FakeDecoder(), detector, policy(0.5))
     monkeypatch.setattr(container, "_use_cases", UseCases(analyze, RunDemoCase(FakeCatalog(), analyze)))
-    return Client(headers={"host": "127.0.0.1"}, raise_request_exception=False)
+    token = Session.open(Hospital.objects.create_hospital("HGR Kinshasa", "4826"))
+    return Client(headers={"host": "127.0.0.1", "authorization": f"Bearer {token}"}, raise_request_exception=False)
 
 
 def upload(client, *names, data=b"x", **fields):

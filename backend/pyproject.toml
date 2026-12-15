@@ -26,6 +26,7 @@ research = [
 
 [dependency-groups]
 dev = ["pytest>=8", "ruff>=0.8"]
+package = ["pyinstaller>=6.16,<7"]  # the server inside the desktop app: make server-bundle
 
 [tool.uv.sources]
 mammofm = { path = "../third_party/Mammo-FM" }
@@ -57,5 +58,6 @@ target-version = "py311"
 select = ["E", "F", "I", "B", "UP", "SIM"]
 
 [tool.ruff.lint.per-file-ignores]
+"src/tala/accounts/migrations/*" = ["E501"]  # generated
 # Short throwaway checks of other models; kept as written.
 "../research/smoke/*" = ["E401", "E501", "E702"]

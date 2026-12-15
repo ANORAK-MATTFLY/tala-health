@@ -44,5 +44,20 @@ const casesJson = [
   {'id': 'A', 'title': 'Cas A', 'subtitle': 'Sein droit · 39 ans', 'source': 'CMMD', 'selection': ''},
 ];
 
+const loginJson = {
+  'token': 'jeton',
+  'hospital': {'name': 'HGR Kinshasa'},
+};
+
+/// Accepts any login, then leaves the rest to [server].
+MockClient withLogin(http.Client server) => MockClient((req) async {
+      if (req.url.path == '/api/auth/login') return json(loginJson);
+      if (req.url.path == '/api/auth/logout') return http.Response('', 204);
+      final copy = http.Request(req.method, req.url) // a request can only be sent once
+        ..headers.addAll(req.headers)
+        ..bodyBytes = req.bodyBytes;
+      return http.Response.fromStream(await server.send(copy));
+    });
+
 MockClient fakeServer(Map<String, dynamic> analysis) => MockClient((req) async =>
     req.url.path.endsWith('/analyses') ? json(analysis) : json(casesJson));

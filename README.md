@@ -12,12 +12,15 @@ modules are planned.
 ```bash
 make setup    # third-party code + backend environment (then the weights: docs/setup.md)
 make run      # the server, on http://127.0.0.1:8000 (API only, Django)
+make hospital # create a hospital account (asks for its name and a 4-digit PIN)
 make test
 make client-run   # the desktop app (Flutter), with the server running
+make client-dmg   # the macOS installer for hospitals: app, server and model in one file
 ```
 
 CI (`.github/workflows/ci.yml`) runs the tests on every push and pull request. `installers.yml` builds the
-Windows and macOS installers (see [client/README.md](client/README.md)). The tests that need the real model
+Windows and macOS installers, which contain the server and the model and work without internet (see
+[client/README.md](client/README.md)). The tests that need the real model
 weights (`make test-model`) run locally only, because the weights are not in git.
 
 ## How good is it?

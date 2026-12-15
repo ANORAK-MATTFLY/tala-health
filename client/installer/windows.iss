@@ -1,5 +1,5 @@
-; Windows installer (Inno Setup). Built by .github/workflows/installers.yml, or on a Windows PC after
-; `flutter build windows --release`:  iscc /DAppVersion=1.0.0 installer\windows.iss   (from client\)
+; Windows installer (Inno Setup): the app with the packaged server inside. Built by .github/workflows/installers.yml, or
+; on a Windows PC after building both as it does:  iscc /DAppVersion=1.0.0 installer\windows.iss   (from client\)
 ; Installs for the current user, so no administrator rights are needed.
 
 #ifndef AppVersion
@@ -31,8 +31,13 @@ Name: "french"; MessagesFile: "compiler:Languages\French.isl"
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"
 
+[InstallDelete]
+; An update must not mix the libraries of two versions.
+Type: filesandordirs; Name: "{app}\tala-server"
+
 [Files]
 Source: "..\build\windows\x64\runner\Release\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs
+Source: "..\..\packaging\dist\tala-server\*"; DestDir: "{app}\tala-server"; Flags: ignoreversion recursesubdirs
 
 [Icons]
 Name: "{autoprograms}\TALA Health"; Filename: "{app}\tala_health.exe"

@@ -12,10 +12,12 @@ tala-health/
 │   │   │   ├── domain/          Model, rules and ports. Pure Python: no Django, no PyTorch
 │   │   │   ├── application/     Use cases: AnalyzeMammograms, RunDemoCase
 │   │   │   └── infrastructure/  Adapters: Mammo-CLIP detector, DICOM/PNG decoder, demo cases, model card
+│   │   ├── accounts/        Hospital accounts and login sessions: a plain Django app (models, migrations, commands)
 │   │   ├── api/             HTTP: Django settings, URLs, views, errors, response shapes; composition root
 │   │   └── shared/          Settings (TALA_* environment variables)
 │   └── tests/               unit/ (domain, use cases), api/ (HTTP with fakes), integration/ (real model)
 ├── client/                  Flutter desktop app (Windows, macOS) that clinicians install; talks to the API
+├── packaging/               Turns the server into a program without Python (PyInstaller), put inside the desktop app
 ├── research/                Evaluation and experiments; never imported by the backend
 ├── docs/                    This file, setup, licences, model notes
 ├── scripts/                 Repository tooling (fetch third-party code)
@@ -25,9 +27,20 @@ tala-health/
 └── .venvs/        (ignored) Extra environments for research smoke tests (TensorFlow, MedGemma)
 ```
 
+## Where the server runs
+
+| | Server | Account |
+|---|---|---|
+| **Installed app** (default) | Inside the app, started and stopped by it (`api/standalone.py`, client `core/local_server.dart`). Listens on 127.0.0.1 on a free port: nothing leaves the computer | Created in the app at the first start (`POST /api/auth/setup`) |
+| **Shared server** (its address is set under Réglages) | `make run` on one computer, used by several apps | Created by an administrator (`make hospital`) |
+
+Both run the same code. The packaged server keeps the repository's layout, so `shared/config.py` finds its files the same
+way. The server inside the app watches the app's process and stops with it, even when the app crashes.
+
 ## Why "DDD-lite" (ports and adapters)
 
-The app is a stateless inference service: no database, no patient records, no transactions. So we keep the
+Analysis is a stateless inference service: no patient records, no stored images or results, no transactions. The
+database only holds hospital accounts and their login sessions, which Django handles well as it is. So we keep the
 parts of Domain-Driven Design that pay off, and skip the ones that would only add ceremony:
 
 | Kept | Why |
@@ -39,7 +52,7 @@ parts of Domain-Driven Design that pay off, and skip the ones that would only ad
 
 | Skipped for now | Add when |
 |---|---|
-| Aggregates, repositories, unit of work | We store exams, patients or results (a database) |
+| Aggregates, repositories, unit of work | We store exams, patients or results |
 | Domain events | Other parts of the system need to react to an analysis (reports, notifications, audit log) |
 
 ## Request flow
@@ -64,8 +77,14 @@ therefore shows up as a reviewed diff in the card, never as a constant edited in
 
 ## API
 
+Every request except setup, login and health needs `Authorization: Bearer <token>`, and answers 401 without a valid one. Tokens
+last 12 hours; the server stores only their hash. Logout, a new PIN or deactivating the account ends them.
+
 | Method and path | Purpose |
 |---|---|
+| `POST /api/auth/setup` | Create the first account and sign in: same body and answer as login. Only inside the installed app and before it has an account, otherwise 404 |
+| `POST /api/auth/login` | JSON `name` (the hospital's) and `password` (the 4-digit PIN). Returns `token` and `hospital`. 10 attempts per minute per address, then 429 |
+| `POST /api/auth/logout` | End this session |
 | `POST /api/breast/analyses` | Analyse 1–4 uploaded images (multipart `files`). Answers 422 with `labels_needed` when an image does not say which breast and view it shows: send it again with `labels`, e.g. `{"0": {"side": "R", "view": "CC"}}` (by position in `files`) |
 | `GET /api/breast/demo-cases` | List the confirmed demo cases |
 | `POST /api/breast/demo-cases/{id}/analyses` | Analyse one demo case; the response includes the biopsy result |
