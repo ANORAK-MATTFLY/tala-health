@@ -10,7 +10,9 @@ on:
   workflow_call: # installers.yml runs these tests before building
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  # "tests-" matters: when installers.yml calls this workflow, github.workflow is "Installers", and without the
+  # prefix both would share one group and GitHub would cancel the run.
+  group: tests-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
