@@ -41,7 +41,7 @@ server, which stops with it. The real model's accuracy is not measured there (`m
 5. **Check** that the release has both files: `gh release view v1.2.3`.
 6. **Try the Windows installer on a real PC**: install, create an account, analyse a DICOM. GitHub's check uses a clean
    machine, without a hospital's antivirus or old hardware.
-7. **Add it to the [history](#history)**.
+7. **Add it to the [history](#history)**, in a pull request.
 
 ## When it fails
 
@@ -50,7 +50,7 @@ server, which stops with it. The real model's accuracy is not measured there (`m
 | | Do |
 |---|---|
 | No machine available, network error | `gh run rerun <run id> --failed` |
-| The code or the workflow must change | Fix it on `master`, and publish the next number. Do not move a pushed tag: two different versions would have the same name |
+| The code or the workflow must change | Fix it through a pull request, and publish the next number. Do not move a pushed tag: two different versions would have the same name |
 | A release must be withdrawn | Publish a fixed version, and say so in the old one's notes. Deleting it does not remove it from computers where it is installed |
 
 ## Before giving an installer to someone

@@ -1,3 +1,4 @@
 # bash and sha256sum cannot read these with Windows line endings (the Windows installer is built on Windows).
 *.sh text eol=lf
+.githooks/* text eol=lf
 *.sha256 text eol=lf
