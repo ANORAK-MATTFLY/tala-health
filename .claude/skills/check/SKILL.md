@@ -1,0 +1,30 @@
+---
+name: check
+description: Run the TALA Health checks (lint, tests) that match what changed on the branch. Use before every commit or pull request, or when the user asks to check, test or verify the changes.
+---
+
+# Check the changes
+
+See what changed, committed or not:
+
+```bash
+git fetch origin && git diff --stat $(git merge-base origin/master HEAD) && git status --short
+```
+
+Run every row that applies, from the repository root:
+
+| Changed | Run |
+|---|---|
+| `backend/`, `research/` | `make lint` and `make test` |
+| `client/` | `make client-test` |
+| The API's answers (`api/views.py`, `api/presenters.py`, `api/schemas.py`) | both of the above: the client's tests use a fake server, so also compare with `client/lib/features/breast/data/tala_api.dart` |
+| Models in `accounts/models.py` | `cd backend && uv run --frozen python manage.py makemigrations --check --dry-run` |
+| `breast/infrastructure/`, the model card or the version of PyTorch | `make test-model`: needs the weights and demo cases in `artifacts/`, which GitHub does not have |
+| `packaging/`, the server's dependencies | `make server-bundle`: slow, and needs the weights. GitHub builds the installers only after the merge |
+| Only docs or skills | nothing to run: check that the commands, paths and links they mention exist |
+
+GitHub runs `make test` and `flutter test`, but not `make lint`, `flutter analyze` or `make test-model`: a problem there is
+only caught here.
+
+Fix what the change broke, and run it again. If a check already failed on `master`, say so and leave it. Never skip or
+weaken a test to make it pass. Report what ran, what failed, and what could not run and why.
