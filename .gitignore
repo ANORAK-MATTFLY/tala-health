@@ -41,3 +41,6 @@ __pycache__/
 *.cer
 *.mobileprovision
 *.provisionprofile
+
+# Separate folders for tasks done in parallel (see CLAUDE.md)
+/.claude/worktrees/
