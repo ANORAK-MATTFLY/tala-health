@@ -1,5 +1,7 @@
+import 'package:file_selector/file_selector.dart' show XFile;
 import 'package:flutter/foundation.dart';
 
+import '../data/picked_files.dart';
 import '../data/tala_api.dart';
 import '../domain/models.dart';
 
@@ -34,7 +36,7 @@ class AnalysisController extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> analyzeFiles(List<UploadFile> files) => _run(() => _api.analyze(files));
+  Future<void> analyzeFiles(List<XFile> picked) => _run(() async => _api.analyze(await readPickedFiles(picked)));
 
   Future<void> runDemoCase(String id) => _run(() => _api.runDemoCase(id));
 

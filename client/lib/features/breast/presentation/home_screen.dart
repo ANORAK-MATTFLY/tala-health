@@ -72,7 +72,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _upload(List<XFile> files) async {
     if (files.isEmpty || kind != ExamKind.breast || controller.busy) return;
-    await controller.analyzeFiles([for (final f in files) UploadFile(f.name, await f.readAsBytes())]);
+    await controller.analyzeFiles(files);
   }
 
   // No type filter: many DICOM exports have no file extension. The server says which files it cannot read.
@@ -198,7 +198,8 @@ class _HomeScreenState extends State<HomeScreen> {
     final c = context.tala;
     final enabled = kind == ExamKind.breast && !controller.busy;
     return DropTarget(
-      enable: enabled,
+      // Not while a dialog is open: the plugin would still accept drops behind it.
+      enable: enabled && (ModalRoute.of(context)?.isCurrent ?? true),
       onDragEntered: (_) => setState(() => dragging = true),
       onDragExited: (_) => setState(() => dragging = false),
       onDragDone: (details) {
