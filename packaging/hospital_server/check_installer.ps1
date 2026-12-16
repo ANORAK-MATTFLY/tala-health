@@ -133,7 +133,8 @@ Write-Host "Updated after a backup, with the same code and accounts"
 
 $uninstall = Start-Process "$folder\unins000.exe" -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES" -Wait -PassThru
 if ($uninstall.ExitCode -ne 0) { throw "The uninstaller exited with $($uninstall.ExitCode)" }
-if (Get-Process tala-hospital-server, postgres -ErrorAction Ignore | Where-Object { "$($_.Path)" -like "$folder*" }) { throw "It still runs after being uninstalled" }
+$left = Get-Process -ErrorAction Ignore | Where-Object { "$($_.Path)" -like "$folder*" }
+if ($left) { throw "Still running after being uninstalled: $($left.Name -join ', ')" }
 if (Get-ScheduledTask $name -ErrorAction Ignore) { throw "Its task is still there" }
 if (Get-NetFirewallRule -Name $name -ErrorAction Ignore) { throw "The firewall is still open" }
 if (-not (Test-Path "$data\postgres\PG_VERSION")) { throw "The accounts were deleted" }
