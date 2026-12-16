@@ -41,6 +41,13 @@ same. The installer is not signed yet: Windows shows a warning.
 - **A PIN changed or an account closed on the server** applies at the next login. A computer already signed in stays so for
   up to 12 hours, and one that cannot reach the server still accepts the old PIN.
 
+## Versions
+
+Computers and the hospital server are updated separately. Most versions work together. When two do not, the app says which one to
+update; on that computer, accounts already used there can still sign in and analyse images, as when the server is down.
+
+**Update the hospital server first**, then the computers. Its version is shown in its menu.
+
 ## Data folder
 
 `%ProgramData%\TALA Health Server`, readable by administrators and the server only. Uninstalling keeps it.
@@ -89,7 +96,7 @@ make hospital-server-bundle                                               # from
 With `make client-run`, the choice made under Réglages does not reach `make run`: use these variables instead.
 
 The code: `backend/src/tala/api/hospital_server.py` (the server), `hospital_database.py`,
-`hospital_backup.py`, `hospital_link.py` (the computer's side),
+`hospital_backup.py`, `hospital_link.py` (the computer's side), `link_versions.py` (when to change the link's number),
 `packaging/hospital_server/` (Windows). It also runs on Linux and macOS, but only Windows has an installer.
 `.github/workflows/hospital-server.yml` builds it and checks that it installs, restarts, restores a backup, updates and
 uninstalls.

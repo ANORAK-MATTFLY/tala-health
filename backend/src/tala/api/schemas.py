@@ -7,6 +7,7 @@ from typing import NotRequired, TypedDict
 class SignedIn(TypedDict):
     name: str
     role: str  # accounts.models.Role
+    warning: NotRequired[str]  # at login: something to fix, which does not stop the work
 
 
 class AccountOut(SignedIn):

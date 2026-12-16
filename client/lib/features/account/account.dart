@@ -12,9 +12,13 @@ enum Role {
 
 /// The person who is signed in.
 class Account {
-  const Account(this.name, this.role);
+  const Account(this.name, this.role, {this.warning});
 
-  Account.fromJson(Map<String, dynamic> json) : this(json['name'] as String, Role.parse(json['role'] as String));
+  Account.fromJson(Map<String, dynamic> json)
+      : this(json['name'] as String, Role.parse(json['role'] as String), warning: json['warning'] as String?);
+
+  /// Said at login: something to fix, which does not stop the work.
+  final String? warning;
 
   final String name;
   final Role role;

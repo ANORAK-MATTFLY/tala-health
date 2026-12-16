@@ -42,6 +42,7 @@ INSTALLED_APPS = ["django.contrib.contenttypes", "django.contrib.auth", "rest_fr
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     "django.middleware.common.CommonMiddleware",  # this is what enforces ALLOWED_HOSTS
+    *(["tala.api.link_versions.refuse_old_computers"] if IS_HOSPITAL_SERVER else []),
 ]
 APPEND_SLASH = False
 USE_TZ = True

@@ -19,7 +19,9 @@ from rest_framework.response import Response
 
 from tala.accounts import service
 from tala.accounts.models import Account, Session
+from tala.api import link_versions
 from tala.api.errors import HospitalServerProblem
+from tala.api.link_versions import IncompatibleVersions
 from tala.central import service as central
 from tala.shared.server_code import code_of, normalise
 
@@ -35,19 +37,25 @@ log = logging.getLogger("tala")
 _tokens: dict[int, str] = {}
 
 
-def sign_in(name: str, pin: str) -> tuple[Account, str]:
-    """This computer's copy of the account and a token for the app, once the hospital server has accepted the login."""
+def sign_in(name: str, pin: str) -> tuple[Account, str, str]:
+    """Once the hospital server has accepted the login: this computer's copy of the account, a token for the app, and a
+    warning for the user ("" for none)."""
     try:
         status, body = _ask("POST", "/api/auth/login", {"name": name, "password": pin})
     except UNREACHABLE as exc:
         log.warning("The hospital server does not answer: %r", exc)
-        return _sign_in_without_it(name, pin)
+        return *_sign_in_without_it(name, pin, HospitalServerProblem(
+            "Le serveur de l'hôpital ne répond pas. En attendant, seul un compte déjà utilisé sur cet ordinateur "
+            "peut se connecter, avec son code PIN habituel.")), ""
+    except IncompatibleVersions as exc:  # the work goes on, as when the server is down, but someone must act
+        log.error("%s", exc)
+        return *_sign_in_without_it(name, pin, exc), str(exc)
     if status == 200:
         account = _remember(body["account"], pin)
         token = Session.open(account)
         _tokens[Session.find(token).pk] = body["token"]
         central.send_soon()  # what waited for a login
-        return account, token
+        return account, token, ""
     if status == 401:
         known = _account_here(name)
         if known is not None and known.check_password(pin):  # its PIN was changed or it was closed, on the server
@@ -59,11 +67,9 @@ def sign_in(name: str, pin: str) -> tuple[Account, str]:
     raise HospitalServerProblem("Le serveur de l'hôpital a rencontré une erreur. Réessayez.")
 
 
-def _sign_in_without_it(name: str, pin: str) -> tuple[Account, str]:
+def _sign_in_without_it(name: str, pin: str, why: HospitalServerProblem) -> tuple[Account, str]:
     if _account_here(name) is None:
-        raise HospitalServerProblem(
-            "Le serveur de l'hôpital ne répond pas. En attendant, seul un compte déjà utilisé sur cet ordinateur "
-            "peut se connecter, avec son code PIN habituel.")
+        raise why
     account = service.sign_in(name, pin)
     return account, Session.open(account)
 
@@ -162,11 +168,12 @@ def _ask(method: str, path: str, data: object = None, token: str = "") -> tuple[
             raise HospitalServerProblem(
                 "Le serveur qui répond n'est pas celui de l'hôpital : son code est différent. Contactez "
                 "l'administrateur du serveur TALA.")
-        headers = {"Content-Type": "application/json"}
+        headers = {"Content-Type": "application/json", **link_versions.headers()}
         if token:
             headers["Authorization"] = f"Bearer {token}"
         connection.request(method, path, None if data is None else json.dumps(data), headers)
         response = connection.getresponse()
+        link_versions.check_server(response.headers)  # before reading what could be misunderstood
         content = response.read()
         return response.status, json.loads(content) if content else None
     finally:

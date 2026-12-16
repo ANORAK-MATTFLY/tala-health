@@ -14,7 +14,7 @@ from django.test import Client
 
 from tala.accounts import service
 from tala.accounts.models import Account, Role, Session
-from tala.api import hospital_backup, hospital_database, hospital_link, hospital_server
+from tala.api import hospital_backup, hospital_database, hospital_link, hospital_server, link_versions
 from tala.shared.server_code import normalise, readable
 
 PIN = "4826"
@@ -214,6 +214,51 @@ def test_the_lock_of_the_server_is_passed_on(server, computer):
 def test_no_account_is_created_on_a_connected_computer(computer):
     res = computer.post("/api/auth/setup", {"name": "Goma", "password": PIN}, "application/json")
     assert res.status_code == 404
+
+
+OLD_SERVER = {"LINK": 3, "OLDEST": 3}  # this computer was updated, and no longer understands the server
+OLD_COMPUTER = {"LINK": 0, "OLDEST": 0}  # the server was updated, and no longer understands this computer
+
+
+@pytest.mark.parametrize(("change", "to_update"), [
+    (OLD_SERVER, "mettre à jour le serveur"), (OLD_COMPUTER, "mettre à jour cet ordinateur")])
+def test_incompatible_versions_say_what_to_update_and_do_not_stop_the_work(computer, monkeypatch, change, to_update):
+    assert "warning" not in login(computer).json()["account"]
+    chef = signed_in(computer, "Chef")
+    for name, value in change.items():
+        monkeypatch.setattr(link_versions, name, value)
+
+    known = login(computer)  # already used here: can work, and is told
+    assert known.status_code == 200
+    assert to_update in known.json()["account"]["warning"]
+    assert login(computer, pin="0000").status_code == 401
+    unknown = login(computer, name="Adjoint")
+    assert unknown.status_code == 503
+    assert to_update in unknown.json()["detail"]["message"]
+
+    res = computer.get("/api/accounts", headers=chef)  # signed in before the update
+    assert (res.status_code, to_update in res.json()["detail"]["message"]) == (503, True)
+    assert hospital_link.relay([]) is False  # what waits for TALA Central is kept
+
+
+def test_a_computer_that_still_understands_an_older_server_works_with_it(computer, monkeypatch):
+    monkeypatch.setattr(link_versions, "LINK", 3)
+    assert "warning" not in login(computer).json()["account"]
+
+
+def test_the_server_does_not_read_what_an_old_computer_sends(computer, monkeypatch):
+    monkeypatch.setattr(link_versions, "check_server", lambda answer: None)
+    monkeypatch.setattr(link_versions, "headers", dict)  # a version made before this check
+    status, body = hospital_link._ask("POST", "/api/auth/login", {"name": "Chef", "password": PIN})
+    assert status == 426
+    assert "mettre à jour" in body["detail"]["message"]
+    assert hospital_link._ask("GET", "/api/health")[0] == 200  # the app's connection test
+
+
+def test_versions_that_make_no_sense_count_as_old():
+    for wrong in ({}, {"X-Tala-Link": "x"}, {"X-Tala-Link": "-1"}, {"X-Tala-Link": "9" * 5000}):
+        with pytest.raises(link_versions.IncompatibleVersions, match="version ancienne"):
+            link_versions.check_server(wrong)
 
 
 def test_it_only_handles_accounts(computer):

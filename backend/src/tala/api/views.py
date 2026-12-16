@@ -51,11 +51,9 @@ class Login(APIView):
         credentials.is_valid(raise_exception=True)
         name, pin = credentials.validated_data["name"], credentials.validated_data["password"]
         if settings.HOSPITAL_SERVER:
-            account, token = hospital_link.sign_in(name, pin)
-        else:
-            account = service.sign_in(name, pin, _computer(request))
-            token = Session.open(account)
-        return Response(presenters.login(account, token))
+            return Response(presenters.login(*hospital_link.sign_in(name, pin)))
+        account = service.sign_in(name, pin, _computer(request))
+        return Response(presenters.login(account, Session.open(account)))
 
 
 class Setup(APIView):
