@@ -78,6 +78,7 @@ def main(argv: list[str] | None = None) -> None:
 
     os.environ["TALA_DATABASE"] = str(folder / "tala.sqlite3")
     os.environ["TALA_STANDALONE"] = "1"
+    os.environ.pop("TALA_REDIS_URL", None)  # no queue here: this server analyses the images itself
     os.environ["DJANGO_SETTINGS_MODULE"] = "tala.api.settings"
     import django
     import uvicorn

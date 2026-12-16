@@ -41,7 +41,8 @@ make test-model   # the real model on demo cases A and C
 Settings can be overridden with environment variables: `TALA_ARTIFACTS_DIR`, `TALA_THIRD_PARTY_DIR`,
 `TALA_MODEL_CARD`, `TALA_CANCER_HEAD`, `TALA_DATABASE`, `TALA_TIME_ZONE`, `TALA_DEVICE=cpu`, `TALA_DEBUG=1`.
 
-To let other computers connect, name the address they will use. Any other address is refused:
+For a hospital's shared server, use Docker instead: [shared-server.md](shared-server.md). To let other computers connect to
+this one for a test, name the address they will use. Any other address is refused:
 
 ```bash
 HOST=0.0.0.0 TALA_ALLOWED_HOSTS=192.168.1.20 make run

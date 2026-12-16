@@ -15,6 +15,7 @@ make run      # the server, on http://127.0.0.1:8000 (API only, Django)
 make hospital # create a hospital account (asks for its name and a 4-digit PIN)
 make test
 make client-run   # the desktop app (Flutter), with the server running
+make shared-server # one server for several computers of a hospital, with a queue (Docker)
 make client-dmg   # the macOS installer for hospitals: app, server and model in one file
 ```
 
@@ -46,6 +47,7 @@ reproduce it: [research/README.md](research/README.md).
 - [client/README.md](client/README.md): the desktop app, its installers, connecting it to a server
 - [samples/](samples/README.md): two complete mammography exams to try or demonstrate the app
 - [docs/setup.md](docs/setup.md): environment, weights, data
+- [docs/shared-server.md](docs/shared-server.md): one server for a whole hospital, without internet
 - [docs/releasing.md](docs/releasing.md): publishing a version, what to check, history of releases
 - [docs/licences.md](docs/licences.md): what may be used commercially
 - [research/README.md](research/README.md): evaluation and model experiments

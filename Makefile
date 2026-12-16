@@ -5,7 +5,7 @@ PORT ?= 8000
 # uv runs the project environment in backend/.venv; ignore any other virtualenv active in the shell.
 unexport VIRTUAL_ENV
 
-.PHONY: help setup hooks run hospital test test-model lint format cmmd-data evaluate demo-cases client-run client-test server-bundle client-dmg
+.PHONY: help setup hooks run hospital test test-model lint format cmmd-data evaluate demo-cases client-run client-test server-bundle client-dmg shared-server
 
 help:  ## List tasks
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
@@ -20,6 +20,9 @@ setup: hooks  ## Fetch third-party code and create the backend environment (weig
 run:  ## Start the server on http://$(HOST):$(PORT) (HOST=0.0.0.0 to share on the network)
 	cd backend && uv run --frozen python manage.py migrate --verbosity 0
 	cd backend && uv run --frozen uvicorn tala.api.asgi:application --host $(HOST) --port $(PORT)
+
+shared-server:  ## Start the shared hospital server in Docker: server, queue and worker (docs/shared-server.md)
+	docker compose -f deploy/compose.yaml up --build --detach --wait
 
 hospital:  ## Create a hospital account (asks for its name and a 4-digit PIN)
 	cd backend && uv run --frozen python manage.py migrate --verbosity 0

@@ -25,7 +25,8 @@ research = [
 ]
 
 [dependency-groups]
-dev = ["pytest>=8", "ruff>=0.8"]
+queue = ["celery[redis]>=5.5,<6"]  # shared server only (tala.api.queue): the desktop app does not contain it
+dev = ["pytest>=8", "ruff>=0.8", "fakeredis>=2.30", {include-group = "queue"}]
 package = ["pyinstaller>=6.16,<7"]  # the server inside the desktop app: make server-bundle
 
 [tool.uv.sources]
