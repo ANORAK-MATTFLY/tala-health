@@ -45,7 +45,7 @@ $owner = (Invoke-CimMethod $process -MethodName GetOwnerSid).Sid
 if ($owner -ne "S-1-5-19") { throw "It runs as $owner, not as Local Service" }
 $runtime = "vcruntime140.dll", "vcruntime140_1.dll", "msvcp140.dll"
 foreach ($dll in $runtime) {
-    if (-not (Test-Path "$folder\_internal\artifacts\postgres\bin\$dll")) { throw "PostgreSQL has no $dll: missing on many PCs" }
+    if (-not (Test-Path "$folder\_internal\artifacts\postgres\bin\$dll")) { throw "PostgreSQL has no ${dll}: missing on many PCs" }
 }
 $allowed = (Get-Acl "$data\certificate.pem").GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier]).IdentityReference.Value
 $others = $allowed | Where-Object { $_ -notin "S-1-5-18", "S-1-5-32-544", "S-1-5-19" }
