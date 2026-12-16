@@ -3,6 +3,7 @@
     tala-hospital-server            the administrator's menu: address and code, accounts, log, backups
     tala-hospital-server prepare    create the certificate and the backup code, when missing
     tala-hospital-server run        serve, until stopped
+    tala-hospital-server backup     make a backup now, while it runs: the installer of a new version does it first
 
 It holds the accounts and the access log, in its own PostgreSQL (hospital_database.py), and backs them up every day
 (hospital_backup.py). It has no model: each computer analyses its own images, and they are never sent here.
@@ -24,7 +25,7 @@ from datetime import UTC, datetime, timedelta
 from getpass import getpass
 from pathlib import Path
 
-from tala.api import hospital_backup, hospital_database
+from tala.api import before_update, hospital_backup, hospital_database
 from tala.api.hospital_backup import BackupProblem
 from tala.shared.config import version
 from tala.shared.log_file import log_to, shorten
@@ -109,6 +110,7 @@ def run(folder: Path, port: int) -> None:
         from django.core.asgi import get_asgi_application
         from django.core.management import call_command
 
+        _back_up_before_update(folder, postgres_port)
         call_command("migrate", verbosity=0)
         import tala.api.hospital_server_urls  # noqa: F401  (Django would load it during the first login: too slow)
         from tala.central import service as central
@@ -122,6 +124,14 @@ def run(folder: Path, port: int) -> None:
                     ssl_keyfile=certificate)
     finally:
         hospital_database.stop(folder)
+
+
+def _back_up_before_update(folder: Path, postgres_port: int) -> None:
+    """The installer has normally just made one. When this fails, the database is left as it is and the server stops."""
+    made = hospital_backup.last(folder)
+    just_made = made is not None and timedelta(0) <= datetime.now() - made < timedelta(hours=1)
+    if before_update.will_convert() and not just_made:
+        hospital_backup.create(folder, postgres_port, before_update.LABEL)
 
 
 def _status(folder: Path) -> dict:
@@ -366,7 +376,7 @@ def _restarted_as_administrator() -> bool:
 
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="tala-hospital-server")
-    parser.add_argument("command", nargs="?", choices=["menu", "prepare", "run"], default="menu")
+    parser.add_argument("command", nargs="?", choices=["menu", "prepare", "run", "backup"], default="menu")
     parser.add_argument("--data-dir", type=Path)
     parser.add_argument("--port", type=int, default=PORT)
     args = parser.parse_args(argv)
@@ -380,6 +390,12 @@ def main(argv: list[str] | None = None) -> None:
         log_to(folder / "server.log")
     if args.command == "menu":
         menu(folder, args.port)
+        return
+    if args.command == "backup":
+        postgres_port = hospital_database.port_in_use(folder)
+        if postgres_port is None:
+            raise SystemExit("The server is not running")
+        print(hospital_backup.create(folder, postgres_port, before_update.LABEL))
         return
     prepare(folder)
     if args.command == "run":

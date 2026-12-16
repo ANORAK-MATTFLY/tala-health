@@ -1,14 +1,21 @@
 # Check the hospital server's installer on this computer, which it changes: for GitHub's machines. Needs PowerShell 7.
-param([Parameter(Mandatory)][string]$Installer)
+# $Previous: the installer of a published version, to update from.
+param([Parameter(Mandatory)][string]$Installer, [Parameter(Mandatory)][string]$Previous)
 $ErrorActionPreference = "Stop"
 $name = "TALA Health Server"
 $folder = Join-Path $env:ProgramFiles $name
 $data = Join-Path $env:ProgramData $name
 
-function Install {
-    $setup = Start-Process $Installer -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES" -Wait -PassThru
-    if ($setup.ExitCode -ne 0) { throw "The installer exited with $($setup.ExitCode)" }
+function Install([string]$File = $Installer) {
+    $setup = Start-Process $File -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/LOG=$env:RUNNER_TEMP\setup.log" -Wait -PassThru
+    if ($setup.ExitCode -ne 0) {
+        Get-Content "$env:RUNNER_TEMP\setup.log" -Tail 40 -ErrorAction Ignore | Write-Host
+        Get-Content "$data\update.log", "$data\server.log" -Tail 40 -ErrorAction Ignore | Write-Host
+        throw "The installer exited with $($setup.ExitCode)"
+    }
 }
+
+function Get-UpdateBackups { @(Get-ChildItem "$data\backups" -Filter *.talabackup -ErrorAction Ignore) }
 
 function Wait-Server([int]$Seconds) {
     $deadline = (Get-Date).AddSeconds($Seconds)
@@ -38,8 +45,15 @@ function Find-In([string]$Shown, [string]$Pattern) {
     $Matches[1]
 }
 
-Install
+Install $Previous
 Wait-Server 120
+Use-Menu "2", "Ancien", "4826", "4826", "2" | Out-Null
+$before = (Get-UpdateBackups).Count
+Install
+Wait-Server 180
+if ((Get-UpdateBackups).Count -le $before) { throw "No backup before updating the published version" }
+Find-In (Use-Menu "1") "(- Ancien, Administrateur)" | Out-Null
+Write-Host "Updated the published version, after a backup, with its accounts"
 $process = Get-CimInstance Win32_Process -Filter "Name = 'tala-hospital-server.exe'"
 $owner = (Invoke-CimMethod $process -MethodName GetOwnerSid).Sid
 if ($owner -ne "S-1-5-19") { throw "It runs as $owner, not as Local Service" }
@@ -75,17 +89,30 @@ Start-Sleep -Seconds 10  # it stops by itself to use what was restored
 Wait-Server 180
 Write-Host "Backup restored, and started again"
 
+# Without a backup, the update must stop and leave everything as it was.
+Disable-ScheduledTask $name | Out-Null
+Get-Process tala-hospital-server, postgres -ErrorAction Ignore | Where-Object { "$($_.Path)" -like "$folder*" } | Stop-Process -Force -ErrorAction Ignore
+Start-Sleep -Seconds 3
+$setup = Start-Process $Installer -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES" -Wait -PassThru
+if ($setup.ExitCode -eq 0) { throw "It was updated without a backup" }
+Enable-ScheduledTask $name | Out-Null
+Start-ScheduledTask $name
+Wait-Server 180
+Write-Host "Not updated when the backup fails, and still working"
+
 Install
 Wait-Server 120
+if (-not (Get-ChildItem "$data\backups" -Filter *-avant-mise-a-jour.talabackup)) { throw "No backup before the update" }
 $shown = Use-Menu "1"
 if ((Find-In $shown "Code +: (\S{19})") -ne $code) { throw "The code changed: every computer would refuse the server" }
 Find-In $shown "(- Chef, Administrateur)" | Out-Null
 if ($shown -match "Temporaire") { throw "The backup did not replace the accounts" }
-Write-Host "Updated, with the same code and accounts"
+Write-Host "Updated after a backup, with the same code and accounts"
 
 $uninstall = Start-Process "$folder\unins000.exe" -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES" -Wait -PassThru
 if ($uninstall.ExitCode -ne 0) { throw "The uninstaller exited with $($uninstall.ExitCode)" }
-if (Get-Process tala-hospital-server, postgres -ErrorAction Ignore | Where-Object { "$($_.Path)" -like "$folder*" }) { throw "It still runs after being uninstalled" }
+$left = Get-Process -ErrorAction Ignore | Where-Object { "$($_.Path)" -like "$folder*" }
+if ($left) { throw "Still running after being uninstalled: $($left.Name -join ', ')" }
 if (Get-ScheduledTask $name -ErrorAction Ignore) { throw "Its task is still there" }
 if (Get-NetFirewallRule -Name $name -ErrorAction Ignore) { throw "The firewall is still open" }
 if (-not (Test-Path "$data\postgres\PG_VERSION")) { throw "The accounts were deleted" }

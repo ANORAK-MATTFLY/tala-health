@@ -89,7 +89,7 @@ def late(folder: Path) -> bool:
     return made is not None and datetime.now() - made > 2 * EVERY
 
 
-def create(folder: Path, port: int) -> Path:
+def create(folder: Path, port: int, label: str = "") -> Path:
     dump = execute("pg_dump", "--format", "custom", "--no-owner", "--host", "127.0.0.1", "--port", str(port),
                    "--username", USER, DATABASE, env={"PGPASSWORD": hospital_database.password(folder)},
                    capture_output=True)
@@ -101,7 +101,7 @@ def create(folder: Path, port: int) -> Path:
         archive.writestr("certificate.pem", (folder / "certificate.pem").read_bytes())
     backups = folder / "backups"
     backups.mkdir(exist_ok=True, mode=0o700)
-    file = backups / f"tala-{datetime.now():%Y-%m-%d-%H%M%S}{SUFFIX}"
+    file = backups / f"tala-{datetime.now():%Y-%m-%d-%H%M%S}{f'-{label}' if label else ''}{SUFFIX}"
     partial = file.with_suffix(".partial")
     partial.write_bytes(_cipher(code(folder)).encrypt(content.getvalue()))
     partial.replace(file)

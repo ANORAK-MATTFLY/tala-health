@@ -331,6 +331,51 @@ def test_postgresql_stops_with_the_server_and_is_taken_over_after_a_crash(tmp_pa
     assert hospital_database.port_in_use(tmp_path) is None
 
 
+def test_the_installer_of_a_new_version_can_ask_for_a_backup(server, tmp_path):
+    def backup(folder):
+        return subprocess.run([*PROGRAM, "backup", "--data-dir", str(folder)], capture_output=True, text=True,
+                              timeout=60)
+
+    done = backup(server.folder)
+    assert done.returncode == 0, done.stderr
+    assert "avant-mise-a-jour.talabackup" in done.stdout
+    assert os.path.getsize(done.stdout.strip()) > 1000
+    assert backup(tmp_path).returncode == 1  # not running: the installer then stops
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_a_new_version_backs_up_before_it_converts_the_database(tmp_path):
+    server = Server(tmp_path)
+    server.start()
+    server.menu(*create("Chef", ADMINISTRATOR))
+    port = hospital_database.port_in_use(tmp_path)
+    with hospital_database.connect(tmp_path, port) as connection:  # as left by an older version
+        connection.execute("DROP TABLE central_outgoing, central_link")
+        connection.execute("DELETE FROM django_migrations WHERE app = 'central'")
+    server.stop()
+    backups = tmp_path / "backups"
+    for file in backups.iterdir():
+        os.utime(file, (time.time() - 7200,) * 2)
+
+    code = (tmp_path / "backup.code").read_text()
+    (tmp_path / "backup.code").unlink()  # the backup cannot be made: nothing is converted, and it does not start
+    (tmp_path / "backup.code").mkdir()
+    with pytest.raises(AssertionError):
+        server.start()
+    (tmp_path / "backup.code").rmdir()
+    (tmp_path / "backup.code").write_text(code)
+
+    server.start()
+    try:
+        [made] = backups.glob("*-avant-mise-a-jour.talabackup")
+        assert "- Chef" in server.menu("1")
+    finally:
+        server.stop()
+    server.start()  # nothing to convert any more
+    server.stop()
+    assert list(backups.glob("*-avant-mise-a-jour.talabackup")) == [made]
+
+
 def test_backups_are_made_daily_and_old_ones_deleted(tmp_path):
     assert hospital_backup.due(tmp_path)
     (tmp_path / "backups").mkdir()

@@ -12,18 +12,15 @@ $port = 8443
 function Remove-Server {
     Unregister-ScheduledTask -TaskName $name -Confirm:$false -ErrorAction Ignore
     Remove-NetFirewallRule -Name $name -ErrorAction Ignore
-    # Includes the administrator's menu, if it was left open.
-    $running = Get-Process -Name "tala-hospital-server" -ErrorAction Ignore
-    if ($running) {
-        $running | Stop-Process -Force
-        $running | Wait-Process -Timeout 30
-    }
-    # Its PostgreSQL, not another one. It loses nothing: it is made to recover from a sudden stop.
-    $database = Get-Process -Name "postgres", "pg_ctl" -ErrorAction Ignore |
-        Where-Object { $_.Path -and $_.Path.StartsWith("$PSScriptRoot\", "OrdinalIgnoreCase") }
-    if ($database) {
-        $database | Stop-Process -Force -ErrorAction Ignore  # the first one stops the others
-        $database | Wait-Process -Timeout 30 -ErrorAction Ignore
+    # Everything from this folder but the uninstaller, which may be running this: the server, its PostgreSQL (not another one), and the administrator's menu if it was left
+    # open. Again until none is left, as PostgreSQL starts new processes. It loses nothing: it is made to recover from a
+    # sudden stop.
+    $deadline = (Get-Date).AddSeconds(30)
+    while ($running = Get-Process -ErrorAction Ignore |
+            Where-Object { $_.Path -and $_.Path.StartsWith("$PSScriptRoot\", "OrdinalIgnoreCase") -and $_.Name -notlike "unins*" }) {
+        if ((Get-Date) -gt $deadline) { throw "Still running: $($running.Name -join ', ')" }
+        $running | Stop-Process -Force -ErrorAction Ignore
+        Start-Sleep -Milliseconds 500
     }
 }
 

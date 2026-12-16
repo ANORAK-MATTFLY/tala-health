@@ -202,7 +202,11 @@ def _serve(ready_file: Path, programs: list[subprocess.Popen]) -> None:
     from django.conf import settings
     from django.core.management import call_command
 
+    from tala.api import before_update
+
     django.setup()
+    if before_update.will_convert():
+        before_update.copy_database(Path(os.environ["TALA_DATABASE"]))
     call_command("migrate", verbosity=0)
     from tala.accounts.models import Account
     from tala.api import hospital_link

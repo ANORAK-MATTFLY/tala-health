@@ -60,7 +60,7 @@ The accounts and the log (`server.log`, for support) are in:
 No image or result is ever saved there, except anonymised copies that a doctor chose to share with
 [TALA Central](../central/README.md), until they are sent. **Forgotten PIN:** an administrator gives a new one in the app. If no administrator
 can sign in, close the app and delete `tala.sqlite3` in that folder: all the accounts and the log are lost, and the app asks
-to create the first account again.
+to create the first account again. `backups` holds copies made before updates.
 
 ## Connecting to a hospital server
 
