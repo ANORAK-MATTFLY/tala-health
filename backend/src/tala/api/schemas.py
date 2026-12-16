@@ -1,7 +1,7 @@
 """Shape of the JSON responses: the contract with the desktop client (client/lib/features/breast/domain/models.dart)."""
 from __future__ import annotations
 
-from typing import TypedDict
+from typing import NotRequired, TypedDict
 
 
 class SignedIn(TypedDict):
@@ -99,6 +99,7 @@ class DemoCaseResult(DemoCaseOut):
 
 
 class AnalysisOut(TypedDict):
+    exam: NotRequired[str]  # its identifier, to give an opinion on it; not for a demo case
     results: list[ViewResult]
     breasts: list[BreastResult]
     problems: list[Problem]

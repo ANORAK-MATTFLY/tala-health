@@ -83,6 +83,12 @@ def due(folder: Path) -> bool:
     return made is None or not timedelta(0) <= datetime.now() - made < EVERY
 
 
+def late(folder: Path) -> bool:
+    """For two days at least: the daily backup does not work."""
+    made = last(folder)
+    return made is not None and datetime.now() - made > 2 * EVERY
+
+
 def create(folder: Path, port: int) -> Path:
     dump = execute("pg_dump", "--format", "custom", "--no-owner", "--host", "127.0.0.1", "--port", str(port),
                    "--username", USER, DATABASE, env={"PGPASSWORD": hospital_database.password(folder)},

@@ -8,7 +8,8 @@ import '../../../core/settings.dart';
 import '../../../core/theme.dart';
 import '../../account/account_dialogs.dart';
 import '../../account/session.dart';
-import '../data/tala_api.dart';
+import '../../central/central_dialog.dart';
+import '../../central/feedback_card.dart';
 import '../domain/models.dart';
 import 'analysis_controller.dart';
 import 'widgets/dialogs.dart';
@@ -53,6 +54,7 @@ class _HomeScreenState extends State<HomeScreen> {
     super.initState();
     controller.addListener(_onChange);
     controller.loadCases();
+    controller.loadCentral();
   }
 
   @override
@@ -110,6 +112,7 @@ class _HomeScreenState extends State<HomeScreen> {
               onSettings: _openSettings,
               session: widget.session,
               onSignOut: widget.session.signOut,
+              onCentral: () => showCentralDialog(context, widget.session.api).then((_) => mounted ? controller.loadCentral() : null),
             ),
             Expanded(
               child: SingleChildScrollView(
@@ -119,6 +122,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 1000),
                     child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      if (controller.central?.licence?.warning case final warning?) _LicenceWarning(warning),
                       const _Intro(),
                       _stage(context),
                       const SizedBox(height: 20),
@@ -366,6 +370,18 @@ class _HomeScreenState extends State<HomeScreen> {
           SectionCard(title: 'Diagnostic réel de ce cas', child: TruthPanel(analysis: result)),
         ],
         for (final v in result.views) ...[gap, ViewCard(view: v, evaluation: result.evaluation)],
+        if (result.exam != null && (controller.central?.connected ?? false)) ...[
+          gap,
+          SectionCard(
+            title: 'Votre avis sur ce résultat',
+            child: FeedbackCard(
+              key: ObjectKey(result),
+              analysis: result,
+              canShareImages: controller.central!.canShareImages,
+              send: controller.sendFeedback,
+            ),
+          ),
+        ],
         gap,
         SectionCard(
           title: 'Quelle confiance accorder à ce résultat ?',
@@ -377,9 +393,9 @@ class _HomeScreenState extends State<HomeScreen> {
 }
 
 class _Header extends StatelessWidget {
-  const _Header({required this.onHelp, required this.onSettings, required this.session, required this.onSignOut});
+  const _Header({required this.onHelp, required this.onSettings, required this.session, required this.onSignOut, required this.onCentral});
 
-  final VoidCallback onHelp, onSettings, onSignOut;
+  final VoidCallback onHelp, onSettings, onSignOut, onCentral;
   final Session session;
 
   @override
@@ -392,7 +408,7 @@ class _Header extends StatelessWidget {
       child: Row(children: [
         SizedBox(
           width: 144,
-          child: _AccountMenu(session: session),
+          child: _AccountMenu(session: session, onCentral: onCentral),
         ),
         const Expanded(child: FittedBox(fit: BoxFit.scaleDown, child: TalaLogo())),
         SizedBox(
@@ -410,24 +426,27 @@ class _Header extends StatelessWidget {
 
 /// Who is signed in, and what they can do about accounts.
 class _AccountMenu extends StatelessWidget {
-  const _AccountMenu({required this.session});
+  const _AccountMenu({required this.session, required this.onCentral});
 
   final Session session;
+  final VoidCallback onCentral;
 
   @override
   Widget build(BuildContext context) {
     final c = context.tala;
     final account = session.account;
     if (account == null) return const SizedBox(); // signing out
-    return PopupMenuButton<Future<void> Function(BuildContext, TalaApi)>(
+    final api = session.api;
+    return PopupMenuButton<VoidCallback>(
       tooltip: '${account.name}, ${account.role.label}',
       position: PopupMenuPosition.under,
-      onSelected: (show) => show(context, session.api),
+      onSelected: (open) => open(),
       itemBuilder: (_) => [
-        const PopupMenuItem(value: showOwnPinDialog, child: Text('Changer mon code PIN')),
-        if (account.isAdministrator) ...const [
-          PopupMenuItem(value: showAccountsDialog, child: Text('Gérer les comptes')),
-          PopupMenuItem(value: showLogDialog, child: Text('Journal des accès')),
+        PopupMenuItem(value: () => showOwnPinDialog(context, api), child: const Text('Changer mon code PIN')),
+        if (account.isAdministrator) ...[
+          PopupMenuItem(value: () => showAccountsDialog(context, api), child: const Text('Gérer les comptes')),
+          PopupMenuItem(value: () => showLogDialog(context, api), child: const Text('Journal des accès')),
+          PopupMenuItem(value: onCentral, child: const Text('TALA Central')),
         ],
       ],
       child: Row(children: [
@@ -441,6 +460,23 @@ class _AccountMenu extends StatelessWidget {
         ),
         Icon(Icons.expand_more, size: 18, color: c.text2),
       ]),
+    );
+  }
+}
+
+class _LicenceWarning extends StatelessWidget {
+  const _LicenceWarning(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.tala;
+    return Container(
+      margin: const EdgeInsets.only(top: 20),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(color: c.warnBg, borderRadius: BorderRadius.circular(12)),
+      child: Text(text, style: TextStyle(color: c.warnInk)),
     );
   }
 }

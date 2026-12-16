@@ -1,0 +1,28 @@
+import { redirect } from "next/navigation";
+import { ActionForm } from "@/components/action-form.tsx";
+import { Card, Field } from "@/components/parts.tsx";
+import { answer, text, type Answer } from "@/lib/action.ts";
+import { signIn } from "@/lib/operators.ts";
+import { setSession } from "@/lib/session.ts";
+
+async function enter(_: Answer, form: FormData) {
+  "use server";
+  return answer(async () => {
+    await setSession(await signIn(text(form, "email"), text(form, "password")));
+    redirect("/login/code");
+  });
+}
+
+export default function Page() {
+  return (
+    <main className="narrow">
+      <h1>TALA Central</h1>
+      <Card title="Connexion">
+        <ActionForm action={enter} submit="Continuer">
+          <Field label="Adresse e-mail" name="email" type="email" autoComplete="username" required autoFocus />
+          <Field label="Mot de passe" name="password" type="password" autoComplete="current-password" required />
+        </ActionForm>
+      </Card>
+    </main>
+  );
+}

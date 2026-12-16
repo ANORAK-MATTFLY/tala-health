@@ -1,0 +1,53 @@
+# TALA Central: types, tests with a real MongoDB, build, and the hospital side against it. It is not deployed from here.
+name: TALA Central
+
+on:
+  pull_request:
+    paths:
+      - "central/**"
+      - "backend/src/tala/central/**"
+      - "backend/tests/integration/test_central_server.py"
+      - ".github/workflows/central.yml"
+  push:
+    branches: [master]
+    paths:
+      - "central/**"
+      - "backend/src/tala/central/**"
+  workflow_dispatch:
+
+concurrency:
+  group: central-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  central:
+    name: TALA Central
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: central/package.json
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: central/pnpm-lock.yaml
+
+      - name: Fetch third-party code (pinned; needed by the backend's environment)
+        run: scripts/fetch_third_party.sh Mammo-FM
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.10.4"
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+
+      - name: Types, tests, build, and the hospital side
+        run: make central-test

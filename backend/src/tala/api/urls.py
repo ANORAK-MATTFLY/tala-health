@@ -1,6 +1,6 @@
 from django.urls import path
 
-from tala.api import errors, views
+from tala.api import central_views, errors, views
 
 urlpatterns = [
     path("api/health", views.Health.as_view()),
@@ -11,6 +11,8 @@ urlpatterns = [
     path("api/accounts", views.Accounts.as_view()),
     path("api/accounts/<int:account_id>", views.AccountDetail.as_view()),
     path("api/events", views.Events.as_view()),
+    path("api/central", central_views.Central.as_view()),
+    path("api/breast/feedback", central_views.Feedback.as_view()),
     path("api/breast/analyses", views.Analyses.as_view()),
     path("api/breast/demo-cases", views.DemoCases.as_view()),
     path("api/breast/demo-cases/<str:case_id>/analyses", views.DemoCaseAnalyses.as_view()),

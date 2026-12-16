@@ -19,6 +19,12 @@ def _path(var: str, default: Path) -> Path:
     return path if path.is_absolute() else REPO_ROOT / path
 
 
+def version() -> str:
+    """Of the installers: written in the package by packaging/version.py."""
+    file = REPO_ROOT / "VERSION"
+    return file.read_text(encoding="ascii").strip() if _FROZEN and file.is_file() else "0.0.0"
+
+
 def database_path() -> Path:
     return _path("TALA_DATABASE", REPO_ROOT / "backend" / "tala.sqlite3")
 

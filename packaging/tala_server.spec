@@ -5,6 +5,9 @@ from pathlib import Path
 
 from PyInstaller.utils.hooks import collect_data_files, collect_submodules
 
+sys.path.insert(0, SPECPATH)
+from version import version_file
+
 REPO = Path(SPECPATH).parent
 WEIGHTS = "artifacts/weights/mammo-clip-downstream/Models/Classifier/fine_tune"
 MODULES = "third_party/Mammo-CLIP/src/codebase/breastclip/model/modules"
@@ -24,6 +27,7 @@ missing = [f for f in files if not (REPO / f).is_file()]
 if missing:
     raise SystemExit("Missing: " + ", ".join(missing) + ". See docs/setup.md.")
 datas = [(str(REPO / f), str(Path(f).parent)) for f in files]
+datas.append((version_file(REPO), "."))
 
 demo_cases = REPO / "artifacts/demo_cases"
 if (demo_cases / "cases.json").is_file():
@@ -63,7 +67,7 @@ a = Analysis(
     hiddenimports=hiddenimports,
     # Dependencies of the parts of Mammo-FM that we do not use.
     excludes=["transformers", "tokenizers", "huggingface_hub", "hf_xet", "safetensors", "tkinter",
-              "cryptography", "psycopg", "psycopg_binary"],  # only for the hospital server, which is another package
+              "psycopg", "psycopg_binary"],  # only for the hospital server, which is another package
 )
 exe = EXE(
     PYZ(a.pure),

@@ -10,6 +10,7 @@ import time
 from dataclasses import dataclass
 
 from tala.breast.application.analyze import AnalyzeMammograms, RunDemoCase
+from tala.breast.domain.model import ViewLabel
 from tala.breast.infrastructure.demo_cases import FileSystemDemoCaseCatalog
 from tala.shared.config import Settings
 
@@ -33,6 +34,14 @@ def build_use_cases(settings: Settings) -> UseCases:
     log.info("Mammo-CLIP classifiers loaded in %.1fs", time.time() - started)
     analyze = AnalyzeMammograms(MammoFmDecoder(), detector, load_alert_policy(settings.model_card))
     return UseCases(analyze, RunDemoCase(demo_cases(settings), analyze))
+
+
+def prepare_images(uploads: list[tuple[str, bytes]], labels: dict[int, ViewLabel]) -> list[dict]:
+    """Anonymised copies for TALA Central. Does not need the model."""
+    from tala.breast.infrastructure import training_images
+    from tala.breast.infrastructure.decoders import MammoFmDecoder
+
+    return training_images.prepare(MammoFmDecoder(), uploads, labels)
 
 
 def demo_cases(settings: Settings) -> FileSystemDemoCaseCatalog:

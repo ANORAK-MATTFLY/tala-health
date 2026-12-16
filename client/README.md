@@ -19,6 +19,7 @@ cd client && flutter test integration_test -d macos "--dart-define=TALA_NAME=<na
 
 - `lib/core/`: theme, French wording rules, which server to use (saved on the computer), the server inside the app, the hospital server
 - `lib/features/account/`: first start, login screen and the signed-in session (in memory only: closing the app signs out)
+- `lib/features/central/`: the hospital's connection to TALA Central, and the doctor's opinion on a result
 - `lib/features/breast/`: `domain/` (results), `data/` (API client), `presentation/` (screen, widgets)
 
 ## Installers
@@ -56,7 +57,8 @@ The accounts and the log (`server.log`, for support) are in:
 - Windows: `%LOCALAPPDATA%\TALA Health`
 - macOS: `~/Library/Containers/health.tala.talaHealth/Data/Library/Application Support/TALA Health`
 
-No image or result is ever saved there. **Forgotten PIN:** an administrator gives a new one in the app. If no administrator
+No image or result is ever saved there, except anonymised copies that a doctor chose to share with
+[TALA Central](../central/README.md), until they are sent. **Forgotten PIN:** an administrator gives a new one in the app. If no administrator
 can sign in, close the app and delete `tala.sqlite3` in that folder: all the accounts and the log are lost, and the app asks
 to create the first account again.
 

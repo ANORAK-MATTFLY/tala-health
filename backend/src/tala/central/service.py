@@ -1,0 +1,275 @@
+"""What TALA Central is told, and when. Everything waits in the database until there is a connection.
+
+A computer used alone, or a hospital server, talks to TALA Central. A computer connected to a hospital server gives what
+it has to that server instead (`relay`), which passes it on: only one computer of the hospital needs the internet.
+"""
+from __future__ import annotations
+
+import base64
+import logging
+import platform
+import threading
+import uuid
+from collections.abc import Callable
+from datetime import date
+
+from django.conf import settings
+from django.utils import timezone
+
+from tala.central import client, licence
+from tala.central.models import Link, Outgoing
+from tala.shared.config import version
+
+EVERY_SECONDS = 15 * 60
+BATCH = 100
+MAX_WAITING_IMAGES = 200  # a hospital without internet for long must not fill its disk
+log = logging.getLogger("tala")
+_wake = threading.Event()
+_sending = threading.Lock()
+
+Relay = Callable[[list[dict]], bool]
+
+
+class CentralProblem(Exception):
+    """With a message in French for the user."""
+
+
+# --- The connection, for the administrator
+
+def connect(address: str, code: str) -> None:
+    try:
+        address = client.normalise(address)
+    except ValueError as exc:
+        raise CentralProblem("Cette adresse n'est pas valide. Elle commence par https://.") from exc
+    try:
+        status, body = client.call(address, "POST", "/api/v1/enroll", data={
+            "code": code[:100], "kind": _kind(), "version": version()})
+    except client.UNREACHABLE as exc:
+        log.warning("TALA Central does not answer: %r", exc)
+        raise CentralProblem("TALA Central ne répond pas à cette adresse. Vérifiez-la, et la connexion à internet.") \
+            from exc
+    if status != 200:
+        raise CentralProblem(body["message"] if status == 403 else "TALA Central a refusé la connexion. Réessayez.")
+    link = Link.get()
+    link.address, link.key, link.licence_public_key = address, body["key"], body["licence_public_key"]
+    link.images_accepted, link.problem, link.last_sync = False, "", timezone.now()
+    _update(link, body)
+    send_soon()
+
+
+def disconnect() -> None:
+    """TALA Central keeps what it received. What was waiting is deleted here."""
+    Link.objects.all().delete()
+    Outgoing.objects.all().delete()
+
+
+def accept_images(accepted: bool) -> None:
+    link = Link.get()
+    if accepted and not (link.connected and link.images_allowed):
+        raise CentralProblem("L'envoi d'images n'est pas prévu pour votre hôpital. Contactez l'équipe TALA.")
+    link.images_accepted = accepted
+    link.save()
+    if not accepted:
+        Outgoing.objects.filter(kind=Outgoing.Kind.IMAGE).delete()
+
+
+def load_licence(text: str) -> None:
+    """From a file, for a hospital without internet."""
+    link = Link.get()
+    public_key = link.licence_public_key or settings.LICENCE_PUBLIC_KEY
+    if not public_key:
+        raise CentralProblem("Connectez d'abord TALA Health à TALA Central une première fois.")
+    try:
+        read = licence.read(text, public_key)
+    except licence.NotALicence as exc:
+        raise CentralProblem("Ce fichier n'est pas une licence TALA Health valable.") from exc
+    link.licence, link.licence_public_key = text.strip(), public_key
+    link.hospital = link.hospital or read.hospital
+    link.save()
+
+
+def state() -> dict:
+    link = Link.get()
+    shown = None
+    if link.licence:
+        try:
+            read = licence.read(link.licence, link.licence_public_key)
+            shown = {"plan": read.plan, "expires": read.expires.isoformat(), "state": read.state(timezone.localdate())}
+        except licence.NotALicence:
+            log.error("The licence cannot be read")
+    newer = link.release_version and _numbers(link.release_version) > _numbers(version())
+    return {
+        "connected": link.connected, "address": link.address, "hospital": link.hospital, "licence": shown,
+        "images_allowed": link.images_allowed, "images_accepted": link.images_accepted,
+        "release": {"version": link.release_version, "notes": link.release_notes} if newer else None,
+        "last_sync": link.last_sync.isoformat() if link.last_sync else None, "problem": link.problem,
+        "waiting": Outgoing.objects.count(), "version": version(),
+    }
+
+
+# --- What is sent
+
+def _connected_somewhere() -> bool:
+    """A computer does not know whether its hospital server is connected: the server decides."""
+    return bool(settings.HOSPITAL_SERVER) or Link.get().connected
+
+
+def add_exam(analysis: dict, images: int, seconds: float) -> str:
+    """The figures of an analysis, as answered to the app; its identifier, also when nothing will be sent."""
+    exam = uuid.uuid4().hex
+    if _connected_somewhere():
+        Outgoing.put(f"exam:{exam}", Outgoing.Kind.EXAM, {
+            "exam": exam, "day": date.today().isoformat(), "model": analysis["model"],
+            "threshold": analysis["evaluation"]["threshold"], "version": version(), "seconds": round(seconds, 1),
+            "images": images,
+            # Field by field: an addition to the app's answer must not be sent by accident.
+            "breasts": [{"side": b["side"], "views": b["views"], "score": b["score"], "flagged": b["flagged"],
+                         "outcome": b["outcome"]} for b in analysis["breasts"]],
+        })
+        send_soon()
+    return exam
+
+
+def add_feedback(exam: str, side: str, agrees: bool, conclusion: str, basis: str) -> None:
+    if not _connected_somewhere():
+        raise CentralProblem("Votre avis ne peut pas être envoyé : cet hôpital n'est pas connecté à TALA Central.")
+    Outgoing.put(f"feedback:{exam}:{side}", Outgoing.Kind.FEEDBACK,
+                 {"exam": exam, "side": side, "agrees": agrees, "conclusion": conclusion, "basis": basis})
+    send_soon()
+
+
+def add_images(exam: str, images: list[dict]) -> None:
+    """`images`: side, view and png (base64), already anonymised."""
+    if Outgoing.objects.filter(kind=Outgoing.Kind.IMAGE).count() >= MAX_WAITING_IMAGES:
+        raise CentralProblem("Trop d'images attendent déjà d'être envoyées. Réessayez quand internet sera revenu.")
+    for image in images:
+        uid = f"image:{exam}:{image['side']}:{image['view']}"
+        Outgoing.put(uid, Outgoing.Kind.IMAGE, {
+            # Always the same: sent twice, TALA Central keeps one.
+            "image": uuid.uuid5(uuid.NAMESPACE_URL, uid).hex, "exam": exam, "side": image["side"],
+            "view": image["view"],
+        }, base64.b64decode(image["png"]))
+    send_soon()
+
+
+def receive(items: list[dict]) -> None:
+    """On the hospital server: from a computer. TALA Central checks every field."""
+    link = Link.get()
+    if not link.connected:
+        return
+    for item in items:
+        content = item.get("content")
+        if item["kind"] == Outgoing.Kind.IMAGE and not (link.images_allowed and link.images_accepted):
+            continue
+        Outgoing.put(item["uid"][:100], item["kind"], item["data"], base64.b64decode(content) if content else None)
+    send_soon()
+
+
+# --- Sending
+
+def send_soon() -> None:
+    _wake.set()
+
+
+def start(status: Callable[[], dict] = dict, relay: Relay | None = None) -> None:
+    """In the background, for as long as the server runs. `status`: more about this installation for TALA Central."""
+    def loop() -> None:
+        while True:
+            _wake.clear()
+            try:
+                relay_all(relay) if relay else send_all(status())
+            except Exception:
+                log.exception("Nothing could be sent")
+            _wake.wait(EVERY_SECONDS)
+
+    threading.Thread(target=loop, daemon=True).start()
+
+
+def relay_all(relay: Relay) -> None:
+    while batch := _next_to_relay():
+        items = [{"uid": o.uid, "kind": o.kind, "data": o.data,
+                  "content": base64.b64encode(o.content).decode() if o.content is not None else None} for o in batch]
+        if not relay(items):
+            return
+        Outgoing.objects.filter(pk__in=[o.pk for o in batch]).delete()
+
+
+def _next_to_relay() -> list[Outgoing]:
+    """Images one by one: the hospital server refuses a request above 2.5 MB, and an image can take 1.9 MB."""
+    figures = list(Outgoing.objects.exclude(kind=Outgoing.Kind.IMAGE).order_by("pk")[:BATCH])
+    return figures or list(Outgoing.objects.order_by("pk")[:1])
+
+
+def send_all(status: dict) -> None:
+    with _sending:
+        link = Link.get()
+        if not link.connected:
+            return
+        try:
+            problem = _send_figures(link, status) or _send_images(link)
+        except client.UNREACHABLE as exc:
+            log.warning("TALA Central does not answer: %r", exc)
+            problem = "TALA Central ne répond pas. Les données seront envoyées plus tard."
+        Link.objects.filter(pk=link.pk).update(problem=problem)
+
+
+def _send_figures(link: Link, status: dict) -> str:
+    """At least one call, even with nothing to send: it says that this installation works, and brings the licence."""
+    while True:
+        waiting = Outgoing.objects.exclude(kind=Outgoing.Kind.IMAGE).order_by("pk")
+        batch = list(waiting[:BATCH])
+        code, body = client.call(link.address, "POST", "/api/v1/sync", key=link.key, data={
+            "version": version(), "kind": _kind(),
+            "status": {"system": platform.platform()[:100], "pending": Outgoing.objects.count(), **status},
+            "items": [{"kind": o.kind, **o.data} for o in batch],
+        })
+        if code != 200:
+            log.error("TALA Central answered %s: %s", code, body)
+            return body["message"] if code == 401 else "TALA Central a rencontré une erreur. Nouvel essai plus tard."
+        if body["refused"]:
+            log.error("TALA Central refused %s items", body["refused"])
+        Outgoing.objects.filter(pk__in=[o.pk for o in batch]).delete()
+        link = Link.get()
+        if not link.connected:  # disconnected meanwhile
+            return ""
+        link.last_sync = timezone.now()
+        _update(link, body)
+        if len(batch) < BATCH:
+            return ""
+
+
+def _send_images(link: Link) -> str:
+    while True:
+        link = Link.get()
+        images = Outgoing.objects.filter(kind=Outgoing.Kind.IMAGE).order_by("pk")
+        if not (link.connected and link.images_allowed and link.images_accepted):
+            images.delete()
+            return ""
+        image = images.first()
+        if image is None:
+            return ""
+        query = {name: image.data[name] for name in ("exam", "side", "view")}
+        code, body = client.call(link.address, "PUT", f"/api/v1/images/{image.data['image']}", key=link.key,
+                                 query=query, content=bytes(image.content))
+        if code == 401 or code >= 500:
+            return "TALA Central n'a pas pu recevoir les images. Nouvel essai plus tard."
+        if code != 200:
+            log.error("TALA Central refused an image: %s %s", code, body)
+        image.delete()  # received, or never acceptable
+
+
+def _update(link: Link, body: dict) -> None:
+    link.hospital = body["hospital"][:200]
+    link.licence = body["licence"] or link.licence
+    link.images_allowed = body["images_allowed"]
+    release = body["release"] or {"version": "", "notes": ""}
+    link.release_version, link.release_notes = release["version"][:40], release["notes"]
+    link.save()
+
+
+def _kind() -> str:
+    return "server" if settings.IS_HOSPITAL_SERVER else "computer"
+
+
+def _numbers(text: str) -> list[int]:
+    return [int(part) if part.isdigit() else 0 for part in text.split(".")]

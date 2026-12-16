@@ -19,6 +19,9 @@ installed `tala-server` folder, under `_internal/licences` (from `packaging/NOTI
 The hospital server's installer (`TALA-Health-Server-Setup.exe`) contains no model, so this does not apply to it. It contains
 PostgreSQL (PostgreSQL License) and psycopg (LGPL 3.0), both allowed in a commercial product: keep its `NOTICE.txt`.
 
+**TALA Central makes licences for hospitals, but does not change the above**: selling one is commercial use of Mammo-CLIP, not
+allowed without BatmanLab's agreement.
+
 The app's installers also contain Redis 7.2, the last version under the BSD licence: check the terms before moving to a later one.
 
 **The app currently contains no detection model that can be shown to clients or sold.** The permission request

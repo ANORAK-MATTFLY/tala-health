@@ -5,7 +5,7 @@ PORT ?= 8000
 # uv runs the project environment in backend/.venv; ignore any other virtualenv active in the shell.
 unexport VIRTUAL_ENV
 
-.PHONY: help setup hooks run account test test-model lint format cmmd-data evaluate demo-cases client-run client-test server-bundle hospital-server-bundle client-dmg
+.PHONY: help setup hooks run account test test-model lint format cmmd-data evaluate demo-cases client-run client-test server-bundle hospital-server-bundle client-dmg central-test
 
 help:  ## List tasks
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
@@ -26,10 +26,14 @@ account:  ## Create an account (asks for a name, a role and a 4-digit PIN)
 	cd backend && uv run --frozen python manage.py create_account
 
 test:  ## Fast tests (domain, use cases, HTTP) with fake models
-	cd backend && uv run --frozen pytest -q -m "not model"
+	cd backend && uv run --frozen pytest -q -m "not model and not central"
 
 test-model:  ## Slow test: the real model on the demo cases
 	cd backend && uv run --frozen pytest -q -m model
+
+central-test:  ## TALA Central: types, tests, build, then the hospital side against it
+	cd central && pnpm install --frozen-lockfile && pnpm next typegen && pnpm check && pnpm test && pnpm build
+	cd backend && uv run --frozen pytest -q -m central
 
 lint:  ## Static checks
 	cd backend && uv run --frozen ruff check src tests ../research

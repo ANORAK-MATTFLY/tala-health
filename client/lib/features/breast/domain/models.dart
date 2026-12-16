@@ -208,6 +208,7 @@ class Analysis {
     required this.evaluation,
     required this.model,
     this.demoCase,
+    this.exam,
   });
 
   factory Analysis.fromJson(Map<String, dynamic> j) => Analysis(
@@ -217,6 +218,7 @@ class Analysis {
         evaluation: Evaluation.fromJson(j['evaluation'] as Map<String, dynamic>),
         model: j['model'] as String? ?? '',
         demoCase: j['case'] == null ? null : DemoCase.fromJson(j['case'] as Map<String, dynamic>),
+        exam: j['exam'] as String?,
       );
 
   final List<ViewResult> views;
@@ -225,6 +227,9 @@ class Analysis {
   final Evaluation evaluation;
   final String model;
   final DemoCase? demoCase;
+
+  /// Its identifier, to give an opinion on it; null for a demo case.
+  final String? exam;
 
   /// What a complete exam still needs: both views of both breasts.
   List<ViewLabel> get missingViews {

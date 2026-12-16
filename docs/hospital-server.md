@@ -11,7 +11,8 @@ computer: TALA Health app ──▶ its own server (model, analysis) ──HTTPS
 - **Images are analysed on each computer**, and never sent to the hospital server. It has no model, so a modest computer is
   enough.
 - **When it cannot be reached**, the accounts that have already signed in on a computer still can, with the same PIN.
-- **For now it only holds accounts and the access log.** It stores no patient, image or result, and nothing is synchronised.
+- **It holds accounts and the access log**, and no patient, image or result. If the hospital is connected to
+  [TALA Central](../central/README.md), it also passes on what the computers have for it, and needs the internet for that only.
 
 ## Install it (Windows 10, 11 or Server 2019 and later, 64-bit)
 
