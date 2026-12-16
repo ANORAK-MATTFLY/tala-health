@@ -38,4 +38,7 @@ if ($LASTEXITCODE -eq 2) {
 $made = Get-ChildItem "$data\backups" -Filter *.talabackup -ErrorAction Ignore | Where-Object { $_.LastWriteTime -ge $started }
 Write-Log "new backups: $(@($made).Count)"
 if (-not $made) { exit 1 }
+# Version 1.1.0 does not say in the name what it is for, and someone may look for it: see docs/going-back.md.
+$made | Where-Object { $_.BaseName -notlike "*-avant-mise-a-jour" } |
+    Rename-Item -NewName { "$($_.BaseName)-avant-mise-a-jour.talabackup" }
 exit 0

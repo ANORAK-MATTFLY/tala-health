@@ -50,5 +50,6 @@ reproduce it: [research/README.md](research/README.md).
 - [samples/](samples/README.md): two complete mammography exams to try or demonstrate the app
 - [docs/setup.md](docs/setup.md): environment, weights, data
 - [docs/releasing.md](docs/releasing.md): publishing a version, what to check, history of releases
+- [docs/going-back.md](docs/going-back.md): when a new version does not work at a hospital
 - [docs/licences.md](docs/licences.md): what may be used commercially
 - [research/README.md](research/README.md): evaluation and model experiments

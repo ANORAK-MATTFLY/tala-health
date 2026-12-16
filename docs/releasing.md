@@ -46,7 +46,8 @@ requests). The real model's accuracy is not measured there (`make test-model` an
 5. **Check** that the release has its three files: `gh release view v1.2.3`.
 6. **Try the Windows installer on a real PC**: install, create an account, analyse a DICOM. GitHub's check uses a clean
    machine, without a hospital's antivirus or old hardware.
-7. **Add it to the [history](#history)**, in a pull request.
+7. **Add it to the [history](#history)**, in a pull request. Say whether the previous version can read its data, and make it
+   the version that the workflows go back to: `gh release download` in `hospital-server.yml` and `installers.yml`.
 
 ## When it fails
 
@@ -75,12 +76,12 @@ Installing it, where accounts and logs are, forgotten PINs: [client/README.md](.
 There is no automatic update. Install the new version over the old one: the account and the settings are kept. On macOS,
 replace the app in Applications. When the new version must convert the computer's database, it first copies it to the `backups`
 folder next to it, and keeps the last 3 copies. The hospital server backs up before each update: [hospital-server.md](hospital-server.md).
-Do not go back from v1.1.0 to
-v1.0.0: the accounts' database has changed, and the older server cannot read it.
+Going back to the previous version: [going-back.md](going-back.md).
 
 ## History
 
-Newest first. Added after each release is verified.
+Newest first. Added after each release is verified. Each says whether the previous version can read its data
+([going-back.md](going-back.md)).
 
 ### v1.1.0 (2026-12-16)
 
@@ -100,6 +101,8 @@ they are made, not on the hospital server.
 
 Tested on a real computer: not yet with these files, nor between two computers on a hospital's network. GitHub's checks passed
 on Windows and macOS.
+
+Going back: v1.0.0 cannot read its data, and no copy is made before the update.
 
 ### v1.0.0 (2026-12-15)
 

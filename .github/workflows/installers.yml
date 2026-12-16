@@ -19,6 +19,11 @@ on:
       - "scripts/**"
       - ".github/workflows/installers.yml"
   workflow_dispatch:
+    inputs:
+      windows_only:
+        description: "Only Windows: quicker, to try a change"
+        type: boolean
+        default: false
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -128,6 +133,14 @@ jobs:
           Start-Sleep -Seconds 5
           if (Get-Process tala-server, redis-server -ErrorAction Ignore) { throw "The server did not stop with the app" }
 
+      - name: Check that a hospital can go back to the published version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download v1.1.0 --pattern TALA-Health-Setup.exe --dir published
+          if ($LASTEXITCODE -ne 0) { throw "Not downloaded" }
+          installer\check_going_back.ps1 build\installer\TALA-Health-Setup.exe published\TALA-Health-Setup.exe
+
       - uses: actions/upload-artifact@v4
         with:
           name: TALA-Health-Windows
@@ -137,6 +150,7 @@ jobs:
 
   macos:
     name: macOS installer
+    if: ${{ !inputs.windows_only }}
     needs: tests
     runs-on: macos-latest
     timeout-minutes: 60

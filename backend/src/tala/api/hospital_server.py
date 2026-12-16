@@ -146,16 +146,19 @@ def _status(folder: Path) -> dict:
 
 def _watch(folder: Path, postgres_port: int) -> None:
     """Stops everything, for Windows to start it again, when PostgreSQL has stopped or a backup was restored."""
-    certificate = (folder / CERTIFICATE).read_bytes()
-    failures = 0
-    while failures < 3 and (folder / CERTIFICATE).read_bytes() == certificate:
+    def written() -> tuple[int, int]:  # not its content: the same certificate comes back with an older database
+        file = (folder / CERTIFICATE).stat()
+        return file.st_mtime_ns, file.st_ino
+
+    certificate, failures = written(), 0
+    while failures < 3 and written() == certificate:
         time.sleep(5)
         try:
             socket.create_connection(("127.0.0.1", postgres_port), timeout=5).close()
             failures = 0
         except OSError:
             failures += 1
-    logging.getLogger("tala").error("PostgreSQL has stopped" if failures else "The certificate was replaced")
+    logging.getLogger("tala").error("PostgreSQL has stopped" if failures else "A backup was restored")
     hospital_database.stop(folder)
     os._exit(1)
 

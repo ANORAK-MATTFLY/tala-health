@@ -318,6 +318,26 @@ def test_a_backup_restores_everything_on_another_server(tmp_path):
         new.stop()
 
 
+def test_an_old_backup_restored_on_the_same_server_is_converted(tmp_path):
+    """Its certificate is the same: the server must start again all the same, to convert the old database."""
+    server = Server(tmp_path)
+    server.start()
+    shown = server.menu(*create("Chef", ADMINISTRATOR))
+    with hospital_database.connect(tmp_path, hospital_database.port_in_use(tmp_path)) as connection:
+        connection.execute("DROP TABLE central_outgoing, central_link")  # as an older version would have saved it
+        connection.execute("DELETE FROM django_migrations WHERE app = 'central'")
+    shown = server.menu("7", "")
+    [backup_code] = re.findall(r"Code de sauvegarde : (\S{29})", shown)
+    [old] = re.findall(r"Sauvegarde faite : (.+)", shown)
+    assert "Sauvegarde restaurée" in server.menu("8", old, backup_code, "OUI")
+    assert server.process.wait(timeout=60) == 1  # Windows starts it again
+    server.start()
+    with hospital_database.connect(tmp_path, hospital_database.port_in_use(tmp_path)) as connection:
+        assert connection.execute("SELECT count(*) FROM central_link").fetchone() == (0,)
+    assert "- Chef" in server.menu("1")
+    server.stop()
+
+
 def test_postgresql_stops_with_the_server_and_is_taken_over_after_a_crash(tmp_path):
     server = Server(tmp_path)
     server.start()
