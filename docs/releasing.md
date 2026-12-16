@@ -5,27 +5,30 @@ version" (`/release`): it follows this page, asks before publishing, and updates
 
 ## What a release is
 
-A git tag `vX.Y.Z` and a GitHub release of the same name, holding two files that work without internet:
+A git tag `vX.Y.Z` and a GitHub release of the same name, holding three files that work without internet:
 
 | File | For |
 |---|---|
 | `TALA-Health-Setup.exe` | Windows 10 or 11, 64-bit |
 | `TALA-Health.dmg` | macOS 14 or later, Apple Silicon |
+| `TALA-Health-Server-Setup.exe` | Optional [hospital server](hospital-server.md): Windows 10, 11 or Server 2019 and later, 64-bit |
 
-Each contains the app, the server and the model. The repository is private, so only people with access to it see releases.
+The first two contain the app, the server and the model. The repository is private, so only people with access to it see
+releases.
 
 ## What GitHub does
 
 `.github/workflows/installers.yml`:
 
-| You | It builds and checks both installers, then |
+| You | It builds and checks the installers, then |
 |---|---|
 | Push to `master` a change to the app, the server, `packaging/`, `scripts/` or the workflow | keeps them 30 days on the run's page. **"GitHub release" is skipped: this is normal** |
 | Start it by hand (Actions > Installers > Run workflow) | same |
 | Push a tag `vX.Y.Z` | attaches them to a GitHub release, kept until someone deletes it |
 
 The checks: the automated tests pass; the packaged server analyses a test image, on each system; the installed app starts its
-server, which stops with it. The real model's accuracy is not measured there (`make test-model` and
+server, which stops with it; the hospital server installs, restarts, updates and uninstalls (this check also runs in pull
+requests). The real model's accuracy is not measured there (`make test-model` and
 [research/README.md](../research/README.md), on a computer that has the data).
 
 ## Publish a version
@@ -38,7 +41,7 @@ server, which stops with it. The real model's accuracy is not measured there (`m
    git tag v1.2.3 && git push origin v1.2.3
    ```
 4. **Wait** 10 to 30 minutes: `gh run list --workflow installers.yml --limit 1`. macOS machines can take long to be free.
-5. **Check** that the release has both files: `gh release view v1.2.3`.
+5. **Check** that the release has its three files: `gh release view v1.2.3`.
 6. **Try the Windows installer on a real PC**: install, create an account, analyse a DICOM. GitHub's check uses a clean
    machine, without a hospital's antivirus or old hardware.
 7. **Add it to the [history](#history)**, in a pull request.
@@ -55,7 +58,7 @@ server, which stops with it. The real model's accuracy is not measured there (`m
 
 ## Before giving an installer to someone
 
-- **Licence.** It contains Mammo-CLIP (non-commercial). Not to a hospital or a client until BatmanLab agrees:
+- **Licence.** The app's contain Mammo-CLIP (non-commercial). Not to a hospital or a client until BatmanLab agrees:
   [licences.md](licences.md).
 - **Not signed.** Windows SmartScreen shows a warning; macOS blocks the app on other Macs. Needed: a Windows code-signing
   certificate, and an Apple Developer ID with notarisation. `packaging/add_server_to_macos_app.sh` already takes

@@ -34,8 +34,16 @@ class Unavailable(Exception):
     """The analysis queue gave no result."""
 
 
+class TooManyAttempts(Exception):
+    """Said by the hospital server; our own limit raises Throttled."""
+
+
+class HospitalServerProblem(Exception):
+    """The hospital server cannot check a login."""
+
+
 STATUS = {LabelsNeeded: 422, TooManyImages: 422, NothingToAnalyse: 422, UnknownDemoCase: 404, TooLarge: 413,
-          WrongCredentials: 401, Unavailable: 503}
+          WrongCredentials: 401, Unavailable: 503, TooManyAttempts: 429, HospitalServerProblem: 503}
 SERVER_ERROR = {"detail": {"message": "Erreur du serveur. Réessayez."}}
 FRAMEWORK_MESSAGES = {
     NotAuthenticated: "Connectez-vous pour continuer.",

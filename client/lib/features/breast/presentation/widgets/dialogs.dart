@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/hospital_server.dart';
 import '../../../../core/settings.dart';
 import '../../../../core/theme.dart';
 import '../../../../core/wording.dart';
@@ -54,6 +55,8 @@ Future<void> showHelpDialog(BuildContext context, {Evaluation? evaluation}) {
   );
 }
 
+enum _Mode { local, hospital, remote }
+
 /// Which server to use, with a connection test. Returns true when a choice was saved.
 Future<bool> showSettingsDialog(BuildContext context, ServerSettings settings) async {
   final changed = await showDialog<bool>(context: context, builder: (_) => _SettingsDialog(settings: settings));
@@ -71,39 +74,63 @@ class _SettingsDialog extends StatefulWidget {
 
 class _SettingsDialogState extends State<_SettingsDialog> {
   late final controller = TextEditingController(text: widget.settings.url);
+  late final hospitalAddress = TextEditingController(text: widget.settings.hospitalServer?.address);
+  late final hospitalCode = TextEditingController(text: widget.settings.hospitalServer?.readableCode);
   String? message;
   bool? ok;
   bool testing = false;
-  late bool local = widget.settings.useLocal;
+  late _Mode mode = !widget.settings.useLocal
+      ? _Mode.remote
+      : widget.settings.hospitalServer == null
+          ? _Mode.local
+          : _Mode.hospital;
 
   void _show(String text, bool success) => setState(() {
         message = text;
         ok = success;
       });
 
-  Future<void> _test() async {
-    String url;
+  /// True when the server answers.
+  Future<bool> _test() async {
+    final Future<String?> Function() check;
     try {
-      url = ServerSettings.normalise(controller.text);
+      if (mode == _Mode.hospital) {
+        check = HospitalServer.parse(hospitalAddress.text, hospitalCode.text).problem;
+      } else {
+        final api = TalaApi(ServerSettings.normalise(controller.text));
+        check = () => api.problem().whenComplete(api.close);
+      }
     } on FormatException catch (e) {
       _show(e.message, false);
-      return;
+      return false;
     }
     setState(() {
       testing = true;
       message = null;
       ok = null;
     });
-    final api = TalaApi(url);
-    final problem = await api.problem().whenComplete(api.close);
-    if (!mounted) return;
+    final problem = await check();
+    if (!mounted) return false;
     setState(() => testing = false);
     _show(problem ?? 'Connexion réussie : le serveur TALA répond.', problem == null);
+    return problem == null;
   }
 
   Future<void> _save() async {
+    if (testing) return;
+    final settings = widget.settings;
     try {
-      await (local ? widget.settings.setLocal() : widget.settings.setUrl(controller.text));
+      switch (mode) {
+        case _Mode.local:
+          await settings.setLocal();
+        case _Mode.hospital:
+          final server = HospitalServer.parse(hospitalAddress.text, hospitalCode.text);
+          // A mistake in the code would otherwise only show at the next login.
+          if (server != settings.hospitalServer && !await _test()) return;
+          await settings.setHospitalServer(server);
+        case _Mode.remote:
+          await settings.setUrl(controller.text);
+      }
       if (mounted) Navigator.pop(context, true);
     } on FormatException catch (e) {
       _show(e.message, false);
@@ -112,7 +139,9 @@ class _SettingsDialogState extends State<_SettingsDialog> {
 
   @override
   void dispose() {
-    controller.dispose();
+    for (final c in [controller, hospitalAddress, hospitalCode]) {
+      c.dispose();
+    }
     super.dispose();
   }
 
@@ -123,32 +152,68 @@ class _SettingsDialogState extends State<_SettingsDialog> {
       title: const Text('Réglages'),
       content: SizedBox(
         width: 460,
-        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+        child: SingleChildScrollView(
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
           if (widget.settings.local != null) ...[
-            const Text("Où faire l'analyse", style: TextStyle(fontWeight: FontWeight.w600)),
-            RadioGroup<bool>(
-              groupValue: local,
+            const Text('Comment utiliser TALA Health', style: TextStyle(fontWeight: FontWeight.w600)),
+            RadioGroup<_Mode>(
+              groupValue: mode,
               onChanged: (value) => setState(() {
-                local = value!;
+                mode = value!;
                 message = null;
               }),
               child: const Column(children: [
                 RadioListTile(
-                  value: true,
+                  value: _Mode.local,
                   contentPadding: EdgeInsets.zero,
-                  title: Text('Moteur intégré (recommandé)'),
+                  title: Text('Cet ordinateur seulement'),
                   subtitle: Text('Rien à installer. Sans réseau ni internet : les images ne quittent pas cet ordinateur.'),
                 ),
                 RadioListTile(
-                  value: false,
+                  value: _Mode.hospital,
                   contentPadding: EdgeInsets.zero,
                   title: Text("Serveur de l'hôpital"),
+                  subtitle: Text('Les mêmes comptes sur tous les postes. Les images sont analysées sur cet ordinateur et ne le quittent pas.'),
+                ),
+                RadioListTile(
+                  value: _Mode.remote,
+                  contentPadding: EdgeInsets.zero,
+                  title: Text("Serveur d'analyse"),
                   subtitle: Text("Un autre ordinateur du réseau, qui fait l'analyse pour plusieurs postes."),
                 ),
               ]),
             ),
           ],
-          if (!local) ...[
+          if (mode == _Mode.hospital) ...[
+            const SizedBox(height: 8),
+            TextField(
+              controller: hospitalAddress,
+              autocorrect: false,
+              decoration: const InputDecoration(
+                labelText: 'Adresse du serveur',
+                hintText: '192.168.1.20:8443',
+                border: OutlineInputBorder(),
+                isDense: true,
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: hospitalCode,
+              autocorrect: false,
+              textCapitalization: TextCapitalization.characters,
+              decoration: const InputDecoration(
+                labelText: 'Code du serveur',
+                hintText: 'XXXX-XXXX-XXXX-XXXX',
+                border: OutlineInputBorder(),
+                isDense: true,
+              ),
+              onSubmitted: (_) => _save(),
+            ),
+            const SizedBox(height: 6),
+            Text("L'adresse et le code sont affichés par le programme « Serveur TALA Health », sur le serveur.",
+                style: TextStyle(fontSize: 12, color: c.text2)),
+          ],
+          if (mode == _Mode.remote) ...[
             const Text('Adresse du serveur TALA', style: TextStyle(fontWeight: FontWeight.w600)),
             const SizedBox(height: 6),
             TextField(
@@ -169,10 +234,10 @@ class _SettingsDialogState extends State<_SettingsDialog> {
             const SizedBox(height: 10),
             Text(message!, style: TextStyle(fontSize: 13, color: ok == true ? c.okInk : c.errInk)),
           ],
-        ]),
+        ])),
       ),
       actions: [
-        if (!local)
+        if (mode != _Mode.local)
           TextButton(
             onPressed: testing ? null : _test,
             child: testing
@@ -180,7 +245,7 @@ class _SettingsDialogState extends State<_SettingsDialog> {
                 : const Text('Tester la connexion'),
           ),
         TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Annuler')),
-        FilledButton(onPressed: _save, child: const Text('Enregistrer')),
+        FilledButton(onPressed: testing ? null : _save, child: const Text('Enregistrer')),
       ],
     );
   }

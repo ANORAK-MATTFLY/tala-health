@@ -20,7 +20,8 @@ Run every row that applies, from the repository root:
 | The API's answers (`api/views.py`, `api/presenters.py`, `api/schemas.py`) | both of the above: the client's tests use a fake server, so also compare with `client/lib/features/breast/data/tala_api.dart` |
 | Models in `accounts/models.py` | `cd backend && uv run --frozen python manage.py makemigrations --check --dry-run` |
 | `breast/infrastructure/`, the model card or the version of PyTorch | `make test-model`: needs the weights and demo cases in `artifacts/`, which GitHub does not have |
-| `packaging/`, the server's dependencies | `make server-bundle`: slow, and needs the weights. GitHub builds the installers only after the merge |
+| `packaging/`, the server's dependencies | `make server-bundle`: slow, and needs the weights. GitHub builds the app's installers only after the merge |
+| The hospital server (`api/hospital_server.py`, its package) | also `make hospital-server-bundle`: quick. Its Windows installer is checked in the pull request |
 | Only docs or skills | nothing to run: check that the commands, paths and links they mention exist |
 
 GitHub runs `make test` and `flutter test`, but not `make lint`, `flutter analyze` or `make test-model`: a problem there is

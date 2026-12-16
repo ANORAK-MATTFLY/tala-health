@@ -7,6 +7,8 @@ stops when the app does. The account database and the log are in `data_dir()`.
 
 It is three programs: this one, Redis, and the Celery worker that holds the model (this program again, with --worker).
 If one stops, all do, and the app offers to start again.
+
+With --hospital-server and --hospital-server-code, logins are checked by the hospital server (hospital_link.py).
 """
 from __future__ import annotations
 
@@ -25,8 +27,9 @@ from collections.abc import Callable
 from pathlib import Path
 
 from tala.shared.config import redis_server_path
+from tala.shared.log_file import log_to, shorten
+from tala.shared.server_code import normalise
 
-MAX_LOG_BYTES = 5 * 1024 * 1024
 WORKER_READY = "tala:worker-ready"
 
 
@@ -37,17 +40,6 @@ def data_dir() -> Path:
     if sys.platform == "darwin":
         return Path.home() / "Library" / "Application Support" / "TALA Health"
     return Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share") / "tala-health"
-
-
-def _log_to(path: Path) -> None:
-    """Everything printed or logged goes to a file: the app has no console."""
-    sys.stdout = sys.stderr = open(path, "a", encoding="utf-8", buffering=1)  # noqa: SIM115  (open until exit)
-
-
-def _shorten(log: Path) -> None:
-    with contextlib.suppress(OSError):  # none yet, or another copy of the app has it open (Windows)
-        if log.stat().st_size > MAX_LOG_BYTES:
-            log.replace(log.with_suffix(".old.log"))
 
 
 def _wait_for_end(pid: int) -> None:
@@ -165,22 +157,32 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--worker", action="store_true", help="used by the server to start its worker")
     parser.add_argument("--parent-pid", type=int, help="stop when this process does")
     parser.add_argument("--data-dir", type=Path, default=None)
+    parser.add_argument("--hospital-server", help="address of the hospital server, e.g. 192.168.1.20:8443")
+    parser.add_argument("--hospital-server-code", type=normalise, help="the code it shows")
     args = parser.parse_args(argv)
 
     folder = args.data_dir or data_dir()
     folder.mkdir(parents=True, exist_ok=True)
     log = folder / "server.log"
     if args.worker:
-        _log_to(log)
+        log_to(log)
         _stop_with(args.parent_pid, before=_stop_redis)
         _run_worker()
         return
     if not args.ready_file:
         parser.error("--ready-file is required")
-    _shorten(log)
-    _log_to(log)
+    if args.hospital_server and not args.hospital_server_code:
+        parser.error("--hospital-server-code is required")
+    shorten(log)
+    log_to(log)
 
-    os.environ["TALA_DATABASE"] = str(folder / "tala.sqlite3")
+    database = "tala.sqlite3"  # this computer's own account
+    if args.hospital_server:
+        # A separate file: its accounts are copies, and must not open or change the computer's own account.
+        database = f"hospital-{args.hospital_server_code}.sqlite3"
+        os.environ["TALA_HOSPITAL_SERVER"] = args.hospital_server
+        os.environ["TALA_HOSPITAL_SERVER_CODE"] = args.hospital_server_code
+    os.environ["TALA_DATABASE"] = str(folder / database)
     os.environ["TALA_STANDALONE"] = "1"
     os.environ["DJANGO_SETTINGS_MODULE"] = "tala.api.settings"
     redis, os.environ["TALA_REDIS_URL"] = _start_redis(folder)
@@ -197,6 +199,7 @@ def main(argv: list[str] | None = None) -> None:
 def _serve(ready_file: Path, programs: list[subprocess.Popen]) -> None:
     import django
     import uvicorn
+    from django.conf import settings
     from django.core.management import call_command
 
     django.setup()
@@ -206,7 +209,7 @@ def _serve(ready_file: Path, programs: list[subprocess.Popen]) -> None:
 
     _wait_for_worker(programs)  # the model is loaded
     _stop_if_one_stops(programs)
-    setup_needed = not Hospital.objects.exists()
+    setup_needed = not settings.HOSPITAL_SERVER and not Hospital.objects.exists()
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         sock.listen()  # from here on, connections wait for uvicorn instead of being refused

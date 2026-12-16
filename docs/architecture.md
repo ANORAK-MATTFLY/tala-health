@@ -33,9 +33,10 @@ tala-health/
 | | Server | Account |
 |---|---|---|
 | **Installed app** (default) | Inside the app with its own Redis and worker, started and stopped by it (`api/standalone.py`, client `core/local_server.dart`). Listens on 127.0.0.1 on a free port: nothing leaves the computer | Created in the app at the first start (`POST /api/auth/setup`) |
-| **Shared server** (its address is set under Réglages) | `make run` on one computer, used by several apps | Created by an administrator (`make hospital`) |
+| **Installed app with a hospital server** | Same, for the analysis. Logins are checked by the hospital server (`api/hospital_server.py`), another program on the hospital's network, without a model: [hospital-server.md](hospital-server.md) | Created on the hospital server, in its menu |
+| **Analysis server** (its address is set under Réglages) | `make run` on one computer, used by several apps | Created by an administrator (`make hospital`) |
 
-Both run the same code. The packaged server keeps the repository's layout, so `shared/config.py` finds its files the same
+All run the same code. The packaged server keeps the repository's layout, so `shared/config.py` finds its files the same
 way. The server inside the app watches the app's process and stops with it, even when the app crashes.
 
 ## Why "DDD-lite" (ports and adapters)
@@ -94,7 +95,11 @@ last 12 hours; the server stores only their hash. Logout, a new PIN or deactivat
 | `POST /api/breast/analyses` | Analyse 1–4 uploaded images (multipart `files`). Answers 422 with `labels_needed` (position, name, breast if known, preview) when an image does not say which breast and view it shows: send them again with `labels`, e.g. `{"0": {"side": "R", "view": "CC"}}` (by position in `files`) |
 | `GET /api/breast/demo-cases` | List the confirmed demo cases |
 | `POST /api/breast/demo-cases/{id}/analyses` | Analyse one demo case; the response includes the biopsy result |
-| `GET /api/health` | Liveness |
+| `GET /api/health` | Liveness. The hospital server adds `"server": "hospital"` |
+
+The hospital server only answers login, logout and health. On a computer connected to one, login asks it
+(`api/hospital_link.py`), keeps a copy of the account for when it cannot be reached, and opens a session on the computer.
+Login then answers 503 when the hospital server cannot be used.
 
 An analysis answers 503 when the queue is stopped or the result takes almost 3 minutes, when the app would give up.
 
