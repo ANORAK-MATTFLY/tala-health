@@ -16,6 +16,7 @@ dependencies = [
   "mammofm",
   "cryptography>=45,<47",
   "psycopg[binary]>=3.2,<4",
+  "certifi>=2025.1",
 ]
 
 [project.optional-dependencies]
@@ -51,7 +52,10 @@ packages = ["src/tala"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-markers = ["model: needs the real model weights in ../artifacts (slow)"]
+markers = [
+  "model: needs the real model weights in ../artifacts (slow)",
+  "central: needs Node.js and ../central built",
+]
 
 [tool.ruff]
 line-length = 120
@@ -61,6 +65,6 @@ target-version = "py311"
 select = ["E", "F", "I", "B", "UP", "SIM"]
 
 [tool.ruff.lint.per-file-ignores]
-"src/tala/accounts/migrations/*" = ["E501"]  # generated
+"src/tala/*/migrations/*" = ["E501"]  # generated
 # Short throwaway checks of other models; kept as written.
 "../research/smoke/*" = ["E401", "E501", "E702"]

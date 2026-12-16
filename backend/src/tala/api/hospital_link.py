@@ -20,6 +20,7 @@ from rest_framework.response import Response
 from tala.accounts import service
 from tala.accounts.models import Account, Session
 from tala.api.errors import HospitalServerProblem
+from tala.central import service as central
 from tala.shared.server_code import code_of, normalise
 
 DEFAULT_PORT = 8443
@@ -45,6 +46,7 @@ def sign_in(name: str, pin: str) -> tuple[Account, str]:
         account = _remember(body["account"], pin)
         token = Session.open(account)
         _tokens[Session.find(token).pk] = body["token"]
+        central.send_soon()  # what waited for a login
         return account, token
     if status == 401:
         known = _account_here(name)
@@ -78,7 +80,29 @@ def sign_out(session: Session) -> None:
 
 def forward(session: Session, request: Request) -> Response:
     """The hospital server's answer to this request, made with the login of the person who is signed in here."""
-    return _answer(session, request.method, request.path, request.data or None)
+    return ask(session, request.method, request.path, request.data or None)
+
+
+def ask(session: Session, method: str, path: str, data: object = None) -> Response:
+    return _answer(session, method, path, data)
+
+
+def relay(items: list[dict]) -> bool:
+    """Gives the hospital server what is for TALA Central, with the login of anyone signed in. False: try later."""
+    for pk, token in list(_tokens.items()):
+        try:
+            status, _ = _ask("POST", "/api/central/items", items, token)
+        except (*UNREACHABLE, HospitalServerProblem) as exc:
+            log.warning("Nothing given to the hospital server: %r", exc)
+            return False
+        if status == 204:
+            return True
+        if status == 401:
+            _tokens.pop(pk, None)
+            continue
+        log.error("The hospital server refused what is for TALA Central: %s", status)
+        return 400 <= status < 500  # for good: leave it out, so that the rest can go
+    return False
 
 
 def change_own_pin(session: Session, current: str, new: str) -> Response:

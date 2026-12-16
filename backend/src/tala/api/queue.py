@@ -55,6 +55,13 @@ def analyse_files(uploads: list[tuple[str, bytes]], labels: dict[int, ViewLabel]
     return _submit(request, [data for _, data in uploads])
 
 
+def prepare_images(uploads: list[tuple[str, bytes]], labels: dict[int, ViewLabel]) -> tuple[int, list[dict]]:
+    """Anonymised copies, for TALA Central. In the worker, which already holds the libraries that read DICOM files."""
+    request = {"names": [name for name, _ in uploads], "prepare": True,
+               "labels": {i: [label.laterality, label.view] for i, label in labels.items()}}
+    return _submit(request, [data for _, data in uploads])
+
+
 def analyse_demo_case(case_id: str) -> tuple[int, dict]:
     return _submit({"demo_case": case_id}, [])
 
@@ -109,6 +116,8 @@ def _answer(exam: dict[bytes, bytes]) -> tuple[int, dict]:
         else:
             uploads = [(name, exam[b"file%d" % i]) for i, name in enumerate(request["names"])]
             labels = {int(i): ViewLabel(Laterality(side), View(view)) for i, (side, view) in request["labels"].items()}
+            if request.get("prepare"):
+                return 200, container.prepare_images(uploads, labels)
             report = use_cases.analyze.execute(uploads, labels)
         return 200, presenters.analysis(report)
     except Exception as exc:

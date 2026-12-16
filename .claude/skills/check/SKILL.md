@@ -22,6 +22,7 @@ Run every row that applies, from the repository root:
 | `breast/infrastructure/`, the model card or the version of PyTorch | `make test-model`: needs the weights and demo cases in `artifacts/`, which GitHub does not have |
 | `packaging/`, the server's dependencies | `make server-bundle`: slow, and needs the weights. GitHub builds the app's installers only after the merge |
 | The hospital server (`api/hospital_*.py`, its package) | also `make hospital-server-bundle`: quick, needs PostgreSQL on the computer, like its tests in `make test`. Its Windows installer is checked in the pull request |
+| `central/`, `backend/src/tala/central/` | `make central-test`: needs Node.js and pnpm; the first time, downloads MongoDB |
 | Only docs or skills | nothing to run: check that the commands, paths and links they mention exist |
 
 GitHub runs `make test` and `flutter test`, but not `make lint`, `flutter analyze` or `make test-model`: a problem there is

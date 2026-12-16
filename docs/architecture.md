@@ -13,10 +13,12 @@ tala-health/
 │   │   │   ├── application/     Use cases: AnalyzeMammograms, RunDemoCase
 │   │   │   └── infrastructure/  Adapters: Mammo-CLIP detector, DICOM/PNG decoder, demo cases, model card
 │   │   ├── accounts/        Accounts, roles, login sessions and access log: a plain Django app; its rules are in service.py
+│   │   ├── central/         The hospital's side of TALA Central: what waits to be sent, licences
 │   │   ├── api/             HTTP: Django settings, URLs, views, errors, response shapes; composition root
 │   │   └── shared/          Settings (TALA_* environment variables)
 │   └── tests/               unit/ (domain, use cases), api/ (HTTP with fakes), integration/ (real model)
 ├── client/                  Flutter desktop app (Windows, macOS) that clinicians install; talks to the API
+├── central/                 TALA Central: the team's server for all hospitals (Next.js, MongoDB)
 ├── packaging/               Turns the server into a program without Python (PyInstaller), put inside the desktop app
 ├── research/                Evaluation and experiments; never imported by the backend
 ├── samples/                 Two public mammography exams (4 views each) to try the app
@@ -41,7 +43,8 @@ way. The server inside the app watches the app's process and stops with it, even
 
 ## Why "DDD-lite" (ports and adapters)
 
-Analysis is a stateless inference service: no patient records, no stored images or results, no transactions. The
+Analysis is a stateless inference service: no patient records, no stored images or results, no transactions (what waits for TALA Central
+is the exception: see below). The
 database only holds accounts, their login sessions and the access log, which Django handles well as it is. So we keep the
 parts of Domain-Driven Design that pay off, and skip the ones that would only add ceremony:
 
@@ -106,6 +109,18 @@ The hospital server answers all of these except setup and the analyses. On a com
 (`api/hospital_link.py`), login asks it, keeps a copy of the account for when it cannot be reached, and opens a session on
 the computer; requests about accounts and the log are passed on to it, with the login of the person. They answer 503 when it
 cannot be used.
+
+| Method and path | Purpose |
+|---|---|
+| `GET /api/central` | The connection to TALA Central: licence, what may be sent, newer version |
+| `POST`, `PATCH`, `DELETE /api/central` | Administrators: connect (`address`, `code`); `images_accepted` or `licence`; disconnect |
+| `POST /api/breast/feedback` | The doctor's opinion on an exam (`exam`, `opinions`). With `files`, anonymised copies are sent too |
+| `POST /api/central/items` | Hospital server only: what its computers have for TALA Central |
+
+**TALA Central** ([central/README.md](../central/README.md)) is optional. Once connected, the figures of each analysis and the
+doctors' opinions wait in the database until they can be sent, then are deleted (`tala/central/service.py`). A computer gives
+them to its hospital server, which sends them. Images wait there only after the team, the administrator and the doctor agreed:
+rebuilt from their pixels, with everything beside the breast painted black.
 
 **Databases.** The server on each computer uses SQLite: one file, nothing to run. The hospital server runs its own PostgreSQL
 (`api/hospital_database.py`), ready for several computers writing exams at once. Both use the same models and migrations.

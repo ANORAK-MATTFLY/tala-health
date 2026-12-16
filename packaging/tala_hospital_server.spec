@@ -5,9 +5,13 @@ from pathlib import Path
 
 from PyInstaller.utils.hooks import collect_data_files, collect_submodules
 
+sys.path.insert(0, SPECPATH)
+from version import version_file
+
 REPO = Path(SPECPATH).parent
 
 hiddenimports = [
+    *collect_submodules("tala.central"),
     *collect_submodules("tala.accounts"),  # Django finds its migrations and commands by name
     "tala.api.authentication",
     "tala.api.hospital_server_urls",
@@ -16,7 +20,7 @@ hiddenimports = [
     "psycopg_binary",
     *collect_submodules("rest_framework", filter=lambda name: ".templatetags" not in name),
 ]
-datas = [(str(REPO / "packaging/hospital_server/NOTICE.txt"), "licences")]
+datas = [(str(REPO / "packaging/hospital_server/NOTICE.txt"), "licences"), (version_file(REPO), ".")]
 if sys.platform == "win32":
     hiddenimports.append("tzdata")  # Windows has no time zone database
     datas += collect_data_files("tzdata")
@@ -31,7 +35,8 @@ a = Analysis(
     hiddenimports=hiddenimports,
     # Only used to analyse images: the API's code mentions them, but this server never loads them.
     excludes=["torch", "torchvision", "cv2", "scipy", "pydicom", "mammofm", "celery", "kombu", "redis", "transformers",
-              "tala.breast.infrastructure.mammo_clip", "tala.breast.infrastructure.decoders", "tala.api.queue",
+              "tala.breast.infrastructure.mammo_clip", "tala.breast.infrastructure.decoders",
+              "tala.breast.infrastructure.training_images", "tala.api.queue",
               "tkinter"],
 )
 exe = EXE(PYZ(a.pure), a.scripts, exclude_binaries=True, name="tala-hospital-server", console=True)

@@ -1,6 +1,7 @@
 import 'package:file_selector/file_selector.dart' show XFile;
 import 'package:flutter/foundation.dart';
 
+import '../../central/central.dart';
 import '../data/picked_files.dart';
 import '../data/tala_api.dart';
 import '../domain/models.dart';
@@ -34,6 +35,22 @@ class AnalysisController extends ChangeNotifier {
     }
     notifyListeners();
   }
+
+  /// The hospital's connection to TALA Central; null when it cannot be known now, which changes nothing else.
+  CentralState? central;
+
+  Future<void> loadCentral() async {
+    try {
+      central = await _api.central();
+    } on TalaApiException catch (_) {
+      central = null;
+    }
+    notifyListeners();
+  }
+
+  /// The doctor's opinion on the result shown. Returns how many images will be sent.
+  Future<int> sendFeedback(Map<String, Opinion> opinions, {required bool shareImages}) => _api.sendFeedback(
+      result!.exam!, opinions, files: shareImages ? files : const [], labels: shareImages ? _labels : const {});
 
   /// With [add], the images complete the last exam instead of replacing it.
   Future<void> analyzeFiles(List<XFile> picked, {bool add = false}) => _run(() async {

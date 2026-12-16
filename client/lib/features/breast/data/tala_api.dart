@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:http/http.dart' as http;
 
 import '../../account/account.dart';
+import '../../central/central.dart';
 import '../domain/models.dart';
 
 /// An error to show to the user, in French, with per-file reasons when the server gives them.
@@ -114,6 +115,48 @@ class TalaApi {
         for (final e in await _sendJson('GET', '/api/events') as List) LogEntry.fromJson(e as Map<String, dynamic>),
       ];
 
+  // TALA Central.
+
+  Future<CentralState> central() => _central('GET');
+
+  Future<CentralState> connectCentral(String address, String code) => _central('POST', {'address': address, 'code': code});
+
+  /// `images_accepted` or `licence`.
+  Future<CentralState> changeCentral(Map<String, Object> change) => _central('PATCH', change);
+
+  Future<CentralState> disconnectCentral() => _central('DELETE');
+
+  Future<CentralState> _central(String method, [Object? data]) async {
+    final body = await _sendJson(method, '/api/central', data);
+    if (body is Map<String, dynamic>) return CentralState.fromJson(body);
+    throw TalaApiException("Ce serveur n'a pas répondu comme un serveur TALA.");
+  }
+
+  /// The doctor's opinions, by side. With [files], anonymised copies of the images too; returns how many.
+  Future<int> sendFeedback(String exam, Map<String, Opinion> opinions,
+      {List<UploadFile> files = const [], Map<int, ViewLabel> labels = const {}}) async {
+    final body = await _send(() async {
+      final req = _upload('/api/breast/feedback', files, labels)
+        ..fields['exam'] = exam
+        ..fields['opinions'] = jsonEncode(opinions);
+      return http.Response.fromStream(await _client.send(req));
+    });
+    return (body as Map<String, dynamic>)['images'] as int;
+  }
+
+  http.MultipartRequest _upload(String path, List<UploadFile> files, Map<int, ViewLabel> labels) {
+    final req = http.MultipartRequest('POST', _uri(path))..headers.addAll(_auth);
+    for (final f in files) {
+      req.files.add(http.MultipartFile.fromBytes('files', f.bytes, filename: f.name));
+    }
+    if (labels.isNotEmpty) {
+      req.fields['labels'] = jsonEncode({
+        for (final MapEntry(:key, :value) in labels.entries) '$key': {'side': value.side, 'view': value.view},
+      });
+    }
+    return req;
+  }
+
   Future<Object?> _sendJson(String method, String path, [Object? data]) => _send(() async {
         final request = http.Request(method, _uri(path))..headers.addAll(_auth);
         if (data != null) {
@@ -139,18 +182,8 @@ class TalaApi {
   Future<Analysis> analyze(List<UploadFile> files, {Map<int, ViewLabel> labels = const {}}) async {
     if (files.isEmpty) throw TalaApiException('Ajoutez au moins une image.');
     if (files.length > maxImages) throw TalaApiException('Importez au plus $maxImages images à la fois.');
-    final body = await _send(() async {
-      final req = http.MultipartRequest('POST', _uri('/api/breast/analyses'))..headers.addAll(_auth);
-      for (final f in files) {
-        req.files.add(http.MultipartFile.fromBytes('files', f.bytes, filename: f.name));
-      }
-      if (labels.isNotEmpty) {
-        req.fields['labels'] = jsonEncode({
-          for (final MapEntry(:key, :value) in labels.entries) '$key': {'side': value.side, 'view': value.view},
-        });
-      }
-      return http.Response.fromStream(await _client.send(req));
-    });
+    final body = await _send(
+        () async => http.Response.fromStream(await _client.send(_upload('/api/breast/analyses', files, labels))));
     return Analysis.fromJson(body as Map<String, dynamic>);
   }
 

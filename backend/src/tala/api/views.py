@@ -1,13 +1,13 @@
 """HTTP endpoints. They only translate: the work is done by the use cases."""
 from __future__ import annotations
 
-import json
+import time
 from collections.abc import Callable
 
 from django.conf import settings
 from django.db import transaction
 from rest_framework import serializers
-from rest_framework.exceptions import NotFound, ParseError
+from rest_framework.exceptions import NotFound
 from rest_framework.parsers import JSONParser
 from rest_framework.request import Request
 from rest_framework.response import Response
@@ -17,9 +17,9 @@ from tala.accounts import service
 from tala.accounts.models import Account, Event, Role, Session
 from tala.api import container, hospital_link, presenters
 from tala.api.authentication import IsAdministrator, LoginThrottle
-from tala.api.errors import TooLarge
+from tala.api.uploads import read_labels, read_uploads, refuse_too_large
 from tala.breast.domain.errors import NothingToAnalyse
-from tala.breast.domain.model import Laterality, View, ViewLabel
+from tala.central import service as central
 from tala.shared.config import Settings
 
 
@@ -177,16 +177,11 @@ class Events(AdministratorView):
 
 class Analyses(APIView):
     def post(self, request: Request) -> Response:
-        # Before touching request.FILES: that is what reads the body.
-        if int(request.META.get("CONTENT_LENGTH") or 0) > settings.MAX_REQUEST_BYTES:
-            raise TooLarge("Envoi trop volumineux.")
-        files = request.FILES.getlist("files")
-        if not files:
+        refuse_too_large(request)
+        uploads = read_uploads(request)
+        if not uploads:
             raise NothingToAnalyse("Ajoutez au moins une image.", [])
-        for f in files:
-            if f.size > settings.MAX_FILE_BYTES:
-                raise TooLarge(f"{f.name} dépasse 150 Mo.")
-        uploads, labels = [(f.name, f.read()) for f in files], _labels(request.data.get("labels"))
+        labels, started = read_labels(request), time.monotonic()
         if settings.REDIS_URL:
             from tala.api import queue  # only here: importing it needs a Redis address
 
@@ -194,19 +189,11 @@ class Analyses(APIView):
         else:
             status, body = 200, presenters.analysis(container.use_cases().analyze.execute(uploads, labels))
         if status == 200:
-            images = "1 image" if len(files) == 1 else f"{len(files)} images"
+            images = "1 image" if len(uploads) == 1 else f"{len(uploads)} images"
             service.record(Event.Action.ANALYSED, request.user.name, images, _computer(request))
+            # Named here so that the doctor's opinion can refer to it.
+            body["exam"] = central.add_exam(body, len(uploads), time.monotonic() - started)
         return Response(body, status=status)
-
-
-def _labels(raw: str | None) -> dict[int, ViewLabel]:
-    """`labels` field: {"<position in files>": {"side": "L" or "R", "view": "CC" or "MLO"}}."""
-    if not raw:
-        return {}
-    try:
-        return {int(i): ViewLabel(Laterality(v["side"]), View(v["view"])) for i, v in json.loads(raw).items()}
-    except (ValueError, KeyError, TypeError, AttributeError) as exc:
-        raise ParseError from exc
 
 
 class DemoCases(APIView):

@@ -205,9 +205,15 @@ def _serve(ready_file: Path, programs: list[subprocess.Popen]) -> None:
     django.setup()
     call_command("migrate", verbosity=0)
     from tala.accounts.models import Account
+    from tala.api import hospital_link
     from tala.api.asgi import application
+    from tala.central import service as central
 
     _wait_for_worker(programs)  # the model is loaded
+    if settings.HOSPITAL_SERVER:
+        central.start(relay=hospital_link.relay)
+    else:
+        central.start(status=lambda: {"accounts": Account.objects.filter(is_active=True).count()})
     _stop_if_one_stops(programs)
     setup_needed = not settings.HOSPITAL_SERVER and not Account.objects.exists()
     with socket.socket() as sock:

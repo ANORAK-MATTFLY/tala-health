@@ -40,7 +40,10 @@ def client(monkeypatch, db, settings_override, redis):
 
 
 def answers(client):
-    return [(res.status_code, res.json()) for res in (
+    def without_identifier(body):  # made at random for each analysis
+        return {key: value for key, value in body.items() if key != "exam"}
+
+    return [(res.status_code, without_identifier(res.json())) for res in (
         upload(client, "L1.dcm", "L2.dcm", "bad.txt"),
         upload(client, "L1.dcm", "a.png"),
         upload(client, "a.png", labels=json.dumps({"0": {"side": "R", "view": "CC"}})),

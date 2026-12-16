@@ -110,15 +110,27 @@ def run(folder: Path, port: int) -> None:
 
         call_command("migrate", verbosity=0)
         import tala.api.hospital_server_urls  # noqa: F401  (Django would load it during the first login: too slow)
+        from tala.central import service as central
 
         hospital_database.announce(folder, postgres_port)
         threading.Thread(target=_watch, args=(folder, postgres_port), daemon=True).start()
+        central.start(status=lambda: _status(folder))
         threading.Thread(target=_back_up_daily, args=(folder, postgres_port), daemon=True).start()
         certificate = folder / CERTIFICATE
         uvicorn.run(get_asgi_application(), host="0.0.0.0", port=port, lifespan="off", ssl_certfile=certificate,
                     ssl_keyfile=certificate)
     finally:
         hospital_database.stop(folder)
+
+
+def _status(folder: Path) -> dict:
+    """For TALA Central: is this server well?"""
+    from tala.accounts.models import Account
+
+    made = hospital_backup.last(folder)
+    problem = "late" if hospital_backup.late(folder) else hospital_backup.state(folder).get("problem", "")
+    return {"accounts": Account.objects.filter(is_active=True).count(), "backup_problem": problem[:300],
+            "last_backup": made.astimezone().isoformat() if made else None}
 
 
 def _watch(folder: Path, postgres_port: int) -> None:

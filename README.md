@@ -46,6 +46,7 @@ reproduce it: [research/README.md](research/README.md).
 - [docs/architecture.md](docs/architecture.md): layout, DDD-lite design, request flow, API, adding an exam type
 - [client/README.md](client/README.md): the desktop app, its installers, connecting it to a server
 - [docs/hospital-server.md](docs/hospital-server.md): the same accounts on several computers of a hospital
+- [central/README.md](central/README.md): TALA Central, the team's server: hospitals, licences, figures, images for training
 - [samples/](samples/README.md): two complete mammography exams to try or demonstrate the app
 - [docs/setup.md](docs/setup.md): environment, weights, data
 - [docs/releasing.md](docs/releasing.md): publishing a version, what to check, history of releases

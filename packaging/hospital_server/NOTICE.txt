@@ -1,5 +1,5 @@
 The TALA Health hospital server contains third-party work: Python, Django, Django REST framework, NumPy, Pillow, uvicorn and
-cryptography (with OpenSSL), under their own open-source licences; and psycopg, under the LGPL 3.0, https://www.psycopg.org.
+cryptography (with OpenSSL), under their own open-source licences; certifi, under the MPL 2.0; and psycopg, under the LGPL 3.0, https://www.psycopg.org.
 
 PostgreSQL 18, https://www.postgresql.org, PostgreSQL License (artifacts/postgres/server_license.txt), as built for Windows by
 EDB with the libraries listed in artifacts/postgres/commandlinetools_3rd_party_licenses.txt.

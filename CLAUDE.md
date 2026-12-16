@@ -1,7 +1,8 @@
 # TALA Health
 
 Breast cancer detection on mammograms for hospitals in the DR Congo: a Django server (`backend/`), a Flutter desktop app
-(`client/`), installers holding both (`packaging/`), and model evaluation (`research/`). Design: `docs/architecture.md`.
+(`client/`), installers holding both (`packaging/`), TALA Central, the team's server for all hospitals (`central/`, Next.js and MongoDB), and
+model evaluation (`research/`). Design: `docs/architecture.md`.
 
 ## Workflow: every change goes through a pull request
 
