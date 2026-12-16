@@ -26,7 +26,7 @@ function Start-App([string]$File) {
     Start-Process "$folder\tala_health.exe" | Out-Null
     $deadline = (Get-Date).AddMinutes(5)
     while ($true) {
-        $ready = Select-String -Path $log -Pattern "Ready on (\S+)" -ErrorAction Ignore | Select-Object -Last 1
+        $ready = if (Test-Path $log) { Select-String -Path $log -Pattern "Ready on (\S+)" | Select-Object -Last 1 }
         if ($ready) { return $ready.Matches[0].Groups[1].Value }
         if ((Get-Date) -gt $deadline) { Get-Content $log -ErrorAction Ignore | Write-Host; throw "The server in the app did not start" }
         Start-Sleep -Seconds 1
