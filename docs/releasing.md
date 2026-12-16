@@ -52,7 +52,7 @@ requests). The real model's accuracy is not measured there (`make test-model` an
 
 | | Do |
 |---|---|
-| No machine available, network error | `gh run rerun <run id> --failed` |
+| No machine available, network error | `gh run rerun <run id> --failed`. GitHub gives up after about 15 minutes without a free Mac ("not acquired by Runner"). Leave a waiting job alone: cancelling it loses its place in the queue |
 | The code or the workflow must change | Fix it through a pull request, and publish the next number. Do not move a pushed tag: two different versions would have the same name |
 | A release must be withdrawn | Publish a fixed version, and say so in the old one's notes. Deleting it does not remove it from computers where it is installed |
 
@@ -71,11 +71,31 @@ Installing it, where accounts and logs are, forgotten PINs: [client/README.md](.
 ## Updating a hospital's computer
 
 There is no automatic update. Install the new version over the old one: the account and the settings are kept. On macOS,
-replace the app in Applications. Going back to an older version is not tested: its server may not read a newer database.
+replace the app in Applications. Do not go back from v1.1.0 to
+v1.0.0: the accounts' database has changed, and the older server cannot read it.
 
 ## History
 
 Newest first. Added after each release is verified.
+
+### v1.1.0 (2026-12-16)
+
+Commit `94129f7`, [release page](https://github.com/ANORAK-MATTFLY/tala-health/releases/tag/v1.1.0), built in 16 minutes.
+
+- Personal accounts: each person signs in with their own name and PIN, as Médecin or Administrateur. Five wrong PINs lock an
+  account for 15 minutes. Administrators manage the accounts and read the access log in the app.
+- Accounts from v1.0.0 keep their name and PIN, and become administrators.
+- New, optional: the [hospital server](hospital-server.md) for Windows shares the accounts between a hospital's computers,
+  over HTTPS, with an encrypted backup every day. It does not store exams.
+- The app asks for the view of every image that does not name it, and says when an exam is incomplete.
+- Inside the app, exams go through a queue (Redis and Celery), in memory only.
+
+Known limits: not signed, no demo cases, no JPEG Lossless or JPEG-LS DICOMs. The connection to an analysis server (another
+computer that does the analysis) is not encrypted; the one to a hospital server is. Analyses are logged on the computer where
+they are made, not on the hospital server.
+
+Tested on a real computer: not yet with these files, nor between two computers on a hospital's network. GitHub's checks passed
+on Windows and macOS.
 
 ### v1.0.0 (2026-12-15)
 
