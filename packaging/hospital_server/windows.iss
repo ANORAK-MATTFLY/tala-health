@@ -48,18 +48,23 @@ Filename: "{app}\tala-hospital-server.exe"; Description: "Voir l'adresse et le c
 Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\service.ps1"" remove"; Flags: runhidden; RunOnceId: "RemoveServer"
 
 [Code]
-function PowerShell(Script, Parameter: String): Boolean;
+function PowerShell(Script, Parameters: String): Boolean;
 var
   ResultCode: Integer;
 begin
   Result := Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'),
-    '-NoProfile -ExecutionPolicy Bypass -File "' + Script + '" "' + Parameter + '"',
+    '-NoProfile -ExecutionPolicy Bypass -File "' + Script + '" ' + Parameters,
     '', SW_HIDE, ewWaitUntilTerminated, ResultCode) and (ResultCode = 0);
 end;
 
 function Service(Action: String): Boolean;
 begin
   Result := PowerShell(ExpandConstant('{app}\service.ps1'), Action);
+end;
+
+function BeforeUpdate(Step: String): Boolean;
+begin
+  Result := PowerShell(ExpandConstant('{tmp}\before_update.ps1'), '"' + ExpandConstant('{app}') + '" ' + Step);
 end;
 
 { An update: back up first, then stop the running server, which holds its files. }
@@ -70,7 +75,7 @@ begin
     ExtractTemporaryFile('before_update.ps1');
     { Someone may need this update to repair a server that no longer starts: they can go on. The new version makes a
       backup itself before it converts the database. }
-    if not PowerShell(ExpandConstant('{tmp}\before_update.ps1'), ExpandConstant('{app}'))
+    if not BeforeUpdate('backup')
       and (SuppressibleMsgBox('La sauvegarde avant la mise à jour a échoué : le serveur est peut-être arrêté.' + #13#10#13#10
         + 'Conseil : répondez Non, redémarrez cet ordinateur, puis réessayez.' + #13#10#13#10
         + 'Faire la mise à jour quand même ?', mbError, MB_YESNO or MB_DEFBUTTON2, IDNO) <> IDYES) then begin
@@ -78,8 +83,13 @@ begin
       exit;
     end;
   end;
-  if FileExists(ExpandConstant('{app}\service.ps1')) and not Service('remove') then
-    Result := 'Le serveur TALA Health n''a pas pu être arrêté. Redémarrez l''ordinateur, puis réessayez.';
+  if FileExists(ExpandConstant('{app}\service.ps1')) then begin
+    ExtractTemporaryFile('before_update.ps1');
+    if not (Service('remove') and BeforeUpdate('free')) then begin
+      Service('install');  { nothing was replaced: the installed version goes on }
+      Result := 'Le serveur TALA Health n''a pas pu être arrêté. Redémarrez l''ordinateur, puis réessayez.';
+    end;
+  end;
 end;
 
 procedure CurStepChanged(CurStep: TSetupStep);
