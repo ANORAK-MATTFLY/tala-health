@@ -1,5 +1,5 @@
 # The hospital server as a folder that runs without Python or Docker. Build: make hospital-server-bundle
-# It holds accounts only: no model, no weights, and none of the libraries they need.
+# It holds accounts only: no model, no weights, and none of the libraries they need. On Windows, PostgreSQL is inside.
 import sys
 from pathlib import Path
 
@@ -12,12 +12,18 @@ hiddenimports = [
     "tala.api.authentication",
     "tala.api.hospital_server_urls",
     "tala.api.settings",
+    "django.db.backends.postgresql.base",
+    "psycopg_binary",
     *collect_submodules("rest_framework", filter=lambda name: ".templatetags" not in name),
 ]
 datas = [(str(REPO / "packaging/hospital_server/NOTICE.txt"), "licences")]
 if sys.platform == "win32":
     hiddenimports.append("tzdata")  # Windows has no time zone database
     datas += collect_data_files("tzdata")
+    postgres = REPO / "artifacts/postgres"
+    if not (postgres / "VERSION").is_file():
+        raise SystemExit("Missing: artifacts/postgres. Run scripts/fetch_postgres.sh.")
+    datas.append((str(postgres), "artifacts/postgres"))
 
 a = Analysis(
     [str(REPO / "packaging/tala_hospital_server.py")],

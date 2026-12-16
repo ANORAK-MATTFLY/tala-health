@@ -6,7 +6,9 @@ import 'package:flutter/material.dart';
 import '../../../core/logo.dart';
 import '../../../core/settings.dart';
 import '../../../core/theme.dart';
+import '../../account/account_dialogs.dart';
 import '../../account/session.dart';
+import '../data/tala_api.dart';
 import '../domain/models.dart';
 import 'analysis_controller.dart';
 import 'widgets/dialogs.dart';
@@ -106,7 +108,7 @@ class _HomeScreenState extends State<HomeScreen> {
             _Header(
               onHelp: () => showHelpDialog(context, evaluation: controller.result?.evaluation),
               onSettings: _openSettings,
-              hospital: widget.session.hospital ?? '',
+              session: widget.session,
               onSignOut: widget.session.signOut,
             ),
             Expanded(
@@ -375,10 +377,10 @@ class _HomeScreenState extends State<HomeScreen> {
 }
 
 class _Header extends StatelessWidget {
-  const _Header({required this.onHelp, required this.onSettings, required this.hospital, required this.onSignOut});
+  const _Header({required this.onHelp, required this.onSettings, required this.session, required this.onSignOut});
 
   final VoidCallback onHelp, onSettings, onSignOut;
-  final String hospital;
+  final Session session;
 
   @override
   Widget build(BuildContext context) {
@@ -390,11 +392,7 @@ class _Header extends StatelessWidget {
       child: Row(children: [
         SizedBox(
           width: 144,
-          child: Tooltip(
-            message: hospital,
-            child: Text(hospital,
-                maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, color: c.text2)),
-          ),
+          child: _AccountMenu(session: session),
         ),
         const Expanded(child: FittedBox(fit: BoxFit.scaleDown, child: TalaLogo())),
         SizedBox(
@@ -405,6 +403,43 @@ class _Header extends StatelessWidget {
             IconButton(tooltip: 'Se déconnecter', onPressed: onSignOut, icon: const Icon(Icons.logout)),
           ]),
         ),
+      ]),
+    );
+  }
+}
+
+/// Who is signed in, and what they can do about accounts.
+class _AccountMenu extends StatelessWidget {
+  const _AccountMenu({required this.session});
+
+  final Session session;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.tala;
+    final account = session.account;
+    if (account == null) return const SizedBox(); // signing out
+    return PopupMenuButton<Future<void> Function(BuildContext, TalaApi)>(
+      tooltip: '${account.name}, ${account.role.label}',
+      position: PopupMenuPosition.under,
+      onSelected: (show) => show(context, session.api),
+      itemBuilder: (_) => [
+        const PopupMenuItem(value: showOwnPinDialog, child: Text('Changer mon code PIN')),
+        if (account.isAdministrator) ...const [
+          PopupMenuItem(value: showAccountsDialog, child: Text('Gérer les comptes')),
+          PopupMenuItem(value: showLogDialog, child: Text('Journal des accès')),
+        ],
+      ],
+      child: Row(children: [
+        Expanded(
+          child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(account.name,
+                maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+            Text(account.role.label,
+                maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: c.text2)),
+          ]),
+        ),
+        Icon(Icons.expand_more, size: 18, color: c.text2),
       ]),
     );
   }

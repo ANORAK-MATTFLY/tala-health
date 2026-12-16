@@ -34,7 +34,7 @@ void main() {
       requests.add(req);
       if (req.url.path == '/api/auth/login') {
         final ok = (jsonDecode(req.body) as Map)['password'] == '4826';
-        return ok ? json(loginJson) : refused("Nom de l'hôpital ou code PIN incorrect.");
+        return ok ? json(loginJson) : refused('Nom ou code PIN incorrect.');
       }
       if (expired || req.headers['Authorization'] != 'Bearer jeton') {
         return refused('Votre session a expiré. Reconnectez-vous.');
@@ -48,7 +48,7 @@ void main() {
   }
 
   Future<void> signIn(WidgetTester tester, String pin) async {
-    await tester.enterText(find.widgetWithText(TextField, "Nom de l'hôpital"), ' hgr kinshasa ');
+    await tester.enterText(find.widgetWithText(TextField, 'Votre nom'), ' dr mbuyi ');
     await tester.enterText(find.widgetWithText(TextField, 'Code PIN (4 chiffres)'), pin);
     await tester.tap(find.text('Se connecter'));
     await tester.pumpAndSettle();
@@ -65,16 +65,16 @@ void main() {
     expect(find.text('Importer une mammographie'), findsNothing);
     await tester.tap(find.text('Se connecter'));
     await tester.pumpAndSettle();
-    expect(find.text("Indiquez le nom de l'hôpital et les 4 chiffres du code PIN."), findsOneWidget);
+    expect(find.text('Indiquez votre nom et les 4 chiffres de votre code PIN.'), findsOneWidget);
     expect(requests, isEmpty);
   });
 
   testWidgets('a wrong PIN is refused, the right one leads to an analysis', (tester) async {
     await pumpLogin(tester);
     await signIn(tester, '0000');
-    expect(find.text("Nom de l'hôpital ou code PIN incorrect."), findsOneWidget);
+    expect(find.text('Nom ou code PIN incorrect.'), findsOneWidget);
     await signIn(tester, '4826');
-    expect(find.text('HGR Kinshasa'), findsOneWidget);
+    expect(find.text('Dr Mbuyi'), findsOneWidget);
     await runCaseA(tester);
     expect(find.textContaining('Image suspecte'), findsOneWidget);
   });
@@ -113,7 +113,7 @@ void main() {
     await pumpLogin(tester);
     await signIn(tester, '4826');
     session.useServer(ServerSettings.defaultUrl);
-    expect(session.hospital, isNotNull);
+    expect(session.account, isNotNull);
     session.useServer('http://autre:8000');
     await tester.pumpAndSettle();
     expect(find.text('Se connecter'), findsOneWidget);

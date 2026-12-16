@@ -63,7 +63,7 @@ a = Analysis(
     hiddenimports=hiddenimports,
     # Dependencies of the parts of Mammo-FM that we do not use.
     excludes=["transformers", "tokenizers", "huggingface_hub", "hf_xet", "safetensors", "tkinter",
-              "cryptography"],  # only for the hospital server, which is another package
+              "cryptography", "psycopg", "psycopg_binary"],  # only for the hospital server, which is another package
 )
 exe = EXE(
     PYZ(a.pure),

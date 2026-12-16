@@ -32,11 +32,12 @@ class AccountPage extends StatelessWidget {
       );
 }
 
-class HospitalNameField extends StatelessWidget {
-  const HospitalNameField({super.key, required this.controller, required this.next});
+class NameField extends StatelessWidget {
+  const NameField({super.key, required this.controller, required this.next, this.label = 'Votre nom'});
 
   final TextEditingController controller;
   final FocusNode next;
+  final String label;
 
   @override
   Widget build(BuildContext context) => TextField(
@@ -45,7 +46,7 @@ class HospitalNameField extends StatelessWidget {
         autocorrect: false,
         enableSuggestions: false,
         textInputAction: TextInputAction.next,
-        decoration: const InputDecoration(labelText: "Nom de l'hôpital", border: OutlineInputBorder()),
+        decoration: InputDecoration(labelText: label, border: const OutlineInputBorder()),
         onSubmitted: (_) => next.requestFocus(),
       );
 }

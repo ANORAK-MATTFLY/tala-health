@@ -15,7 +15,7 @@ DEBUG = os.environ.get("TALA_DEBUG") == "1"
 ALLOWED_HOSTS = ["127.0.0.1", "localhost", *filter(None, os.environ.get("TALA_ALLOWED_HOSTS", "").split(","))]
 
 # Set by tala.api.standalone: the server runs inside the desktop app, for this computer only. Its user may then create
-# the first account from the app; on a shared server only an administrator can (create_hospital).
+# the first account from the app; elsewhere only an administrator can (create_account).
 STANDALONE = os.environ.get("TALA_STANDALONE") == "1"
 
 # This process is the hospital server: accounts only, for the computers of a hospital (tala.api.hospital_server).

@@ -47,7 +47,7 @@ const casesJson = [
 
 const loginJson = {
   'token': 'jeton',
-  'hospital': {'name': 'HGR Kinshasa'},
+  'account': {'name': 'Dr Mbuyi', 'role': 'doctor'},
 };
 
 /// Accepts any login, then leaves the rest to [server].

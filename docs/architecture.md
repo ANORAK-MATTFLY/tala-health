@@ -12,7 +12,7 @@ tala-health/
 │   │   │   ├── domain/          Model, rules and ports. Pure Python: no Django, no PyTorch
 │   │   │   ├── application/     Use cases: AnalyzeMammograms, RunDemoCase
 │   │   │   └── infrastructure/  Adapters: Mammo-CLIP detector, DICOM/PNG decoder, demo cases, model card
-│   │   ├── accounts/        Hospital accounts and login sessions: a plain Django app (models, migrations, commands)
+│   │   ├── accounts/        Accounts, roles, login sessions and access log: a plain Django app; its rules are in service.py
 │   │   ├── api/             HTTP: Django settings, URLs, views, errors, response shapes; composition root
 │   │   └── shared/          Settings (TALA_* environment variables)
 │   └── tests/               unit/ (domain, use cases), api/ (HTTP with fakes), integration/ (real model)
@@ -32,9 +32,9 @@ tala-health/
 
 | | Server | Account |
 |---|---|---|
-| **Installed app** (default) | Inside the app with its own Redis and worker, started and stopped by it (`api/standalone.py`, client `core/local_server.dart`). Listens on 127.0.0.1 on a free port: nothing leaves the computer | Created in the app at the first start (`POST /api/auth/setup`) |
-| **Installed app with a hospital server** | Same, for the analysis. Logins are checked by the hospital server (`api/hospital_server.py`), another program on the hospital's network, without a model: [hospital-server.md](hospital-server.md) | Created on the hospital server, in its menu |
-| **Analysis server** (its address is set under Réglages) | `make run` on one computer, used by several apps | Created by an administrator (`make hospital`) |
+| **Installed app** (default) | Inside the app with its own Redis and worker, started and stopped by it (`api/standalone.py`, client `core/local_server.dart`). Listens on 127.0.0.1 on a free port: nothing leaves the computer | The first in the app at its first start (`POST /api/auth/setup`), the others by an administrator in the app |
+| **Installed app with a hospital server** | Same, for the analysis. Logins are checked by the hospital server (`api/hospital_server.py`), another program on the hospital's network, without a model: [hospital-server.md](hospital-server.md) | Created on the hospital server, in its menu, or by an administrator in any connected app |
+| **Analysis server** (its address is set under Réglages) | `make run` on one computer, used by several apps | Created by an administrator (`make account`) |
 
 All run the same code. The packaged server keeps the repository's layout, so `shared/config.py` finds its files the same
 way. The server inside the app watches the app's process and stops with it, even when the app crashes.
@@ -42,7 +42,7 @@ way. The server inside the app watches the app's process and stops with it, even
 ## Why "DDD-lite" (ports and adapters)
 
 Analysis is a stateless inference service: no patient records, no stored images or results, no transactions. The
-database only holds hospital accounts and their login sessions, which Django handles well as it is. So we keep the
+database only holds accounts, their login sessions and the access log, which Django handles well as it is. So we keep the
 parts of Domain-Driven Design that pay off, and skip the ones that would only add ceremony:
 
 | Kept | Why |
@@ -85,21 +85,30 @@ therefore shows up as a reviewed diff in the card, never as a constant edited in
 ## API
 
 Every request except setup, login and health needs `Authorization: Bearer <token>`, and answers 401 without a valid one. Tokens
-last 12 hours; the server stores only their hash. Logout, a new PIN or deactivating the account ends them.
+last 12 hours; the server stores only their hash. Logout, a new PIN or closing the account ends them. Endpoints for
+administrators answer 403 to the others.
 
 | Method and path | Purpose |
 |---|---|
 | `POST /api/auth/setup` | Create the first account and sign in: same body and answer as login. Only inside the installed app and before it has an account, otherwise 404 |
-| `POST /api/auth/login` | JSON `name` (the hospital's) and `password` (the 4-digit PIN). Returns `token` and `hospital`. 10 attempts per minute per address, then 429 |
+| `POST /api/auth/login` | JSON `name` and `password` (the 4-digit PIN). Returns `token` and `account` (`name`, `role`). 429 after 10 attempts in a minute from an address, or while the account is locked (15 minutes after 5 wrong PINs) |
 | `POST /api/auth/logout` | End this session |
+| `POST /api/auth/pin` | Change one's own PIN: `current` and `new` |
+| `GET`, `POST /api/accounts` | Administrators: list the accounts; create one (`name`, `password`, `role`) |
+| `PATCH /api/accounts/{id}` | Administrators: change `password`, `role` or `active`. The last administrator cannot be closed or lose the role |
+| `GET /api/events` | Administrators: the last 500 lines of the access log. It never holds file names, which may name the patient |
 | `POST /api/breast/analyses` | Analyse 1–4 uploaded images (multipart `files`). Answers 422 with `labels_needed` (position, name, breast if known, preview) when an image does not say which breast and view it shows: send them again with `labels`, e.g. `{"0": {"side": "R", "view": "CC"}}` (by position in `files`) |
 | `GET /api/breast/demo-cases` | List the confirmed demo cases |
 | `POST /api/breast/demo-cases/{id}/analyses` | Analyse one demo case; the response includes the biopsy result |
 | `GET /api/health` | Liveness. The hospital server adds `"server": "hospital"` |
 
-The hospital server only answers login, logout and health. On a computer connected to one, login asks it
-(`api/hospital_link.py`), keeps a copy of the account for when it cannot be reached, and opens a session on the computer.
-Login then answers 503 when the hospital server cannot be used.
+The hospital server answers all of these except setup and the analyses. On a computer connected to one
+(`api/hospital_link.py`), login asks it, keeps a copy of the account for when it cannot be reached, and opens a session on
+the computer; requests about accounts and the log are passed on to it, with the login of the person. They answer 503 when it
+cannot be used.
+
+**Databases.** The server on each computer uses SQLite: one file, nothing to run. The hospital server runs its own PostgreSQL
+(`api/hospital_database.py`), ready for several computers writing exams at once. Both use the same models and migrations.
 
 An analysis answers 503 when the queue is stopped or the result takes almost 3 minutes, when the app would give up.
 

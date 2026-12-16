@@ -35,7 +35,7 @@ class _LoginScreenState extends State<LoginScreen> {
   Future<void> _signIn() async {
     if (_busy) return;
     if (_name.text.trim().isEmpty || _pin.text.length != 4) {
-      setState(() => _message = "Indiquez le nom de l'hôpital et les 4 chiffres du code PIN.");
+      setState(() => _message = 'Indiquez votre nom et les 4 chiffres de votre code PIN.');
       return;
     }
     setState(() {
@@ -64,10 +64,10 @@ class _LoginScreenState extends State<LoginScreen> {
     final c = context.tala;
     final local = widget.settings.useLocal && widget.settings.hospitalServer == null;
     return AccountPage(children: [
-      Text('Connectez-vous au compte de votre hôpital pour lancer une analyse.',
+      Text('Connectez-vous à votre compte pour lancer une analyse.',
           textAlign: TextAlign.center, style: TextStyle(color: c.text2)),
       const SizedBox(height: 24),
-      HospitalNameField(controller: _name, next: _pinFocus),
+      NameField(controller: _name, next: _pinFocus),
       const SizedBox(height: 14),
       PinField(controller: _pin, focusNode: _pinFocus, label: 'Code PIN (4 chiffres)', onSubmitted: _signIn),
       if (_message != null) ...[
@@ -86,9 +86,7 @@ class _LoginScreenState extends State<LoginScreen> {
       ),
       const SizedBox(height: 6),
       Text(
-          local
-              ? 'Code PIN oublié ? Contactez la personne qui a installé TALA Health.'
-              : "Pas de compte, ou code PIN oublié ? Contactez l'administrateur du serveur TALA.",
+          'Pas de compte, ou code PIN oublié ? Demandez à un administrateur de TALA Health dans votre hôpital.',
           textAlign: TextAlign.center,
           style: TextStyle(fontSize: 12, color: c.text2)),
     ]);

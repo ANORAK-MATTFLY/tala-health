@@ -5,7 +5,7 @@ PORT ?= 8000
 # uv runs the project environment in backend/.venv; ignore any other virtualenv active in the shell.
 unexport VIRTUAL_ENV
 
-.PHONY: help setup hooks run hospital test test-model lint format cmmd-data evaluate demo-cases client-run client-test server-bundle hospital-server-bundle client-dmg
+.PHONY: help setup hooks run account test test-model lint format cmmd-data evaluate demo-cases client-run client-test server-bundle hospital-server-bundle client-dmg
 
 help:  ## List tasks
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
@@ -21,9 +21,9 @@ run:  ## Start the server on http://$(HOST):$(PORT) (HOST=0.0.0.0 to share on th
 	cd backend && uv run --frozen python manage.py migrate --verbosity 0
 	cd backend && uv run --frozen uvicorn tala.api.asgi:application --host $(HOST) --port $(PORT)
 
-hospital:  ## Create a hospital account (asks for its name and a 4-digit PIN)
+account:  ## Create an account (asks for a name, a role and a 4-digit PIN)
 	cd backend && uv run --frozen python manage.py migrate --verbosity 0
-	cd backend && uv run --frozen python manage.py create_hospital
+	cd backend && uv run --frozen python manage.py create_account
 
 test:  ## Fast tests (domain, use cases, HTTP) with fake models
 	cd backend && uv run --frozen pytest -q -m "not model"

@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:http/http.dart' as http;
 
+import '../../account/account.dart';
 import '../domain/models.dart';
 
 /// An error to show to the user, in French, with per-file reasons when the server gives them.
@@ -66,22 +67,19 @@ class TalaApi {
     }
   }
 
-  /// Signs in and returns the hospital's name as registered (capitals and accents may differ from [hospital]).
-  Future<String> login(String hospital, String pin) => _enter('/api/auth/login', hospital, pin);
+  /// Signs in. The name comes back as registered: capitals and accents may differ from [name].
+  Future<Account> login(String name, String pin) => _enter('/api/auth/login', name, pin);
 
-  /// Creates this computer's account and signs in. Only for the server inside the app, before it has an account.
-  Future<String> createAccount(String hospital, String pin) => _enter('/api/auth/setup', hospital, pin);
+  /// Creates this computer's first account, an administrator, and signs in. Only for the server inside the app, before it
+  /// has an account.
+  Future<Account> createFirstAccount(String name, String pin) => _enter('/api/auth/setup', name, pin);
 
-  Future<String> _enter(String path, String hospital, String pin) async {
+  Future<Account> _enter(String path, String name, String pin) async {
     _token = null;
-    final body = await _send(() => _client.post(
-          _uri(path),
-          headers: {'Content-Type': 'application/json'},
-          body: jsonEncode({'name': hospital, 'password': pin}),
-        ));
-    if (body case {'token': final String token, 'hospital': {'name': final String name}}) {
+    final body = await _sendJson('POST', path, {'name': name, 'password': pin});
+    if (body case {'token': final String token, 'account': final Map<String, dynamic> account}) {
       _token = token;
-      return name;
+      return Account.fromJson(account);
     }
     throw TalaApiException("Ce serveur n'a pas répondu comme un serveur TALA.");
   }
@@ -94,6 +92,37 @@ class TalaApi {
       await _client.post(_uri('/api/auth/logout'), headers: headers).timeout(const Duration(seconds: 5));
     } on Exception catch (_) {}
   }
+
+  Future<void> changeOwnPin(String current, String pin) =>
+      _sendJson('POST', '/api/auth/pin', {'current': current, 'new': pin});
+
+  // For administrators.
+
+  Future<List<ManagedAccount>> accounts() async => [
+        for (final a in await _sendJson('GET', '/api/accounts') as List)
+          ManagedAccount.fromJson(a as Map<String, dynamic>),
+      ];
+
+  Future<void> addAccount(String name, String pin, Role role) =>
+      _sendJson('POST', '/api/accounts', {'name': name, 'password': pin, 'role': role.name});
+
+  Future<void> changeAccount(int id, {String? pin, Role? role, bool? active}) =>
+      _sendJson('PATCH', '/api/accounts/$id', {'password': ?pin, 'role': ?role?.name, 'active': ?active});
+
+  /// The access log, newest first.
+  Future<List<LogEntry>> log() async => [
+        for (final e in await _sendJson('GET', '/api/events') as List) LogEntry.fromJson(e as Map<String, dynamic>),
+      ];
+
+  Future<Object?> _sendJson(String method, String path, [Object? data]) => _send(() async {
+        final request = http.Request(method, _uri(path))..headers.addAll(_auth);
+        if (data != null) {
+          request
+            ..headers['Content-Type'] = 'application/json'
+            ..body = jsonEncode(data);
+        }
+        return http.Response.fromStream(await _client.send(request));
+      });
 
   Future<List<DemoCase>> demoCases() async {
     final body = await _send(() => _client.get(_uri('/api/breast/demo-cases'), headers: _auth));

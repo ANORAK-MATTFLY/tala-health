@@ -26,9 +26,15 @@ function Wait-Server([int]$Seconds) {
     }
 }
 
-function Get-Code {
-    $shown = "0" | & "$folder\tala-hospital-server.exe" | Out-String
-    if ($shown -notmatch "Code +: (\S{19})") { throw "No code in: $shown" }
+# What the administrator's menu shows after these answers.
+function Use-Menu([string[]]$Answers) {
+    $shown = $Answers + "0" | & "$folder\tala-hospital-server.exe" | Out-String
+    if ($LASTEXITCODE -ne 0) { throw "The menu failed: $shown" }
+    $shown
+}
+
+function Find-In([string]$Shown, [string]$Pattern) {
+    if ($Shown -notmatch $Pattern) { throw "No '$Pattern' in: $Shown" }
     $Matches[1]
 }
 
@@ -37,28 +43,51 @@ Wait-Server 120
 $process = Get-CimInstance Win32_Process -Filter "Name = 'tala-hospital-server.exe'"
 $owner = (Invoke-CimMethod $process -MethodName GetOwnerSid).Sid
 if ($owner -ne "S-1-5-19") { throw "It runs as $owner, not as Local Service" }
+$runtime = "vcruntime140.dll", "vcruntime140_1.dll", "msvcp140.dll"
+foreach ($dll in $runtime) {
+    if (-not (Test-Path "$folder\_internal\artifacts\postgres\bin\$dll")) { throw "PostgreSQL has no $dll: missing on many PCs" }
+}
 $allowed = (Get-Acl "$data\certificate.pem").GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier]).IdentityReference.Value
 $others = $allowed | Where-Object { $_ -notin "S-1-5-18", "S-1-5-32-544", "S-1-5-19" }
 if ($others) { throw "The private key can be read by $others" }
 if (-not (Get-NetFirewallRule -Name $name -ErrorAction Ignore)) { throw "No firewall rule" }
 Write-Host "Installed and running"
 
-$code = Get-Code
+$shown = Use-Menu "2", "Chef", "4826", "4826", "2"
+$code = Find-In $shown "Code +: (\S{19})"
+Write-Host "Account created"
+
 Stop-Process -Id $process.ProcessId -Force
 Start-Sleep -Seconds 2
-Wait-Server 120
-Write-Host "Started again after a crash"
+Wait-Server 180
+Find-In (Use-Menu "1") "(- Chef, Administrateur)" | Out-Null
+Write-Host "Started again after a crash, with its accounts"
+
+$copies = Join-Path $env:RUNNER_TEMP "copies"
+New-Item -ItemType Directory -Force $copies | Out-Null
+$shown = Use-Menu "7", $copies
+$backupCode = Find-In $shown "Code de sauvegarde : (\S{29})"
+$copy = Get-ChildItem $copies -Filter *.talabackup | Select-Object -First 1
+if (-not $copy) { throw "The backup was not copied: $shown" }
+Use-Menu "2", "Temporaire", "4826", "4826", "1" | Out-Null
+Find-In (Use-Menu "8", $copy.FullName, $backupCode, "OUI") "(Sauvegarde restaur)" | Out-Null
+Start-Sleep -Seconds 10  # it stops by itself to use what was restored
+Wait-Server 180
+Write-Host "Backup restored, and started again"
 
 Install
 Wait-Server 120
-if ((Get-Code) -ne $code) { throw "The code changed with the update: every computer would refuse the server" }
-Write-Host "Updated, with the same code"
+$shown = Use-Menu "1"
+if ((Find-In $shown "Code +: (\S{19})") -ne $code) { throw "The code changed: every computer would refuse the server" }
+Find-In $shown "(- Chef, Administrateur)" | Out-Null
+if ($shown -match "Temporaire") { throw "The backup did not replace the accounts" }
+Write-Host "Updated, with the same code and accounts"
 
 $uninstall = Start-Process "$folder\unins000.exe" -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES" -Wait -PassThru
 if ($uninstall.ExitCode -ne 0) { throw "The uninstaller exited with $($uninstall.ExitCode)" }
-if (Get-Process tala-hospital-server -ErrorAction Ignore) { throw "It still runs after being uninstalled" }
+if (Get-Process tala-hospital-server, postgres -ErrorAction Ignore | Where-Object { "$($_.Path)" -like "$folder*" }) { throw "It still runs after being uninstalled" }
 if (Get-ScheduledTask $name -ErrorAction Ignore) { throw "Its task is still there" }
 if (Get-NetFirewallRule -Name $name -ErrorAction Ignore) { throw "The firewall is still open" }
-if (-not (Test-Path "$data\tala.sqlite3")) { throw "The accounts were deleted" }
+if (-not (Test-Path "$data\postgres\PG_VERSION")) { throw "The accounts were deleted" }
 Write-Host "Uninstalled; the accounts are kept"
 exit 0

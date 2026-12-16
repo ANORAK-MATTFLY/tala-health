@@ -7,7 +7,7 @@ import '../breast/presentation/widgets/dialogs.dart';
 import 'account_page.dart';
 import 'session.dart';
 
-/// First start on this computer: create the hospital's account.
+/// First start on this computer: create the first account, an administrator.
 class SetupScreen extends StatefulWidget {
   const SetupScreen({super.key, required this.settings, required this.session});
 
@@ -40,7 +40,7 @@ class _SetupScreenState extends State<SetupScreen> {
   Future<void> _create() async {
     if (_busy) return;
     final problem = _name.text.trim().isEmpty || _pin.text.length != 4
-        ? "Indiquez le nom de l'hôpital et un code PIN de 4 chiffres."
+        ? 'Indiquez votre nom et un code PIN de 4 chiffres.'
         : _pin.text != _pinAgain.text
             ? 'Les deux codes PIN sont différents.'
             : null;
@@ -52,7 +52,7 @@ class _SetupScreenState extends State<SetupScreen> {
     final local = widget.settings.local!;
     String? failure;
     try {
-      await widget.session.createAccount(_name.text.trim(), _pin.text);
+      await widget.session.createFirstAccount(_name.text.trim(), _pin.text);
       local.setupNeeded = false; // signing out leads to the login screen from now on
     } on TalaApiException catch (e) {
       failure = e.message;
@@ -68,10 +68,10 @@ class _SetupScreenState extends State<SetupScreen> {
   Widget build(BuildContext context) {
     final c = context.tala;
     return AccountPage(children: [
-      Text('Bienvenue. Créez le compte de votre hôpital sur cet ordinateur.',
+      Text('Bienvenue. Créez votre compte. Vous serez administrateur : vous pourrez ensuite ajouter vos collègues.',
           textAlign: TextAlign.center, style: TextStyle(color: c.text2)),
       const SizedBox(height: 24),
-      HospitalNameField(controller: _name, next: _pinFocus),
+      NameField(controller: _name, next: _pinFocus),
       const SizedBox(height: 14),
       PinField(
           controller: _pin,

@@ -14,7 +14,7 @@ user's own server and accounts alone.
    export TALA_DATABASE=<temp>/try.sqlite3
    (cd backend && uv run --frozen python manage.py migrate --verbosity 0 &&
      uv run --frozen python manage.py shell -c \
-     "from tala.accounts.models import Hospital; Hospital.objects.create_hospital('Essai', '4821')")
+     "from tala.accounts import service; service.create('Essai', '4821', 'administrator', by='try-app')")
    PORT=8010 make run    # in the background; ready when http://127.0.0.1:8010/api/health answers
    ```
 2. **Try it**, with whichever shows the change:
@@ -23,7 +23,7 @@ user's own server and accounts alone.
    - the app end to end, on demo case A. It prints where it saved its screenshots (login, results, views):
      ```bash
      cd client && flutter test integration_test -d macos --dart-define=TALA_SERVER=http://127.0.0.1:8010 \
-       --dart-define=TALA_HOSPITAL=Essai --dart-define=TALA_PIN=4821
+       --dart-define=TALA_NAME=Essai --dart-define=TALA_PIN=4821
      ```
    - the app by hand: `make client-run`. It uses port 8000 unless the user sets the address under Réglages.
 3. **Stop** the server you started, and only that one, then delete the temporary folder.

@@ -7,6 +7,7 @@ on:
     paths:
       - "backend/**"
       - "packaging/**"
+      - "scripts/fetch_postgres.sh"
       - ".github/workflows/hospital-server.yml"
   workflow_dispatch:
   workflow_call: # installers.yml
@@ -23,7 +24,7 @@ jobs:
   hospital-server:
     name: Hospital server installer
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     defaults:
       run:
         shell: pwsh
@@ -33,6 +34,25 @@ jobs:
       - name: Fetch third-party code (pinned; needed by the backend's environment)
         shell: bash
         run: scripts/fetch_third_party.sh Mammo-FM
+
+      - name: Cache PostgreSQL
+        uses: actions/cache@v4
+        with:
+          path: artifacts/postgres
+          key: postgres-${{ hashFiles('scripts/fetch_postgres.sh') }}
+
+      - name: Fetch PostgreSQL (pinned)
+        shell: bash
+        run: scripts/fetch_postgres.sh
+
+      - name: Add the Visual C++ runtime to PostgreSQL (missing on many PCs)
+        run: |
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -property installationPath
+          $crt = Get-ChildItem "$vs\VC\Redist\MSVC\*\x64\Microsoft.VC*.CRT" -Directory | Sort-Object FullName | Select-Object -Last 1
+          if (-not $crt) { throw "Visual C++ runtime not found" }
+          foreach ($dll in "msvcp140.dll", "vcruntime140.dll", "vcruntime140_1.dll") {
+            Copy-Item "$crt\$dll" artifacts\postgres\bin -ErrorAction Stop
+          }
 
       - uses: astral-sh/setup-uv@v6
         with:
@@ -64,7 +84,7 @@ jobs:
           & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DAppVersion=$env:VERSION" packaging\hospital_server\windows.iss
           if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed" }
 
-      - name: Check that it installs, serves, updates and uninstalls
+      - name: Check that it installs, serves, restarts, restores, updates and uninstalls
         run: packaging\hospital_server\check_installer.ps1 packaging\dist\TALA-Health-Server-Setup.exe
 
       - uses: actions/upload-artifact@v4

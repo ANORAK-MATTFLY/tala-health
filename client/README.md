@@ -8,11 +8,11 @@ app can also share its accounts with other computers through a hospital server, 
 
 ```bash
 make run           # the server, in one terminal
-make hospital      # once: an account (asks for a name and a PIN) to sign in with
+make account       # once: an account (asks for a name, a role and a PIN) to sign in with
 make client-run    # the app (macOS), in another
 make client-test   # analysis and tests, with a fake server
 # The app against the running server and the real model:
-cd client && flutter test integration_test -d macos "--dart-define=TALA_HOSPITAL=<name>" --dart-define=TALA_PIN=...
+cd client && flutter test integration_test -d macos "--dart-define=TALA_NAME=<name>" --dart-define=TALA_PIN=...
 ```
 
 ## Layout
@@ -48,15 +48,17 @@ have a Windows code-signing certificate and an Apple Developer ID (with notarisa
 ## On a hospital's computer
 
 1. Install and open the app. The first start can take a minute or more while the antivirus reads the new files.
-2. Create the hospital's account: its name and a 4-digit PIN, asked each time the app is opened.
+2. Create the first account: your name and a 4-digit PIN, asked each time the app is opened. It is an administrator: click
+   your name at the top left to add the others, see the access log or change your PIN.
 
-The account and the log (`server.log`, for support) are in:
+The accounts and the log (`server.log`, for support) are in:
 
 - Windows: `%LOCALAPPDATA%\TALA Health`
 - macOS: `~/Library/Containers/health.tala.talaHealth/Data/Library/Application Support/TALA Health`
 
-No image or result is ever saved there. **Forgotten PIN:** close the app and delete `tala.sqlite3` in that folder; the app
-then asks to create the account again.
+No image or result is ever saved there. **Forgotten PIN:** an administrator gives a new one in the app. If no administrator
+can sign in, close the app and delete `tala.sqlite3` in that folder: all the accounts and the log are lost, and the app asks
+to create the first account again.
 
 ## Connecting to a hospital server
 
@@ -65,7 +67,7 @@ For the same accounts on several computers, each analysing its own images: [docs
 ## Connecting to an analysis server
 
 For several computers using one for their analyses. Start the shared one with
-`HOST=0.0.0.0 TALA_ALLOWED_HOSTS=<its address> make run`, create the hospital's account on it with `make hospital` (see
+`HOST=0.0.0.0 TALA_ALLOWED_HOSTS=<its address> make run`, create the accounts on it with `make account` (see
 [docs/setup.md](../docs/setup.md)), then set its address in the app under Réglages > Serveur d'analyse.
 
 That server uses plain HTTP, so PINs and images can be read on the network: put it behind HTTPS before using it with real

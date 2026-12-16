@@ -41,7 +41,7 @@ Source: "service.ps1"; DestDir: "{app}"; Flags: ignoreversion
 Name: "{autoprograms}\Serveur TALA Health"; Filename: "{app}\tala-hospital-server.exe"
 
 [Run]
-Filename: "{app}\tala-hospital-server.exe"; Description: "Voir l'adresse et le code du serveur, et créer un compte"; Flags: nowait postinstall skipifsilent runascurrentuser
+Filename: "{app}\tala-hospital-server.exe"; Description: "Voir l'adresse et le code du serveur, et créer les comptes"; Flags: nowait postinstall skipifsilent runascurrentuser
 
 [UninstallRun]
 Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\service.ps1"" remove"; Flags: runhidden; RunOnceId: "RemoveServer"
