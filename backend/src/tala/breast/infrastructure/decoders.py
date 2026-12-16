@@ -15,6 +15,7 @@ from PIL import Image, ImageOps, UnidentifiedImageError
 
 from tala.breast.domain.errors import UnreadableImage
 from tala.breast.domain.model import Laterality, Mammogram, SourceFormat, View
+from tala.breast.infrastructure import compressed
 
 INPUT_SIZE = (912, 1520)  # PIL (width, height)
 PICTURE_WARNING = "Image non DICOM : le modèle a été entraîné et testé uniquement sur des mammographies DICOM."
@@ -72,11 +73,14 @@ class MammoFmDecoder:
     def _decode_dicom(self, name: str, data: bytes) -> Mammogram:
         try:
             header = pydicom.dcmread(io.BytesIO(data), stop_before_pixels=True, force=True)
+            damaged = not compressed.is_consistent(pydicom.dcmread(io.BytesIO(data), force=True))
         except Exception as exc:
             raise UnreadableImage("Fichier DICOM illisible.") from exc
         warnings = _check_exam_type(header)
         if str(header.get("PresentationIntentType", "")).upper() == "FOR PROCESSING":
             raise UnreadableImage("Image « For Processing » (brute) : utilisez l'image « For Presentation ».")
+        if damaged:
+            raise UnreadableImage("Fichier DICOM abîmé : exportez-le à nouveau.")
         import mammofm  # heavy import, kept local to this adapter
 
         try:

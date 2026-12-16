@@ -52,6 +52,26 @@ def synthetic_mammogram() -> bytes:
     return out.getvalue()
 
 
+def compress(dicom: bytes, syntax: int) -> bytes:
+    """As hospital archives often store them: checks that the package has what reads them."""
+    import gdcm
+
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+        plain, compressed = Path(tmp) / "plain.dcm", Path(tmp) / "compressed.dcm"
+        plain.write_bytes(dicom)
+        reader, change, writer = gdcm.ImageReader(), gdcm.ImageChangeTransferSyntax(), gdcm.ImageWriter()
+        reader.SetFileName(str(plain))
+        assert reader.Read()
+        change.SetTransferSyntax(gdcm.TransferSyntax(syntax))
+        change.SetInput(reader.GetImage())
+        assert change.Change()
+        writer.SetFile(reader.GetFile())
+        writer.SetFileName(str(compressed))
+        writer.SetImage(change.GetOutput())
+        assert writer.Write()
+        return compressed.read_bytes()
+
+
 def post(url: str, body: bytes, content_type: str, token: str = "") -> dict:
     headers = {"Content-Type": content_type, **({"Authorization": f"Bearer {token}"} if token else {})}
     try:
@@ -61,16 +81,17 @@ def post(url: str, body: bytes, content_type: str, token: str = "") -> dict:
         raise SystemExit(f"{url}: {exc.code} {exc.read().decode()}") from exc
 
 
-def analyse(url: str, token: str) -> None:
+def analyse(url: str, token: str, dicom: bytes) -> float:
     boundary = "tala-smoke-test"
     body = (f'--{boundary}\r\nContent-Disposition: form-data; name="files"; filename="vue.dcm"\r\n'
             "Content-Type: application/octet-stream\r\n\r\n").encode()
-    body += synthetic_mammogram() + f"\r\n--{boundary}--\r\n".encode()
+    body += dicom + f"\r\n--{boundary}--\r\n".encode()
     started = time.time()
     answer = post(f"{url}/api/breast/analyses", body, f"multipart/form-data; boundary={boundary}", token)
     assert not answer["problems"], answer["problems"]
     assert 0 <= answer["results"][0]["cancer"] <= 1
     print(f"Analysed one image in {time.time() - started:.1f} s")
+    return answer["results"][0]["cancer"]
 
 
 def is_up(url: str) -> bool:
@@ -98,7 +119,12 @@ def check(server: Path, folder: Path) -> None:
 
         account = json.dumps({"name": "Hôpital d'essai", "password": "4826"}).encode()
         token = post(f"{url}/api/auth/setup", account, "application/json")["token"]
-        analyse(url, token)
+        import gdcm
+
+        dicom = synthetic_mammogram()
+        score = analyse(url, token, dicom)
+        for syntax in (gdcm.TransferSyntax.JPEGLosslessProcess14_1, gdcm.TransferSyntax.JPEGLSLossless):
+            assert analyse(url, token, compress(dicom, syntax)) == score, "a compressed DICOM gives another result"
     except BaseException:
         if log.exists():
             print(log.read_text(encoding="utf-8", errors="replace")[-8000:], file=sys.stderr)

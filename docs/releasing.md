@@ -67,7 +67,6 @@ requests). The real model's accuracy is not measured there (`make test-model` an
   certificate, and an Apple Developer ID with notarisation. `packaging/add_server_to_macos_app.sh` already takes
   `CODESIGN_IDENTITY`; notarisation and the Windows signature remain to be added to the workflow.
 - **No demo cases** in GitHub's installers: their images are not in git. `make client-dmg` builds a macOS one with them.
-- **Compressed DICOMs.** JPEG Lossless and JPEG-LS files cannot be read yet, and hospital archives often use them.
 
 Installing it, where accounts and logs are, forgotten PINs: [client/README.md](../client/README.md).
 
