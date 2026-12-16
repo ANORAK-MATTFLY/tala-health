@@ -5,7 +5,7 @@ PORT ?= 8000
 # uv runs the project environment in backend/.venv; ignore any other virtualenv active in the shell.
 unexport VIRTUAL_ENV
 
-.PHONY: help setup hooks run account test test-model lint format cmmd-data evaluate demo-cases client-run client-test server-bundle hospital-server-bundle client-dmg central-test
+.PHONY: help setup hooks run account test test-model lint format cmmd-data evaluate demo-cases client-run client-test server-bundle hospital-server-bundle client-dmg central-test audit
 
 help:  ## List tasks
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
@@ -34,6 +34,12 @@ test-model:  ## Slow test: the real model on the demo cases
 central-test:  ## TALA Central: types, tests, build, then the hospital side against it
 	cd central && pnpm install --frozen-lockfile && pnpm next typegen && pnpm check && pnpm test && pnpm build
 	cd backend && uv run --frozen pytest -q -m central
+
+audit:  ## Known vulnerabilities in the libraries we install (asks pypi.org and npm)
+	cd backend && uv export --frozen --quiet --no-hashes --all-extras --all-groups --no-emit-project --no-emit-package mammofm \
+		--output-file .audit.txt && uvx pip-audit==2.10.1 --requirement .audit.txt --no-deps --disable-pip --desc off; \
+		status=$$?; rm -f .audit.txt; exit $$status
+	cd central && pnpm audit --audit-level moderate
 
 lint:  ## Static checks
 	cd backend && uv run --frozen ruff check src tests ../research

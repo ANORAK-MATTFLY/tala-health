@@ -9,12 +9,12 @@ dependencies = [
   "celery[redis]>=5.5,<6",
   "uvicorn>=0.33,<0.34",
   "numpy>=2.2,<3",
-  "pillow>=12,<13",
+  "pillow>=13,<14",
   "pydicom>=3,<4",
-  "torch==2.8.0",
+  "torch==2.14.1",
   # Mammo-FM's DICOM preprocessor (crop + resize to 1520x912). Code is Apache-2.0; we do not use its weights.
   "mammofm",
-  "cryptography>=45,<47",
+  "cryptography>=50,<52",
   "psycopg[binary]>=3.2,<4",
   "certifi>=2025.1",
 ]
@@ -25,12 +25,16 @@ research = [
   "pandas>=2.2",
   "scikit-learn>=1.5",
   "openpyxl>=3.1",
-  "transformers>=4.48,<5",
 ]
 
 [dependency-groups]
 dev = ["pytest>=8", "ruff>=0.8", "fakeredis>=2.30"]
 package = ["pyinstaller>=6.16,<7"]  # the server inside the desktop app: make server-bundle
+
+[tool.uv]
+# Mammo-FM asks for old versions with known vulnerabilities. We only use its DICOM preprocessor: it gives the same pixels
+# with Pillow 13, and does not use transformers, which is therefore never installed.
+override-dependencies = ["pillow>=13,<14", "transformers ; python_version < '3'"]
 
 [tool.uv.sources]
 mammofm = { path = "../third_party/Mammo-FM" }
