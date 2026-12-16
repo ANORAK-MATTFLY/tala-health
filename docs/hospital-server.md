@@ -59,7 +59,7 @@ update; on that computer, accounts already used there can still sign in and anal
 | `postgres.password` | Its password: never share it |
 | `backup.code` | The backup code |
 | `backups\` | The last 30 backups |
-| `server.log`, `postgres.log` | For support |
+| `server.log`, `postgres.log`, `update.log` | For support |
 
 ## Backups
 

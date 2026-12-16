@@ -8,7 +8,10 @@ $data = Join-Path $env:ProgramData $name
 
 function Install([string]$File = $Installer) {
     $setup = Start-Process $File -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES" -Wait -PassThru
-    if ($setup.ExitCode -ne 0) { throw "The installer exited with $($setup.ExitCode)" }
+    if ($setup.ExitCode -ne 0) {
+        Get-Content "$data\update.log", "$data\server.log" -Tail 40 -ErrorAction Ignore | Write-Host
+        throw "The installer exited with $($setup.ExitCode)"
+    }
 }
 
 function Get-UpdateBackups { @(Get-ChildItem "$data\backups" -Filter *.talabackup -ErrorAction Ignore) }
