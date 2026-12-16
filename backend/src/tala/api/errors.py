@@ -54,14 +54,15 @@ FRAMEWORK_MESSAGES = {
 
 def answer(exc: Exception) -> tuple[int, dict] | None:
     """HTTP status and body for one of our own errors; None for any other."""
-    if type(exc) not in STATUS:
+    status = next((STATUS[kind] for kind in type(exc).__mro__ if kind in STATUS), None)
+    if status is None:
         return None
     detail: dict = {"message": str(exc)}
     if isinstance(exc, NothingToAnalyse):
         detail["files"] = [{"name": n, "problem": p} for n, p in exc.problems]
     if isinstance(exc, LabelsNeeded):
         detail["labels_needed"] = [presenters.image_to_label(i, m) for i, m in exc.images]
-    return STATUS[type(exc)], {"detail": detail}
+    return status, {"detail": detail}
 
 
 def handle(exc: Exception, context: dict) -> Response | None:

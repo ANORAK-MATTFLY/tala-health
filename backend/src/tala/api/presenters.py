@@ -14,8 +14,11 @@ from tala.breast.application.analyze import AnalysisReport
 from tala.breast.domain.model import DemoCase, Mammogram, SourceFormat
 
 
-def login(account: Account, token: str) -> schemas.LoginOut:
-    return schemas.LoginOut(token=token, account=schemas.SignedIn(name=account.name, role=account.role))
+def login(account: Account, token: str, warning: str = "") -> schemas.LoginOut:
+    signed_in = schemas.SignedIn(name=account.name, role=account.role)
+    if warning:
+        signed_in["warning"] = warning
+    return schemas.LoginOut(token=token, account=signed_in)
 
 
 def account(a: Account) -> schemas.AccountOut:

@@ -16,7 +16,7 @@ void main() {
   late List<http.Request> requests;
   late http.Response? Function(http.Request) refuse;
 
-  Future<void> signIn(WidgetTester tester, {String role = 'administrator', Size size = const Size(1200, 900)}) async {
+  Future<void> signIn(WidgetTester tester, {String role = 'administrator', String? warning, Size size = const Size(1200, 900)}) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -28,7 +28,7 @@ void main() {
       final refused = refuse(req);
       if (refused != null) return refused;
       return switch ((req.method, req.url.path)) {
-        (_, '/api/auth/login') => json({'token': 'jeton', 'account': {'name': 'Dr Mbuyi', 'role': role}}),
+        (_, '/api/auth/login') => json({'token': 'jeton', 'account': {'name': 'Dr Mbuyi', 'role': role, 'warning': ?warning}}),
         (_, '/api/auth/pin') => http.Response('', 204),
         ('GET', '/api/accounts') => json([
             {'id': 1, 'name': 'Dr Mbuyi', 'role': 'administrator', 'active': true, 'locked': false},
@@ -128,6 +128,12 @@ void main() {
     refuse = (_) => json({'detail': {'message': "Le serveur de l'hôpital ne répond pas."}}, 503);
     await choose(tester, own('Administrateur'), 'Gérer les comptes');
     expect(find.text("Le serveur de l'hôpital ne répond pas."), findsOneWidget);
+  });
+
+  testWidgets('a warning given at login stays visible, and stops nothing', (tester) async {
+    await signIn(tester, warning: 'Demandez à un administrateur de mettre à jour le serveur.');
+    expect(find.textContaining('mettre à jour le serveur'), findsOneWidget);
+    expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Importer une mammographie')).onPressed, isNotNull);
   });
 
   testWidgets('the new dialogs fit a small window', (tester) async {

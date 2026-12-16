@@ -122,7 +122,8 @@ class _HomeScreenState extends State<HomeScreen> {
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 1000),
                     child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                      if (controller.central?.licence?.warning case final warning?) _LicenceWarning(warning),
+                      if (widget.session.account?.warning case final warning?) _Warning(warning),
+                      if (controller.central?.licence?.warning case final warning?) _Warning(warning),
                       const _Intro(),
                       _stage(context),
                       const SizedBox(height: 20),
@@ -464,8 +465,8 @@ class _AccountMenu extends StatelessWidget {
   }
 }
 
-class _LicenceWarning extends StatelessWidget {
-  const _LicenceWarning(this.text);
+class _Warning extends StatelessWidget {
+  const _Warning(this.text);
 
   final String text;
 

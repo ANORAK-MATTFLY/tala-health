@@ -26,6 +26,7 @@ from pathlib import Path
 
 from tala.api import hospital_backup, hospital_database
 from tala.api.hospital_backup import BackupProblem
+from tala.shared.config import version
 from tala.shared.log_file import log_to, shorten
 from tala.shared.server_code import code_of, readable
 
@@ -298,6 +299,7 @@ def show_identity(folder: Path, port: int) -> None:
     if not found:
         print("  Adresse : aucune, cet ordinateur n'est connecté à aucun réseau")
     print(f"  Code    : {readable(server_code(folder))}")
+    print(f"Version du serveur : {version()}")
 
 
 def menu(folder: Path, port: int) -> None:
