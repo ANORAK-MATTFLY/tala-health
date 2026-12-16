@@ -49,7 +49,7 @@ model card. Enable with `TALA_CANCER_HEAD=... TALA_MODEL_CARD=... make run`.
 | Script | Environment | Model |
 |---|---|---|
 | `prep_image.py in.dcm out.png` | `backend/.venv` | Mammo-FM preprocessor (no weights) |
-| `test_medsam.py img.png mask.png x0 y0 x1 y1` | `backend/.venv` (needs the `research` extra) | MedSAM outlining |
+| `test_medsam.py img.png mask.png x0 y0 x1 y1` | `.venvs/medgemma`, which has `transformers` (`backend/.venv` does not) | MedSAM outlining |
 | `test_medgemma.py img.png [--adapter]` | `.venvs/medgemma` | MedGemma 1.5 + mammogram LoRA (gated base model) |
 | `run_mri_demo.py` | `.venvs/tf` | Breast MRI classifier (Hirsch et al.) |
 

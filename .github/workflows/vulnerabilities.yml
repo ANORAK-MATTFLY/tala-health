@@ -1,0 +1,33 @@
+# Known vulnerabilities in the libraries we install: on pull requests, and every Monday, as new ones are found in old versions.
+# A failure may come from a library that the pull request does not touch: fix it in another one.
+name: Vulnerable libraries
+
+on:
+  pull_request:
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    name: Vulnerable libraries
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: central/package.json
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.10.4"
+
+      - name: Fetch third-party code (uv reads its dependencies)
+        run: scripts/fetch_third_party.sh Mammo-FM
+
+      - run: make audit
