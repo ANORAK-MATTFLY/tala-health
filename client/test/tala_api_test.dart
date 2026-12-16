@@ -25,7 +25,7 @@ void main() {
       sent = req;
       return json(analysisJson());
     })));
-    expect(await api.login('hgr kinshasa', 'x'), 'HGR Kinshasa');
+    expect((await api.login('dr mbuyi', 'x')).name, 'Dr Mbuyi');
     await api.analyze([UploadFile('a.dcm', [1])]);
     expect(sent.headers['Authorization'], 'Bearer jeton');
   });

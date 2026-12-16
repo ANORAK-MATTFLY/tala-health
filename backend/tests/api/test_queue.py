@@ -8,7 +8,8 @@ import pytest
 from django.test import Client
 from redis.exceptions import ConnectionError as NoRedis
 
-from tala.accounts.models import Hospital, Session
+from tala.accounts import service
+from tala.accounts.models import Role, Session
 from tala.api import container, queue
 from tala.api.container import UseCases
 from tala.breast.application.analyze import AnalyzeMammograms, RunDemoCase
@@ -33,7 +34,7 @@ def client(monkeypatch, db, settings_override, redis):
     monkeypatch.setattr(container, "_use_cases", UseCases(analyze, RunDemoCase(FakeCatalog(), analyze)))
     queue.app.conf.task_always_eager = True
     settings_override(REDIS_URL="redis://queue.invalid")
-    token = Session.open(Hospital.objects.create_hospital("HGR Kinshasa", "4826"))
+    token = Session.open(service.create("HGR Kinshasa", "4826", Role.DOCTOR, by="test"))
     yield Client(headers={"host": "127.0.0.1", "authorization": f"Bearer {token}"}, raise_request_exception=False)
     queue.app.conf.task_always_eager = False
 

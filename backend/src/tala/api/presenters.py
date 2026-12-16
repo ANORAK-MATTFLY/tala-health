@@ -5,16 +5,27 @@ import base64
 import io
 
 import numpy as np
+from django.utils import timezone
 from PIL import Image
 
-from tala.accounts.models import Hospital
+from tala.accounts.models import Account, Event
 from tala.api import schemas
 from tala.breast.application.analyze import AnalysisReport
 from tala.breast.domain.model import DemoCase, Mammogram, SourceFormat
 
 
-def login(hospital: Hospital, token: str) -> schemas.LoginOut:
-    return schemas.LoginOut(token=token, hospital=schemas.HospitalOut(name=hospital.name))
+def login(account: Account, token: str) -> schemas.LoginOut:
+    return schemas.LoginOut(token=token, account=schemas.SignedIn(name=account.name, role=account.role))
+
+
+def account(a: Account) -> schemas.AccountOut:
+    return schemas.AccountOut(id=a.pk, name=a.name, role=a.role, active=a.is_active,
+                              locked=a.locked_until is not None and a.locked_until > timezone.now())
+
+
+def event(e: Event) -> schemas.EventOut:
+    return schemas.EventOut(at=e.at.isoformat(), action=e.get_action_display(), who=e.who, about=e.about,
+                            computer=e.computer)
 
 
 def _data_url(img: Image.Image, max_side: int = 760) -> str:

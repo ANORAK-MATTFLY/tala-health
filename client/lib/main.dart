@@ -69,7 +69,7 @@ class _TalaAppState extends State<TalaApp> {
           builder: (context, _) {
             final ServerSettings settings = widget.settings;
             if (settings.activeUrl == null) return LocalServerScreen(settings: settings);
-            if (widget.session.hospital != null) return HomeScreen(settings: settings, session: widget.session);
+            if (widget.session.account != null) return HomeScreen(settings: settings, session: widget.session);
             if (settings.useLocal && settings.local!.setupNeeded) {
               return SetupScreen(settings: settings, session: widget.session);
             }

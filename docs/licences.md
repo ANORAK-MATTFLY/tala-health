@@ -16,7 +16,8 @@
 evaluation: wait for BatmanLab's written answer, or replace the model first. The licence texts and credits are in the
 installed `tala-server` folder, under `_internal/licences` (from `packaging/NOTICE.txt`).
 
-The hospital server's installer (`TALA-Health-Server-Setup.exe`) contains no model, so this does not apply to it.
+The hospital server's installer (`TALA-Health-Server-Setup.exe`) contains no model, so this does not apply to it. It contains
+PostgreSQL (PostgreSQL License) and psycopg (LGPL 3.0), both allowed in a commercial product: keep its `NOTICE.txt`.
 
 The app's installers also contain Redis 7.2, the last version under the BSD licence: check the terms before moving to a later one.
 

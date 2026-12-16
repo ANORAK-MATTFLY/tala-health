@@ -9,62 +9,120 @@ import json
 import logging
 import ssl
 from http.client import HTTPException, HTTPSConnection
+from typing import Any
 from urllib.parse import urlsplit
 
 from django.conf import settings
-from django.contrib.auth import authenticate
+from rest_framework.exceptions import AuthenticationFailed
+from rest_framework.request import Request
+from rest_framework.response import Response
 
-from tala.accounts.models import Hospital
-from tala.api.errors import HospitalServerProblem, TooManyAttempts, WrongCredentials
+from tala.accounts import service
+from tala.accounts.models import Account, Session
+from tala.api.errors import HospitalServerProblem
 from tala.shared.server_code import code_of, normalise
 
 DEFAULT_PORT = 8443
 CONNECT_SECONDS = 5  # then the accounts known here are used
 ANSWER_SECONDS = 20
+UNREACHABLE = (OSError, HTTPException, ValueError)
 log = logging.getLogger("tala")
 
 
-def sign_in(name: str, pin: str) -> Hospital:
-    """This computer's copy of the account, once the hospital server has accepted it. Otherwise, raises an error."""
+# The login this computer has on the hospital server, for each session here. In memory only: the app signs out when its
+# server stops. None after signing in without the hospital server.
+_tokens: dict[int, str] = {}
+
+
+def sign_in(name: str, pin: str) -> tuple[Account, str]:
+    """This computer's copy of the account and a token for the app, once the hospital server has accepted the login."""
     try:
-        status, body = _ask(name, pin)
-    except (OSError, HTTPException, ValueError) as exc:
+        status, body = _ask("POST", "/api/auth/login", {"name": name, "password": pin})
+    except UNREACHABLE as exc:
         log.warning("The hospital server does not answer: %r", exc)
-        known = _known_here(name, pin)
-        if known is None:
-            raise HospitalServerProblem(
-                "Le serveur de l'hôpital ne répond pas. En attendant, seul un compte déjà utilisé sur cet ordinateur "
-                "peut se connecter, avec son code PIN habituel.") from exc
-        return known
+        return _sign_in_without_it(name, pin)
     if status == 200:
-        return _remember(body["hospital"]["name"], pin)
+        account = _remember(body["account"], pin)
+        token = Session.open(account)
+        _tokens[Session.find(token).pk] = body["token"]
+        return account, token
     if status == 401:
-        known = _known_here(name, pin)
-        if known is not None:  # its PIN was changed or it was closed, on the server
+        known = _account_here(name)
+        if known is not None and known.check_password(pin):  # its PIN was changed or it was closed, on the server
             known.delete()
-        raise WrongCredentials("Nom de l'hôpital ou code PIN incorrect.")
+        raise service.WrongPin(_message(body))
     if status == 429:
-        raise TooManyAttempts("Trop de tentatives de connexion. Réessayez dans une minute.")
+        raise service.Locked(_message(body))
     log.error("The hospital server answered %s", status)
     raise HospitalServerProblem("Le serveur de l'hôpital a rencontré une erreur. Réessayez.")
 
 
-def _known_here(name: str, pin: str) -> Hospital | None:
-    return authenticate(username=Hospital.username_for(name), password=pin)
+def _sign_in_without_it(name: str, pin: str) -> tuple[Account, str]:
+    if _account_here(name) is None:
+        raise HospitalServerProblem(
+            "Le serveur de l'hôpital ne répond pas. En attendant, seul un compte déjà utilisé sur cet ordinateur "
+            "peut se connecter, avec son code PIN habituel.")
+    account = service.sign_in(name, pin)
+    return account, Session.open(account)
 
 
-def _remember(name: str, pin: str) -> Hospital:
-    hospital = Hospital.objects.filter(username=Hospital.username_for(name)).first()
-    if hospital is None:
-        return Hospital.objects.create_hospital(name, pin)
-    if not hospital.check_password(pin):
-        hospital.set_password(pin)
-    hospital.name = name
-    hospital.save()
-    return hospital
+def sign_out(session: Session) -> None:
+    token = _tokens.pop(session.pk, None)
+    if token is not None:
+        try:
+            _ask("POST", "/api/auth/logout", token=token)
+        except (*UNREACHABLE, HospitalServerProblem) as exc:  # this login ends there by itself within 12 hours
+            log.warning("Not signed out of the hospital server: %r", exc)
+    service.sign_out(session)
 
 
-def _ask(name: str, pin: str) -> tuple[int, dict]:
+def forward(session: Session, request: Request) -> Response:
+    """The hospital server's answer to this request, made with the login of the person who is signed in here."""
+    return _answer(session, request.method, request.path, request.data or None)
+
+
+def change_own_pin(session: Session, current: str, new: str) -> Response:
+    response = _answer(session, "POST", "/api/auth/pin", {"current": current, "new": new})
+    if response.status_code == 204:
+        service.change_pin(session.account, new, session.account.name, keep_session=session)
+    return response
+
+
+def _answer(session: Session, method: str, path: str, data: object = None) -> Response:
+    token = _tokens.get(session.pk)
+    if token is None:
+        raise HospitalServerProblem("Vous vous êtes connecté sans le serveur de l'hôpital. Quand il répondra, "
+                                    "déconnectez-vous puis reconnectez-vous pour le faire.")
+    try:
+        status, body = _ask(method, path, data, token)
+    except UNREACHABLE as exc:
+        raise HospitalServerProblem("Le serveur de l'hôpital ne répond pas. Réessayez plus tard.") from exc
+    if status == 401:  # the account was closed, its PIN changed, or the login is too old
+        _tokens.pop(session.pk, None)
+        session.delete()
+        raise AuthenticationFailed
+    return Response(body, status=status)
+
+
+def _account_here(name: str) -> Account | None:
+    return Account.objects.filter(username=Account.username_for(name)).first()
+
+
+def _remember(signed_in: dict, pin: str) -> Account:
+    account = _account_here(signed_in["name"]) or Account(username=Account.username_for(signed_in["name"]))
+    account.name, account.role = signed_in["name"], signed_in["role"]
+    account.failed_logins, account.locked_until = 0, None
+    if not account.pk or not account.check_password(pin):
+        account.set_password(pin)
+    account.save()
+    return account
+
+
+def _message(body: object) -> str:
+    return body["detail"]["message"]
+
+
+def _ask(method: str, path: str, data: object = None, token: str = "") -> tuple[int, Any]:
     address = urlsplit(f"//{settings.HOSPITAL_SERVER}")
     # The usual checks need a certificate from an authority. Ours is checked by its code, before anything is sent.
     context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
@@ -80,9 +138,12 @@ def _ask(name: str, pin: str) -> tuple[int, dict]:
             raise HospitalServerProblem(
                 "Le serveur qui répond n'est pas celui de l'hôpital : son code est différent. Contactez "
                 "l'administrateur du serveur TALA.")
-        connection.request("POST", "/api/auth/login", json.dumps({"name": name, "password": pin}),
-                           {"Content-Type": "application/json"})
+        headers = {"Content-Type": "application/json"}
+        if token:
+            headers["Authorization"] = f"Bearer {token}"
+        connection.request(method, path, None if data is None else json.dumps(data), headers)
         response = connection.getresponse()
-        return response.status, json.loads(response.read())
+        content = response.read()
+        return response.status, json.loads(content) if content else None
     finally:
         connection.close()

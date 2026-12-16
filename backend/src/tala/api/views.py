@@ -2,11 +2,10 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
 
 from django.conf import settings
-from django.contrib.auth import authenticate
-from django.contrib.auth.password_validation import validate_password
-from django.core.exceptions import ValidationError as DjangoValidationError
+from django.db import transaction
 from rest_framework import serializers
 from rest_framework.exceptions import NotFound, ParseError
 from rest_framework.parsers import JSONParser
@@ -14,10 +13,11 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from tala.accounts.models import Hospital, Session
+from tala.accounts import service
+from tala.accounts.models import Account, Event, Role, Session
 from tala.api import container, hospital_link, presenters
-from tala.api.authentication import LoginThrottle
-from tala.api.errors import TooLarge, WrongCredentials
+from tala.api.authentication import IsAdministrator, LoginThrottle
+from tala.api.errors import TooLarge
 from tala.breast.domain.errors import NothingToAnalyse
 from tala.breast.domain.model import Laterality, View, ViewLabel
 from tala.shared.config import Settings
@@ -30,6 +30,10 @@ class Health(APIView):
     def get(self, request: Request) -> Response:
         # The app checks `server` before it connects a computer to a hospital server.
         return Response({"status": "ok", **({"server": "hospital"} if settings.IS_HOSPITAL_SERVER else {})})
+
+
+def _computer(request: Request) -> str:
+    return request.META.get("REMOTE_ADDR") or ""
 
 
 class Credentials(serializers.Serializer):
@@ -47,17 +51,16 @@ class Login(APIView):
         credentials.is_valid(raise_exception=True)
         name, pin = credentials.validated_data["name"], credentials.validated_data["password"]
         if settings.HOSPITAL_SERVER:
-            hospital = hospital_link.sign_in(name, pin)
+            account, token = hospital_link.sign_in(name, pin)
         else:
-            hospital = authenticate(request, username=Hospital.username_for(name), password=pin)
-            if hospital is None:
-                raise WrongCredentials("Nom de l'hôpital ou code PIN incorrect.")
-        return Response(presenters.login(hospital, Session.open(hospital)))
+            account = service.sign_in(name, pin, _computer(request))
+            token = Session.open(account)
+        return Response(presenters.login(account, token))
 
 
 class Setup(APIView):
-    """The desktop app's first start: create this computer's account and sign in. Only when the server runs inside the
-    app, without a hospital server, and only while there is no account."""
+    """The desktop app's first start: create this computer's first account, an administrator, and sign in. Only when the
+    server runs inside the app, without a hospital server, and only while there is no account."""
 
     authentication_classes = []
     permission_classes = []
@@ -65,25 +68,111 @@ class Setup(APIView):
     parser_classes = [JSONParser]  # a web page open in a browser cannot send JSON here without being allowed to
 
     def post(self, request: Request) -> Response:
-        if not settings.STANDALONE or settings.HOSPITAL_SERVER or Hospital.objects.exists():
+        if not settings.STANDALONE or settings.HOSPITAL_SERVER or Account.objects.exists():
             raise NotFound
         credentials = Credentials(data=request.data)
         credentials.is_valid(raise_exception=True)
-        name, pin = credentials.validated_data["name"], credentials.validated_data["password"]
-        try:
-            validate_password(pin)
-        except DjangoValidationError as exc:
-            raise serializers.ValidationError from exc
-        if not Hospital.username_for(name):
-            raise serializers.ValidationError
-        hospital = Hospital.objects.create_hospital(name, pin)
-        return Response(presenters.login(hospital, Session.open(hospital)))
+        name = credentials.validated_data["name"]
+        account = service.create(name, credentials.validated_data["password"], Role.ADMINISTRATOR, by=name)
+        return Response(presenters.login(account, Session.open(account)))
 
 
 class Logout(APIView):
     def post(self, request: Request) -> Response:
-        request.auth.delete()
+        if settings.HOSPITAL_SERVER:
+            hospital_link.sign_out(request.auth)
+        else:
+            service.sign_out(request.auth, _computer(request))
         return Response(status=204)
+
+
+class PinChange(serializers.Serializer):
+    current = serializers.CharField(max_length=200)
+    new = serializers.CharField(max_length=200)
+
+
+class OwnPin(APIView):
+    """Change one's own PIN. The other computers where it is signed in are signed out."""
+
+    def post(self, request: Request) -> Response:
+        pins = PinChange(data=request.data)
+        pins.is_valid(raise_exception=True)
+        current, new = pins.validated_data["current"], pins.validated_data["new"]
+        if settings.HOSPITAL_SERVER:
+            return hospital_link.change_own_pin(request.auth, current, new)
+        try:
+            service.check_pin(request.user, current, _computer(request))
+        except service.WrongPin as exc:  # not a 401, which would sign the app out
+            raise service.Refused("Le code PIN actuel est incorrect.") from exc
+        service.change_pin(request.user, new, request.user.name, _computer(request), keep_session=request.auth)
+        return Response(status=204)
+
+
+class AdministratorView(APIView):
+    """On a computer connected to a hospital server, the accounts are there: the request is passed on."""
+
+    permission_classes = [IsAdministrator]
+
+    def answer(self, request: Request, here: Callable[[], Response]) -> Response:
+        return hospital_link.forward(request.auth, request) if settings.HOSPITAL_SERVER else here()
+
+
+class NewAccount(Credentials):
+    role = serializers.CharField(max_length=20)
+
+
+class Accounts(AdministratorView):
+    def get(self, request: Request) -> Response:
+        return self.answer(request, lambda: Response(
+            [presenters.account(a) for a in Account.objects.order_by("username")]))
+
+    def post(self, request: Request) -> Response:
+        def create() -> Response:
+            new = NewAccount(data=request.data)
+            new.is_valid(raise_exception=True)
+            created = service.create(new.validated_data["name"], new.validated_data["password"],
+                                     new.validated_data["role"], request.user.name, _computer(request))
+            return Response(presenters.account(created), status=201)
+
+        return self.answer(request, create)
+
+
+class AccountChange(serializers.Serializer):
+    password = serializers.CharField(max_length=200, required=False)
+    role = serializers.CharField(max_length=20, required=False)
+    active = serializers.BooleanField(required=False)
+
+
+class AccountDetail(AdministratorView):
+    def patch(self, request: Request, account_id: int) -> Response:
+        def change() -> Response:
+            account = Account.objects.filter(pk=account_id).first()
+            if account is None:
+                raise NotFound
+            changes = AccountChange(data=request.data)
+            changes.is_valid(raise_exception=True)
+            by, computer = request.user.name, _computer(request)
+            with transaction.atomic():  # all of them, or none
+                if "role" in changes.validated_data:
+                    service.change_role(account, changes.validated_data["role"], by, computer)
+                if "active" in changes.validated_data:
+                    service.set_active(account, changes.validated_data["active"], by, computer)
+                if "password" in changes.validated_data:
+                    keep = request.auth if account == request.user else None
+                    service.change_pin(account, changes.validated_data["password"], by, computer, keep_session=keep)
+            return Response(presenters.account(account))
+
+        return self.answer(request, change)
+
+
+class Events(AdministratorView):
+    """The access log, newest first."""
+
+    LIMIT = 500
+
+    def get(self, request: Request) -> Response:
+        return self.answer(request, lambda: Response(
+            [presenters.event(e) for e in Event.objects.order_by("-at", "-pk")[:self.LIMIT]]))
 
 
 class Analyses(APIView):
@@ -102,8 +191,12 @@ class Analyses(APIView):
             from tala.api import queue  # only here: importing it needs a Redis address
 
             status, body = queue.analyse_files(uploads, labels)
-            return Response(body, status=status)
-        return Response(presenters.analysis(container.use_cases().analyze.execute(uploads, labels)))
+        else:
+            status, body = 200, presenters.analysis(container.use_cases().analyze.execute(uploads, labels))
+        if status == 200:
+            images = "1 image" if len(files) == 1 else f"{len(files)} images"
+            service.record(Event.Action.ANALYSED, request.user.name, images, _computer(request))
+        return Response(body, status=status)
 
 
 def _labels(raw: str | None) -> dict[int, ViewLabel]:

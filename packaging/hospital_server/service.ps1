@@ -18,6 +18,13 @@ function Remove-Server {
         $running | Stop-Process -Force
         $running | Wait-Process -Timeout 30
     }
+    # Its PostgreSQL, not another one. It loses nothing: it is made to recover from a sudden stop.
+    $database = Get-Process -Name "postgres", "pg_ctl" -ErrorAction Ignore |
+        Where-Object { $_.Path -and $_.Path.StartsWith("$PSScriptRoot\", "OrdinalIgnoreCase") }
+    if ($database) {
+        $database | Stop-Process -Force -ErrorAction Ignore  # the first one stops the others
+        $database | Wait-Process -Timeout 30 -ErrorAction Ignore
+    }
 }
 
 function Install-Server {
@@ -28,7 +35,7 @@ function Install-Server {
     icacls $data /inheritance:r /grant:r "*S-1-5-18:(OI)(CI)F" "*S-1-5-32-544:(OI)(CI)F" "*S-1-5-19:(OI)(CI)M" | Out-Null
     if ($LASTEXITCODE -ne 0) { throw "Could not protect $data" }
     & $program prepare
-    if ($LASTEXITCODE -ne 0) { throw "Could not create the certificate and the database" }
+    if ($LASTEXITCODE -ne 0) { throw "Could not create the certificate" }
 
     # Private networks only, whatever kind of network Windows thinks this is.
     New-NetFirewallRule -Name $name -DisplayName $name -Direction Inbound -Action Allow -Program $program -Protocol TCP `

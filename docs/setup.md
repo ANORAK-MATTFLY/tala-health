@@ -31,7 +31,7 @@ make demo-cases   # build artifacts/demo_cases from the evaluation
 ## 4. Run and test
 
 ```bash
-make hospital     # create an account: asks for the hospital's name and a 4-digit PIN
+make account      # create an account: asks for a name, a role and a 4-digit PIN
 make run          # the server, http://127.0.0.1:8000 (without the queue: docs/architecture.md)
 make client-run   # the desktop app, in another terminal
 make test         # fast tests
@@ -52,18 +52,23 @@ and put the server behind HTTPS before using it with real patient images.
 
 To share only accounts, with HTTPS, and analyse on each computer: [hospital-server.md](hospital-server.md).
 
-### Hospital accounts
+### Accounts
 
-Each hospital has one account with a 4-digit PIN, created on the server: there is no public sign-up. It signs in
-with its name (capitals and accents do not matter) and PIN. Its ID, shown at creation, is made from the name:
-"Hôpital Général de Goma" becomes `hopital-general-de-goma`. A login lasts 12 hours. Accounts are
-in `backend/tala.sqlite3` (not in git: back it up), which `make run` creates and updates.
+Each person has an account, a 4-digit PIN and a role: there is no public sign-up. They sign in with their name (capitals and
+accents do not matter) and PIN. A login lasts 12 hours.
+
+| Role | May |
+|---|---|
+| `doctor` (Médecin) | analyse images, change their own PIN |
+| `administrator` (Administrateur) | also manage the accounts and read the access log, in the app |
+
+After 5 wrong PINs, an account is locked for 15 minutes; a new PIN given by an administrator unlocks it. The rules are in
+`backend/src/tala/accounts/service.py`. Accounts are in `backend/tala.sqlite3` (not in git: back it up), which `make run`
+creates and updates. Accounts made before roles existed, one per hospital, became administrators with the same name and PIN.
 
 ```bash
-make hospital                                                         # create: asks for the name and PIN
+make account                                                 # create: asks for the name, role and PIN
 cd backend && uv run python manage.py changepassword <ID>    # new PIN; signs out everyone using it
-cd backend && uv run python manage.py shell -c \
-  "Hospital.objects.filter(username='<ID>').update(is_active=False)"   # close the account
 ```
 
 Django commands: `cd backend && uv run python manage.py check`. `manage.py runserver` works too and reloads on code

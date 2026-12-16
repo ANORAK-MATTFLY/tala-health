@@ -4,7 +4,7 @@ from django.core.exceptions import ValidationError
 
 
 class PinValidator:
-    """An account's password is a 4-digit PIN. Used by create_hospital and changepassword."""
+    """An account's password is a 4-digit PIN. Used by service.py and changepassword."""
 
     def validate(self, password: str, user=None) -> None:
         if not re.fullmatch(r"[0-9]{4}", password):

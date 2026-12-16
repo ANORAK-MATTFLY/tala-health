@@ -12,7 +12,7 @@ modules are planned.
 ```bash
 make setup    # third-party code + backend environment + git hook (then the weights: docs/setup.md)
 make run      # the server, on http://127.0.0.1:8000 (API only, Django)
-make hospital # create a hospital account (asks for its name and a 4-digit PIN)
+make account  # create an account (asks for a name, a role and a 4-digit PIN)
 make test
 make client-run   # the desktop app (Flutter), with the server running
 make client-dmg   # the macOS installer for hospitals: app, server and model in one file

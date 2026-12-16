@@ -1,5 +1,8 @@
-"""The hospital server, and a computer that checks its logins there: both real, over HTTPS."""
+"""The hospital server with its PostgreSQL, and a computer that checks its logins there: both real, over HTTPS."""
+import contextlib
 import os
+import re
+import signal
 import socket
 import subprocess
 import sys
@@ -8,95 +11,134 @@ import time
 import pytest
 from django.core.cache import cache
 from django.test import Client
-from django.urls import clear_url_caches
 
-from tala.accounts.models import Hospital, Session
-from tala.api import hospital_link, hospital_server
+from tala.accounts import service
+from tala.accounts.models import Account, Role, Session
+from tala.api import hospital_backup, hospital_database, hospital_link, hospital_server
 from tala.shared.server_code import normalise, readable
 
 PIN = "4826"
+PROGRAM = [sys.executable, "-m", "tala.api.hospital_server"]
+# All these tests sign in from one address, which the server would stop after 10 logins in a minute.
+WITHOUT_LIMIT = [sys.executable, "-c", """
+from tala.api import hospital_server
+use_django = hospital_server._use_django
+def without_limit(*args):
+    use_django(*args)
+    from tala.api.authentication import LoginThrottle
+    LoginThrottle.rate = "10000/min"
+hospital_server._use_django = without_limit
+hospital_server.main()
+"""]
 
 
-def run_menu(folder, *answers):
-    """The administrator's menu, as its own program: it needs its own Django settings."""
-    done = subprocess.run([sys.executable, "-m", "tala.api.hospital_server", "--data-dir", str(folder)],
-                          input="\n".join([*answers, "0", ""]), capture_output=True, text=True, encoding="utf-8",
-                          env={**os.environ, "PYTHONIOENCODING": "utf-8"}, timeout=60)
-    assert done.returncode == 0, done.stderr
-    return done.stdout
+class Server:
+    def __init__(self, folder):
+        self.folder = folder
+        with socket.socket() as sock:
+            sock.bind(("127.0.0.1", 0))
+            self.port = sock.getsockname()[1]
+        self.address = f"127.0.0.1:{self.port}"
+        self.process = None
+
+    def start(self):
+        self.process = subprocess.Popen([*WITHOUT_LIMIT, "run", "--data-dir", str(self.folder), "--port",
+                                         str(self.port)])
+        deadline = time.time() + 60
+        while True:
+            with contextlib.suppress(OSError):
+                socket.create_connection(("127.0.0.1", self.port), timeout=1).close()
+                return
+            assert self.process.poll() is None and time.time() < deadline, (self.folder / "server.log").read_text()
+            time.sleep(0.1)
+
+    def stop(self):
+        self.process.send_signal(signal.SIGTERM)
+        self.process.wait(timeout=60)
+
+    def menu(self, *answers):
+        """What the administrator's menu shows."""
+        done = subprocess.run([*PROGRAM, "--data-dir", str(self.folder), "--port", str(self.port)],
+                              input="\n".join([*answers, "0", ""]), capture_output=True, text=True, encoding="utf-8",
+                              env={**os.environ, "PYTHONIOENCODING": "utf-8"}, timeout=60)
+        assert done.returncode == 0, done.stdout + done.stderr
+        return done.stdout
+
+
+def create(name, role):
+    return "2", name, PIN, PIN, role
+
+
+DOCTOR, ADMINISTRATOR = "1", "2"
 
 
 @pytest.fixture(scope="module")
 def server(tmp_path_factory):
-    folder = tmp_path_factory.mktemp("hospital-server")
-    assert "Compte créé : Hôpital de Goma" in run_menu(folder, "2", "Hôpital de Goma", PIN, PIN)
-    with socket.socket() as sock:
-        sock.bind(("127.0.0.1", 0))
-        port = sock.getsockname()[1]
-    process = subprocess.Popen([sys.executable, "-m", "tala.api.hospital_server", "run", "--data-dir", str(folder),
-                                "--port", str(port)])
+    server = Server(tmp_path_factory.mktemp("hospital-server"))
+    server.start()
     try:
-        deadline = time.time() + 30
-        while True:
-            try:
-                socket.create_connection(("127.0.0.1", port), timeout=1).close()
-                break
-            except OSError:
-                assert process.poll() is None and time.time() < deadline, (folder / "server.log").read_text()
-                time.sleep(0.1)
-        yield folder, f"127.0.0.1:{port}"
+        server.menu(*create("Chef", ADMINISTRATOR), *create("Dr Espérance Mbuyi", DOCTOR))
+        yield server
     finally:
-        process.kill()
-        process.wait()
+        server.stop()
 
 
 @pytest.fixture
 def computer(server, db, settings_override):
     cache.clear()  # the login limit counts there
-    folder, address = server
-    settings_override(HOSPITAL_SERVER=address, HOSPITAL_SERVER_CODE=hospital_server.server_code(folder),
-                      STANDALONE=True)
+    settings_override(HOSPITAL_SERVER=server.address, STANDALONE=True,
+                      HOSPITAL_SERVER_CODE=hospital_server.server_code(server.folder))
     return Client(headers={"host": "127.0.0.1"})
 
 
-def login(client, name="hopital de goma", pin=PIN):
+@pytest.fixture
+def cut_off(settings_override):
+    return lambda: settings_override(HOSPITAL_SERVER="127.0.0.1:1")
+
+
+def login(client, name="dr esperance mbuyi", pin=PIN):
     return client.post("/api/auth/login", {"name": name, "password": pin}, "application/json")
+
+
+def signed_in(client, *args):
+    return {"authorization": f"Bearer {login(client, *args).json()['token']}"}
 
 
 def test_the_hospital_server_checks_logins(computer):
     res = login(computer)
     assert res.status_code == 200
-    assert res.json()["hospital"] == {"name": "Hôpital de Goma"}
-    assert Session.find(res.json()["token"]).hospital.name == "Hôpital de Goma"
+    assert res.json()["account"] == {"name": "Dr Espérance Mbuyi", "role": "doctor"}
+    assert Session.find(res.json()["token"]).account.name == "Dr Espérance Mbuyi"
     assert login(computer, pin="0000").status_code == 401
     assert login(computer, name="Inconnu").status_code == 401
-    assert Hospital.objects.count() == 1
+    assert Account.objects.count() == 1
 
 
-def test_known_accounts_can_sign_in_while_the_server_is_unreachable(computer, settings_override):
+def test_known_accounts_can_sign_in_while_the_server_is_unreachable(computer, cut_off):
     assert login(computer).status_code == 200
-    settings_override(HOSPITAL_SERVER="127.0.0.1:1")
+    cut_off()
     assert login(computer).status_code == 200
-    for refused in (login(computer, pin="0000"), login(computer, name="Inconnu")):
-        assert refused.status_code == 503
-        assert "ne répond pas" in refused.json()["detail"]["message"]
+    assert login(computer, pin="0000").status_code == 401
+    unknown = login(computer, name="Inconnu")
+    assert unknown.status_code == 503
+    assert "ne répond pas" in unknown.json()["detail"]["message"]
 
 
-def test_a_pin_changed_or_an_account_closed_on_the_server_stops_working_here(computer, settings_override):
-    old = Hospital.objects.create_hospital("Hôpital de Goma", "1111")  # what this computer remembers
+def test_a_pin_changed_or_an_account_closed_on_the_server_stops_working_here(computer, cut_off):
+    old = service.create("Dr Espérance Mbuyi", "1111", Role.DOCTOR, by="test")  # what this computer remembers
     token = Session.open(old)
     assert login(computer, pin="1111").status_code == 401
     assert Session.find(token) is None
-    settings_override(HOSPITAL_SERVER="127.0.0.1:1")
+    cut_off()
     assert login(computer, pin="1111").status_code == 503
 
 
-def test_a_new_pin_replaces_the_old_one_here(computer, settings_override):
-    Hospital.objects.create_hospital("Hôpital de Goma", "1111")
-    assert login(computer).status_code == 200
-    settings_override(HOSPITAL_SERVER="127.0.0.1:1")
-    assert login(computer, pin="1111").status_code == 503
-    assert login(computer).status_code == 200
+def test_the_server_decides_the_pin_and_the_role(computer, cut_off):
+    service.create("Dr Espérance Mbuyi", "1111", Role.ADMINISTRATOR, by="test")
+    assert login(computer).json()["account"]["role"] == "doctor"
+    cut_off()
+    assert login(computer, pin="1111").status_code == 401
+    assert login(computer).json()["account"]["role"] == "doctor"
 
 
 def test_another_server_never_receives_the_pin(computer, monkeypatch, settings_override):
@@ -108,11 +150,65 @@ def test_another_server_never_receives_the_pin(computer, monkeypatch, settings_o
     assert "son code est différent" in res.json()["detail"]["message"]
 
 
-def test_the_limit_of_the_server_is_passed_on(computer, monkeypatch):
-    monkeypatch.setattr(hospital_link, "_ask", lambda name, pin: (429, {}))
-    res = login(computer)
-    assert res.status_code == 429
-    assert "Trop de tentatives" in res.json()["detail"]["message"]
+def test_accounts_are_managed_on_the_server_from_any_computer(computer, cut_off):
+    chef = signed_in(computer, "Chef")
+    res = computer.post("/api/accounts", {"name": "Dr Kabila", "password": "1357", "role": "doctor"},
+                        "application/json", headers=chef)
+    assert res.status_code == 201, res.content
+    assert not Account.objects.filter(name="Dr Kabila").exists()  # there, not here
+    kabila = signed_in(computer, "Dr Kabila", "1357")
+    assert computer.get("/api/accounts", headers=kabila).status_code == 403
+
+    path = f"/api/accounts/{res.json()['id']}"
+    assert computer.patch(path, {"active": False}, "application/json", headers=chef).json()["active"] is False
+    assert login(computer, "Dr Kabila", "1357").status_code == 401
+    log = computer.get("/api/events", headers=chef).json()
+    assert ("Chef", "Compte créé", "Dr Kabila, Médecin") in [(e["who"], e["action"], e["about"]) for e in log]
+
+    cut_off()
+    res = computer.get("/api/accounts", headers=chef)
+    assert res.status_code == 503
+    offline = signed_in(computer, "Chef")
+    assert "connecté sans le serveur" in computer.get("/api/accounts", headers=offline).json()["detail"]["message"]
+
+
+def test_changing_ones_own_pin_changes_it_everywhere(server, computer, cut_off):
+    server.menu(*create("Dr Tshala", DOCTOR))
+    tshala = signed_in(computer, "Dr Tshala")
+
+    def change(current, new):
+        return computer.post("/api/auth/pin", {"current": current, "new": new}, "application/json", headers=tshala)
+
+    assert change("0000", "1111").status_code == 400
+    assert change(PIN, "1111").status_code == 204
+    assert login(computer, "Dr Tshala").status_code == 401
+    assert computer.post("/api/auth/pin", {"current": "1111", "new": "2222"}, "application/json",
+                         headers=tshala).status_code == 204  # still signed in
+    cut_off()
+    assert login(computer, "Dr Tshala", "2222").status_code == 200
+
+
+def test_an_account_closed_on_the_server_is_signed_out_here(server, computer):
+    server.menu(*create("Adjoint", ADMINISTRATOR))
+    adjoint = signed_in(computer, "Adjoint")
+    server.menu("5", "Adjoint")
+    assert computer.get("/api/accounts", headers=adjoint).status_code == 401
+    assert computer.get("/api/accounts", headers=adjoint).status_code == 401
+
+
+def test_signing_out_ends_both_logins(computer):
+    chef = signed_in(computer, "Chef")
+    there = {"token": next(reversed(hospital_link._tokens.values()))}
+    assert computer.post("/api/auth/logout", headers=chef).status_code == 204
+    assert hospital_link._ask("GET", "/api/accounts", **there)[0] == 401
+
+
+def test_the_lock_of_the_server_is_passed_on(server, computer):
+    server.menu(*create("Dr Bloqué", DOCTOR))
+    for status in (401, 401, 401, 401, 429):
+        res = login(computer, "Dr Bloqué", "0000")
+        assert res.status_code == status
+    assert "bloqué 15 minutes" in res.json()["detail"]["message"]
 
 
 def test_no_account_is_created_on_a_connected_computer(computer):
@@ -120,27 +216,91 @@ def test_no_account_is_created_on_a_connected_computer(computer):
     assert res.status_code == 404
 
 
-def test_it_only_handles_accounts(db, settings_override):
-    cache.clear()
-    settings_override(ROOT_URLCONF="tala.api.hospital_server_urls", IS_HOSPITAL_SERVER=True)
-    clear_url_caches()
-    token = Session.open(Hospital.objects.create_hospital("Goma", PIN))
-    client = Client(headers={"host": "127.0.0.1", "authorization": f"Bearer {token}"})
-    assert client.get("/api/health").json() == {"status": "ok", "server": "hospital"}
+def test_it_only_handles_accounts(computer):
+    assert hospital_link._ask("GET", "/api/health") == (200, {"status": "ok", "server": "hospital"})
     for path in ("/api/breast/analyses", "/api/breast/demo-cases", "/api/auth/setup"):
-        assert client.post(path).status_code == 404
+        assert hospital_link._ask("POST", path)[0] == 404
 
 
-def test_the_menu_manages_the_accounts(tmp_path):
-    shown = run_menu(tmp_path, "2", "Bukavu", PIN, PIN, "2", "BUKAVU", "2", "Uvira", "48a6", "2", "Uvira", PIN, "1111",
-                     "3", "bukavu", "1357", "1357", "4", "bukavu", "1", "4", "Uvira")
-    for expected in ("Compte créé : Bukavu", "Un compte a déjà ce nom", "exactement 4 chiffres", "sont différents",
-                     "Code PIN changé : Bukavu", "Compte fermé : Bukavu", "- Bukavu (fermé)",
-                     "Aucun compte n'a ce nom"):
-        assert expected in shown
-    code = readable(hospital_server.server_code(tmp_path))
-    assert len(code) == 19 and code in shown
-    assert code in run_menu(tmp_path)  # the same at each start: the computers rely on it
+def test_the_menu_manages_the_accounts(server):
+    shown = server.menu(*create("Bukavu", ADMINISTRATOR), *create("BUKAVU", DOCTOR), *create("Uvira", "3"),
+                        "2", "Uvira", PIN, "1111", "3", "bukavu", "1357", "1357", "4", "bukavu", DOCTOR,
+                        "5", "bukavu", "1", "5", "Personne", "6")
+    for expected in ("Compte créé : Bukavu, Administrateur", "Un compte a déjà ce nom", "Tapez 1 ou 2",
+                     "sont différents", "Code PIN changé : Bukavu", "Bukavu : Médecin", "Compte fermé : Bukavu",
+                     "- Bukavu, Médecin (fermé)", "Aucun compte n'a ce nom", "Serveur : Compte fermé (Bukavu)"):
+        assert expected in shown, expected
+    assert readable(hospital_server.server_code(server.folder)) in shown
+
+
+def test_a_backup_restores_everything_on_another_server(tmp_path):
+    """The computer is lost: a new one, the last copy and the code written down are enough."""
+    lost, copies = Server(tmp_path / "lost"), tmp_path / "copies"
+    copies.mkdir()
+    lost.start()
+    try:
+        shown = lost.menu(*create("Chef", ADMINISTRATOR), "7", str(tmp_path / "absent"), "7", str(copies))
+    finally:
+        lost.stop()
+    assert "Ce dossier n'existe pas" in shown
+    [backup_code] = set(re.findall(r"Code de sauvegarde : (\S{29})", shown))
+    [copy] = copies.iterdir()
+    assert b"Chef" not in copy.read_bytes() and b"PRIVATE KEY" not in copy.read_bytes()
+    identity = hospital_server.server_code(lost.folder)
+
+    new = Server(tmp_path / "new")
+    new.start()
+    try:
+        assert hospital_server.server_code(new.folder) != identity
+        refused = new.menu(*create("Temporaire", ADMINISTRATOR), "8", str(copy), "A" * 25, "OUI", "1")
+        assert "Le code de sauvegarde est incorrect" in refused and "- Temporaire" in refused
+        assert "Sauvegarde restaurée" in new.menu("8", str(copy), backup_code.lower(), "OUI")
+        assert new.process.wait(timeout=60) == 1  # Windows starts it again
+        new.start()
+        assert hospital_server.server_code(new.folder) == identity  # the computers accept it as before
+        shown = new.menu("1")
+        assert "- Chef, Administrateur" in shown and "Temporaire" not in shown
+    finally:
+        new.stop()
+
+
+def test_postgresql_stops_with_the_server_and_is_taken_over_after_a_crash(tmp_path):
+    server = Server(tmp_path)
+    server.start()
+    server.menu(*create("Chef", ADMINISTRATOR))
+    server.process.kill()
+    server.process.wait()
+    server.start()
+    assert "- Chef" in server.menu("1")
+    server.stop()
+    assert not (tmp_path / "postgres" / "postmaster.pid").exists()
+    assert hospital_database.port_in_use(tmp_path) is None
+
+
+def test_backups_are_made_daily_and_old_ones_deleted(tmp_path):
+    assert hospital_backup.due(tmp_path)
+    (tmp_path / "backups").mkdir()
+    made = tmp_path / "backups" / "tala-2026-01-01-000000.talabackup"
+    made.touch()
+    assert not hospital_backup.due(tmp_path)
+    os.utime(made, (time.time() - 90000,) * 2)
+    assert hospital_backup.due(tmp_path)
+    os.utime(made, (time.time() + 90000,) * 2)  # the clock was wrong
+    assert hospital_backup.due(tmp_path)
+
+
+def test_a_copy_that_fails_is_reported(tmp_path):
+    target = tmp_path / "usb"
+    target.mkdir()
+    hospital_backup.copy_to(tmp_path, str(target))
+    target.rmdir()
+    file = tmp_path / "tala.talabackup"
+    file.touch()
+    hospital_backup._copy(tmp_path, file)
+    assert "a échoué" in hospital_backup.state(tmp_path)["problem"]
+    target.mkdir()
+    hospital_backup._copy(tmp_path, file)
+    assert hospital_backup.state(tmp_path)["problem"] == ""
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="the installer sets the permissions on Windows")

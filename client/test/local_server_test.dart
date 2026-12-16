@@ -156,7 +156,7 @@ void main() {
     }
 
     Future<void> fill(WidgetTester tester, String pin, String again) async {
-      await tester.enterText(find.byType(TextField).at(0), 'HGR Kinshasa');
+      await tester.enterText(find.byType(TextField).at(0), 'Dr Mbuyi');
       await tester.enterText(find.byType(TextField).at(1), pin);
       await tester.enterText(find.byType(TextField).at(2), again);
       await tester.tap(find.text('Créer le compte'));
@@ -175,7 +175,7 @@ void main() {
       expect(requests, isEmpty);
       await fill(tester, '4826', '4826');
       expect(requests.first.url.path, '/api/auth/setup');
-      expect(jsonDecode(requests.first.body), {'name': 'HGR Kinshasa', 'password': '4826'});
+      expect(jsonDecode(requests.first.body), {'name': 'Dr Mbuyi', 'password': '4826'});
       expect(find.text('Cas A'), findsOneWidget);
 
       await tester.tap(find.byTooltip('Se déconnecter'));

@@ -1,6 +1,6 @@
 // The desktop app against a running TALA server with the real model (not run in CI). From client/:
 //   flutter test integration_test -d macos --dart-define=TALA_SERVER=http://127.0.0.1:8000 \
-//     "--dart-define=TALA_HOSPITAL=<name>" --dart-define=TALA_PIN=<pin>
+//     "--dart-define=TALA_NAME=<name>" --dart-define=TALA_PIN=<pin>
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -15,7 +15,7 @@ import 'package:tala_health/features/breast/data/tala_api.dart';
 import 'package:tala_health/main.dart';
 
 const server = String.fromEnvironment('TALA_SERVER', defaultValue: 'http://127.0.0.1:8000');
-const hospital = String.fromEnvironment('TALA_HOSPITAL');
+const name = String.fromEnvironment('TALA_NAME');
 const pin = String.fromEnvironment('TALA_PIN');
 
 void main() {
@@ -49,7 +49,7 @@ void main() {
 
     await waitFor(() => find.text('Se connecter').evaluate().isNotEmpty);
     await screenshot('login');
-    await tester.enterText(find.byType(TextField).first, hospital);
+    await tester.enterText(find.byType(TextField).first, name);
     await tester.enterText(find.byType(TextField).last, pin);
     await tester.tap(find.text('Se connecter'));
     await waitFor(() => find.text('Cas A').evaluate().isNotEmpty);

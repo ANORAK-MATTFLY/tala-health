@@ -1,6 +1,6 @@
 """Django settings. Paths to the model and data are not here: see tala.shared.config.
 
-The database holds only hospital accounts and their open sessions (tala.accounts): no image, patient or result.
+The database holds only accounts, their open sessions and the access log (tala.accounts): no image, patient or result.
 """
 import os
 
@@ -15,7 +15,7 @@ DEBUG = os.environ.get("TALA_DEBUG") == "1"
 ALLOWED_HOSTS = ["127.0.0.1", "localhost", *filter(None, os.environ.get("TALA_ALLOWED_HOSTS", "").split(","))]
 
 # Set by tala.api.standalone: the server runs inside the desktop app, for this computer only. Its user may then create
-# the first account from the app; on a shared server only an administrator can (create_hospital).
+# the first account from the app; elsewhere only an administrator can (create_account).
 STANDALONE = os.environ.get("TALA_STANDALONE") == "1"
 
 # This process is the hospital server: accounts only, for the computers of a hospital (tala.api.hospital_server).
@@ -41,8 +41,14 @@ APPEND_SLASH = False
 USE_TZ = True
 TIME_ZONE = os.environ.get("TALA_TIME_ZONE", "Africa/Kinshasa")  # for the logs
 
-DATABASES = {"default": {"ENGINE": "django.db.backends.sqlite3", "NAME": database_path()}}
-AUTH_USER_MODEL = "accounts.Hospital"
+# The hospital server starts its own PostgreSQL (tala.api.hospital_database). A computer needs no more than a file.
+if "TALA_POSTGRES_PORT" in os.environ:
+    DATABASES = {"default": {"ENGINE": "django.db.backends.postgresql", "HOST": "127.0.0.1",
+                             "PORT": os.environ["TALA_POSTGRES_PORT"], "NAME": "tala", "USER": "tala",
+                             "PASSWORD": os.environ["TALA_POSTGRES_PASSWORD"]}}
+else:
+    DATABASES = {"default": {"ENGINE": "django.db.backends.sqlite3", "NAME": database_path()}}
+AUTH_USER_MODEL = "accounts.Account"
 AUTH_PASSWORD_VALIDATORS = [{"NAME": "tala.accounts.validators.PinValidator"}]
 
 # Closed by default: a new endpoint needs a login unless it says otherwise.

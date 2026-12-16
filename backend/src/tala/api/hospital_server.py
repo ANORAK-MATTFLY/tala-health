@@ -1,24 +1,31 @@
 """The hospital server (packaging/tala_hospital_server.spec): one for the computers of a hospital, on its own network.
 
-    tala-hospital-server            the administrator's menu: address and code, accounts
-    tala-hospital-server prepare    create what is missing: certificate, database
+    tala-hospital-server            the administrator's menu: address and code, accounts, log, backups
+    tala-hospital-server prepare    create the certificate and the backup code, when missing
     tala-hospital-server run        serve, until stopped
 
-It holds the hospital's accounts. It has no model: each computer analyses its own images, and they are never sent here.
-Its certificate, the database and the log are in `data_dir()`.
+It holds the accounts and the access log, in its own PostgreSQL (hospital_database.py), and backs them up every day
+(hospital_backup.py). It has no model: each computer analyses its own images, and they are never sent here.
+The menu changes nothing until the server is running: only `run` starts PostgreSQL. Everything is in `data_dir()`.
 """
 from __future__ import annotations
 
 import argparse
 import contextlib
+import logging
 import os
+import signal
 import socket
 import ssl
 import sys
+import threading
+import time
 from datetime import UTC, datetime, timedelta
 from getpass import getpass
 from pathlib import Path
 
+from tala.api import hospital_backup, hospital_database
+from tala.api.hospital_backup import BackupProblem
 from tala.shared.log_file import log_to, shorten
 from tala.shared.server_code import code_of, readable
 
@@ -52,11 +59,7 @@ def create_certificate(path: Path) -> None:
                    .sign(key, hashes.SHA256()))
     content = certificate.public_bytes(serialization.Encoding.PEM) + key.private_bytes(
         serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption())
-    partial = path.with_suffix(".partial")
-    partial.unlink(missing_ok=True)
-    with open(os.open(partial, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "wb") as file:
-        file.write(content)
-    partial.replace(path)  # in one step: never half a file
+    hospital_database.write_private(path, content.decode("ascii"))
 
 
 def server_code(folder: Path) -> str:
@@ -76,94 +79,203 @@ def addresses() -> list[str]:
 
 
 def prepare(folder: Path) -> None:
-    import django
-    from django.core.management import call_command
-
     folder.mkdir(parents=True, exist_ok=True, mode=0o700)
     if not (folder / CERTIFICATE).exists():
         create_certificate(folder / CERTIFICATE)
-    os.environ["TALA_DATABASE"] = str(folder / "tala.sqlite3")
+    hospital_backup.prepare(folder)
+
+
+def _use_django(folder: Path, postgres_port: int) -> None:
+    import django
+
+    os.environ["TALA_POSTGRES_PORT"] = str(postgres_port)
+    os.environ["TALA_POSTGRES_PASSWORD"] = hospital_database.password(folder)
     os.environ["TALA_IS_HOSPITAL_SERVER"] = "1"
     # Any address: the code identifies the server, and the one given by the network may change.
     os.environ["TALA_ALLOWED_HOSTS"] = "*"
     os.environ["DJANGO_SETTINGS_MODULE"] = "tala.api.settings"
     django.setup()
-    call_command("migrate", verbosity=0)
 
 
 def run(folder: Path, port: int) -> None:
     import uvicorn
-    from django.core.asgi import get_asgi_application
 
-    import tala.api.hospital_server_urls  # noqa: F401  (Django would load it during the first login, which would be slow)
+    # uvicorn ends the program with the signal it received: without this, PostgreSQL would be left running.
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
+    postgres_port = hospital_database.start(folder)
+    try:
+        _use_django(folder, postgres_port)
+        from django.core.asgi import get_asgi_application
+        from django.core.management import call_command
 
-    certificate = folder / CERTIFICATE
-    uvicorn.run(get_asgi_application(), host="0.0.0.0", port=port, lifespan="off", ssl_certfile=certificate,
-                ssl_keyfile=certificate)
+        call_command("migrate", verbosity=0)
+        import tala.api.hospital_server_urls  # noqa: F401  (Django would load it during the first login: too slow)
+
+        hospital_database.announce(folder, postgres_port)
+        threading.Thread(target=_watch, args=(folder, postgres_port), daemon=True).start()
+        threading.Thread(target=_back_up_daily, args=(folder, postgres_port), daemon=True).start()
+        certificate = folder / CERTIFICATE
+        uvicorn.run(get_asgi_application(), host="0.0.0.0", port=port, lifespan="off", ssl_certfile=certificate,
+                    ssl_keyfile=certificate)
+    finally:
+        hospital_database.stop(folder)
 
 
-class Refused(Exception):
-    """What was typed cannot be accepted; the message is for the administrator."""
+def _watch(folder: Path, postgres_port: int) -> None:
+    """Stops everything, for Windows to start it again, when PostgreSQL has stopped or a backup was restored."""
+    certificate = (folder / CERTIFICATE).read_bytes()
+    failures = 0
+    while failures < 3 and (folder / CERTIFICATE).read_bytes() == certificate:
+        time.sleep(5)
+        try:
+            socket.create_connection(("127.0.0.1", postgres_port), timeout=5).close()
+            failures = 0
+        except OSError:
+            failures += 1
+    logging.getLogger("tala").error("PostgreSQL has stopped" if failures else "The certificate was replaced")
+    hospital_database.stop(folder)
+    os._exit(1)
+
+
+def _back_up_daily(folder: Path, postgres_port: int) -> None:
+    log = logging.getLogger("tala")
+    while True:
+        try:
+            if hospital_backup.due(folder):
+                log.info("Backed up to %s", hospital_backup.create(folder, postgres_port).name)
+        except Exception:
+            log.exception("The backup failed")  # tried again below
+        time.sleep(600)
 
 
 def _ask_pin(question: str) -> str:
-    pin = getpass(question) if sys.stdin.isatty() else input()
-    if len(pin) != 4 or not (pin.isascii() and pin.isdigit()):
-        raise Refused("Le code PIN doit avoir exactement 4 chiffres.")
-    return pin
+    return getpass(question) if sys.stdin.isatty() else input()
 
 
 def _new_pin() -> str:
+    from tala.accounts.service import Refused
+
     pin = _ask_pin("Code PIN (4 chiffres, rien ne s'affiche) : ")
     if pin != _ask_pin("Le même code PIN, encore une fois : "):
         raise Refused("Les deux codes PIN sont différents.")
     return pin
 
 
-def _ask_account():
-    from tala.accounts.models import Hospital
+def _ask_role() -> str:
+    from tala.accounts.models import Role
+    from tala.accounts.service import Refused
 
-    account = Hospital.objects.filter(username=Hospital.username_for(input("Nom du compte : "))).first()
+    print("  1. Médecin : analyse les images\n  2. Administrateur : gère aussi les comptes et voit le journal")
+    roles = {"1": Role.DOCTOR, "2": Role.ADMINISTRATOR}
+    choice = input("Rôle : ").strip()
+    if choice not in roles:
+        raise Refused("Tapez 1 ou 2.")
+    return roles[choice]
+
+
+def _ask_account():
+    from tala.accounts.models import Account
+    from tala.accounts.service import Refused
+
+    account = Account.objects.filter(username=Account.username_for(input("Nom du compte : "))).first()
     if account is None:
         raise Refused("Aucun compte n'a ce nom.")
     return account
 
 
 def show_accounts() -> None:
-    from tala.accounts.models import Hospital
+    from tala.accounts.models import Account
 
-    accounts = Hospital.objects.order_by("name")
+    accounts = Account.objects.order_by("username")
     for account in accounts:
-        print(f"  - {account.name}{'' if account.is_active else ' (fermé)'}")
+        print(f"  - {account.name}, {account.get_role_display()}{'' if account.is_active else ' (fermé)'}")
     if not accounts:
-        print("Aucun compte.")
+        print("Aucun compte. Créez d'abord celui d'un administrateur.")
 
 
 def create_account() -> None:
-    from tala.accounts.models import Hospital
+    from tala.accounts import service
 
-    name = input("Nom de l'hôpital : ").strip()
-    username = Hospital.username_for(name)
-    if not username or len(name) > 200 or len(username) > 200:
-        raise Refused("Ce nom ne convient pas : il faut au moins une lettre ou un chiffre, et 200 caractères au plus.")
-    if Hospital.objects.filter(username=username).exists():
-        raise Refused("Un compte a déjà ce nom. Ajoutez la ville ou le service, par exemple.")
-    Hospital.objects.create_hospital(name, _new_pin())
-    print(f"Compte créé : {name}")
+    name = input("Nom de la personne : ")
+    account = service.create(name, _new_pin(), _ask_role(), by=service.SERVER)
+    print(f"Compte créé : {account.name}, {account.get_role_display()}")
 
 
 def change_pin() -> None:
+    from tala.accounts import service
+
     account = _ask_account()
-    account.set_password(_new_pin())
-    account.save()
+    service.change_pin(account, _new_pin(), by=service.SERVER)
     print(f"Code PIN changé : {account.name}")
 
 
-def close_or_reopen() -> None:
+def change_role() -> None:
+    from tala.accounts import service
+
     account = _ask_account()
-    account.is_active = not account.is_active
-    account.save()
+    service.change_role(account, _ask_role(), by=service.SERVER)
+    print(f"{account.name} : {account.get_role_display()}")
+
+
+def close_or_reopen() -> None:
+    from tala.accounts import service
+
+    account = _ask_account()
+    service.set_active(account, not account.is_active, by=service.SERVER)
     print(f"Compte {'rouvert' if account.is_active else 'fermé'} : {account.name}")
+
+
+def show_log() -> None:
+    from django.utils.timezone import localtime
+
+    from tala.accounts.models import Event
+
+    for e in reversed(Event.objects.order_by("-at", "-pk")[:40]):
+        details = ", ".join(x for x in (e.about, e.computer) if x)
+        line = f"  {localtime(e.at):%d/%m/%Y %H:%M}  {e.who} : {e.get_action_display()}"
+        print(f"{line} ({details})" if details else line)
+
+
+def show_backups(folder: Path) -> None:
+    made, state = hospital_backup.last(folder), hospital_backup.state(folder)
+    print(f"Dernière sauvegarde : {f'{made:%d/%m/%Y %H:%M}' if made else 'aucune pour le moment'}")
+    if state.get("copy_to"):
+        print(f"Copiées dans : {state['copy_to']}")
+    else:
+        print("ATTENTION : aucune copie sur un autre disque. Si cet ordinateur tombe en panne, tout est perdu.")
+    if state.get("problem"):
+        print(f"ATTENTION : {state['problem']}")
+
+
+def backup_settings(folder: Path, postgres_port: int) -> None:
+    print(f"Code de sauvegarde : {hospital_backup.code(folder)}")
+    print("Notez-le et gardez-le ailleurs que sur cet ordinateur : sans lui, aucune sauvegarde ne peut être "
+          "restaurée.\n")
+    target = input("Dossier sur un autre disque où copier les sauvegardes (vide : ne rien changer) : ")
+    target = target.strip().strip('"')
+    if target:
+        hospital_backup.copy_to(folder, target)
+    file = hospital_backup.create(folder, postgres_port)
+    print(f"Sauvegarde faite : {file}")
+    show_backups(folder)
+
+
+def restore_backup(folder: Path, postgres_port: int) -> bool:
+    """True when done: the server then starts again."""
+    from django.db import connections
+
+    files = hospital_backup.existing(folder)
+    for file in files[:5]:
+        print(f"  {file}")
+    file = input("Fichier de sauvegarde (chemin complet) : ").strip().strip('"')
+    backup_code = input("Code de sauvegarde : ")
+    if input("Les comptes et le journal actuels seront remplacés. Tapez OUI pour continuer : ").strip() != "OUI":
+        print("Rien n'a été changé.")
+        return False
+    connections.close_all()
+    hospital_backup.restore(folder, postgres_port, Path(file), backup_code)
+    print("Sauvegarde restaurée. Le serveur redémarre : attendez deux minutes avant de rouvrir ce programme.")
+    return True
 
 
 def show_identity(folder: Path, port: int) -> None:
@@ -177,11 +289,27 @@ def show_identity(folder: Path, port: int) -> None:
 
 
 def menu(folder: Path, port: int) -> None:
-    actions = {"1": ("Voir les comptes", show_accounts), "2": ("Créer un compte", create_account),
-               "3": ("Changer le code PIN d'un compte", change_pin),
-               "4": ("Fermer ou rouvrir un compte", close_or_reopen)}
     print("Serveur TALA Health de l'hôpital\n")
+    postgres_port = _wait_for_server(folder)
+    if postgres_port is None:
+        print("Le serveur n'a pas démarré. Redémarrez cet ordinateur. Si cela continue, envoyez le fichier\n"
+              f"{folder / 'server.log'} à la personne qui vous a donné ce programme.")
+        with contextlib.suppress(EOFError, KeyboardInterrupt):
+            input("\nAppuyez sur Entrée pour fermer.")
+        raise SystemExit(1)
+    _use_django(folder, postgres_port)
+    from tala.accounts.service import Refused
+
     show_identity(folder, port)
+    print()
+    show_backups(folder)
+    actions = {"1": ("Voir les comptes", show_accounts), "2": ("Créer un compte", create_account),
+               "3": ("Changer le code PIN d'un compte (le débloque aussi)", change_pin),
+               "4": ("Changer le rôle d'un compte", change_role),
+               "5": ("Fermer ou rouvrir un compte", close_or_reopen), "6": ("Voir le journal", show_log),
+               "7": ("Sauvegarder, et choisir où copier les sauvegardes",
+                     lambda: backup_settings(folder, postgres_port)),
+               "8": ("Restaurer une sauvegarde", lambda: restore_backup(folder, postgres_port))}
     while True:
         print()
         for key, (title, _) in actions.items():
@@ -190,14 +318,24 @@ def menu(folder: Path, port: int) -> None:
         try:
             choice = input("Votre choix : ").strip()
             print()
-            if choice == "0":
+            if choice == "0" or (choice in actions and actions[choice][1]()):
                 return
-            if choice in actions:
-                actions[choice][1]()
-        except Refused as exc:
+        except (Refused, BackupProblem) as exc:
             print(exc)
         except (EOFError, KeyboardInterrupt):
             return
+
+
+def _wait_for_server(folder: Path) -> int | None:
+    """The port of its PostgreSQL. The first start takes a while: PostgreSQL creates its files."""
+    deadline = time.time() + 120
+    port = hospital_database.port_in_use(folder)
+    if port is None:
+        print("Le serveur démarre...\n", flush=True)
+    while port is None and time.time() < deadline:
+        time.sleep(1)
+        port = hospital_database.port_in_use(folder)
+    return port
 
 
 def _restarted_as_administrator() -> bool:
@@ -226,11 +364,16 @@ def main(argv: list[str] | None = None) -> None:
         folder.mkdir(parents=True, exist_ok=True, mode=0o700)
         shorten(folder / "server.log")
         log_to(folder / "server.log")
+    if args.command == "menu":
+        menu(folder, args.port)
+        return
     prepare(folder)
     if args.command == "run":
-        run(folder, args.port)
-    elif args.command == "menu":
-        menu(folder, args.port)
+        try:
+            run(folder, args.port)
+        except Exception:
+            logging.getLogger("tala").exception("Stopped")
+            raise SystemExit(1) from None
 
 
 if __name__ == "__main__":

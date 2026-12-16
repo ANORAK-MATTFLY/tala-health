@@ -3,42 +3,43 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../breast/data/tala_api.dart';
+import 'account.dart';
 
-/// Which hospital is signed in, and the API client that carries its login.
+/// Who is signed in, and the API client that carries its login.
 class Session extends ChangeNotifier {
   Session(this._api) {
     _api.onSessionExpired = _expired;
   }
 
   TalaApi _api;
-  String? _hospital;
+  Account? _account;
 
   /// Why the user is back on the login screen, when they did not ask for it.
   String? notice;
 
   TalaApi get api => _api;
 
-  /// Name of the signed-in hospital; null when signed out.
-  String? get hospital => _hospital;
+  /// The person who is signed in; null when signed out.
+  Account? get account => _account;
 
   /// Throws TalaApiException, with a message for the user.
-  Future<void> signIn(String hospital, String pin) => _enter((api) => api.login(hospital, pin));
+  Future<void> signIn(String name, String pin) => _enter((api) => api.login(name, pin));
 
-  /// Creates this computer's account (see TalaApi.createAccount) and signs in.
-  Future<void> createAccount(String hospital, String pin) => _enter((api) => api.createAccount(hospital, pin));
+  /// Creates this computer's first account (see TalaApi.createFirstAccount) and signs in.
+  Future<void> createFirstAccount(String name, String pin) => _enter((api) => api.createFirstAccount(name, pin));
 
-  Future<void> _enter(Future<String> Function(TalaApi api) login) async {
+  Future<void> _enter(Future<Account> Function(TalaApi api) login) async {
     final api = _api;
-    final name = await login(api);
+    final account = await login(api);
     if (!identical(api, _api)) return; // the server was changed meanwhile
-    _hospital = name;
+    _account = account;
     notice = null;
     notifyListeners();
   }
 
   Future<void> signOut() async {
     final loggedOut = _api.logout();
-    _hospital = null;
+    _account = null;
     notice = null;
     notifyListeners();
     await loggedOut;
@@ -48,15 +49,15 @@ class Session extends ChangeNotifier {
   void useServer(String url) {
     if (url == _api.baseUrl) return;
     final old = _api..onSessionExpired = null;
-    unawaited((_hospital == null ? Future<void>.value() : old.logout()).whenComplete(old.close));
+    unawaited((_account == null ? Future<void>.value() : old.logout()).whenComplete(old.close));
     _api = TalaApi(url)..onSessionExpired = _expired;
-    _hospital = null;
+    _account = null;
     notice = null;
     notifyListeners();
   }
 
   void _expired(String message) {
-    _hospital = null;
+    _account = null;
     notice = message;
     notifyListeners();
   }

@@ -7,6 +7,10 @@ urlpatterns = [
     path("api/health", views.Health.as_view()),
     path("api/auth/login", views.Login.as_view()),
     path("api/auth/logout", views.Logout.as_view()),
+    path("api/auth/pin", views.OwnPin.as_view()),
+    path("api/accounts", views.Accounts.as_view()),
+    path("api/accounts/<int:account_id>", views.AccountDetail.as_view()),
+    path("api/events", views.Events.as_view()),
 ]
 
 handler400 = errors.bad_request
