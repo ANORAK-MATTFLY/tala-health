@@ -204,12 +204,12 @@ def _serve(ready_file: Path, programs: list[subprocess.Popen]) -> None:
 
     django.setup()
     call_command("migrate", verbosity=0)
-    from tala.accounts.models import Hospital
+    from tala.accounts.models import Account
     from tala.api.asgi import application
 
     _wait_for_worker(programs)  # the model is loaded
     _stop_if_one_stops(programs)
-    setup_needed = not settings.HOSPITAL_SERVER and not Hospital.objects.exists()
+    setup_needed = not settings.HOSPITAL_SERVER and not Account.objects.exists()
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         sock.listen()  # from here on, connections wait for uvicorn instead of being refused

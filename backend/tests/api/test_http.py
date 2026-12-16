@@ -4,7 +4,8 @@ import pytest
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import Client
 
-from tala.accounts.models import Hospital, Session
+from tala.accounts import service
+from tala.accounts.models import Event, Role, Session
 from tala.api import container
 from tala.api.container import UseCases
 from tala.breast.application.analyze import AnalyzeMammograms, RunDemoCase
@@ -17,7 +18,7 @@ def client(monkeypatch, db):
     detector.scores = {"L1.dcm": 0.9, "L2.dcm": 0.7}
     analyze = AnalyzeMammograms(FakeDecoder(), detector, policy(0.5))
     monkeypatch.setattr(container, "_use_cases", UseCases(analyze, RunDemoCase(FakeCatalog(), analyze)))
-    token = Session.open(Hospital.objects.create_hospital("HGR Kinshasa", "4826"))
+    token = Session.open(service.create("HGR Kinshasa", "4826", Role.DOCTOR, by="test"))
     return Client(headers={"host": "127.0.0.1", "authorization": f"Bearer {token}"}, raise_request_exception=False)
 
 
@@ -39,6 +40,8 @@ def test_analysis_returns_views_verdicts_and_evaluation(client):
                                 "names": ["L1.dcm", "L2.dcm"], "cancer_rate_in_study": None}]
     assert body["evaluation"]["threshold"] == 0.5
     assert body["results"][0]["overlay"].startswith("data:image/png;base64,")
+    logged = Event.objects.latest("pk")  # never the names of the files, which may name the patient
+    assert (logged.action, logged.who, logged.about) == ("analysed", "HGR Kinshasa", "2 images")
 
 
 def test_unreadable_upload_gives_a_422_with_reasons(client):

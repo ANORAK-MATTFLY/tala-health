@@ -1,6 +1,6 @@
 """Django settings. Paths to the model and data are not here: see tala.shared.config.
 
-The database holds only hospital accounts and their open sessions (tala.accounts): no image, patient or result.
+The database holds only accounts, their open sessions and the access log (tala.accounts): no image, patient or result.
 """
 import os
 
@@ -41,8 +41,14 @@ APPEND_SLASH = False
 USE_TZ = True
 TIME_ZONE = os.environ.get("TALA_TIME_ZONE", "Africa/Kinshasa")  # for the logs
 
-DATABASES = {"default": {"ENGINE": "django.db.backends.sqlite3", "NAME": database_path()}}
-AUTH_USER_MODEL = "accounts.Hospital"
+# The hospital server starts its own PostgreSQL (tala.api.hospital_database). A computer needs no more than a file.
+if "TALA_POSTGRES_PORT" in os.environ:
+    DATABASES = {"default": {"ENGINE": "django.db.backends.postgresql", "HOST": "127.0.0.1",
+                             "PORT": os.environ["TALA_POSTGRES_PORT"], "NAME": "tala", "USER": "tala",
+                             "PASSWORD": os.environ["TALA_POSTGRES_PASSWORD"]}}
+else:
+    DATABASES = {"default": {"ENGINE": "django.db.backends.sqlite3", "NAME": database_path()}}
+AUTH_USER_MODEL = "accounts.Account"
 AUTH_PASSWORD_VALIDATORS = [{"NAME": "tala.accounts.validators.PinValidator"}]
 
 # Closed by default: a new endpoint needs a login unless it says otherwise.

@@ -4,13 +4,28 @@ from __future__ import annotations
 from typing import TypedDict
 
 
-class HospitalOut(TypedDict):
+class SignedIn(TypedDict):
     name: str
+    role: str  # accounts.models.Role
+
+
+class AccountOut(SignedIn):
+    id: int
+    active: bool
+    locked: bool  # after too many wrong PINs
+
+
+class EventOut(TypedDict):
+    at: str  # ISO 8601, with its time zone
+    action: str  # in French
+    who: str
+    about: str
+    computer: str
 
 
 class LoginOut(TypedDict):
     token: str  # sent back as `Authorization: Bearer <token>`
-    hospital: HospitalOut
+    account: SignedIn
 
 
 class ViewResult(TypedDict):
