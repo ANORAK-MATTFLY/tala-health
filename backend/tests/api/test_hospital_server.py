@@ -248,17 +248,26 @@ def test_a_computer_that_still_understands_an_older_server_works_with_it(compute
 
 def test_the_server_does_not_read_what_an_old_computer_sends(computer, monkeypatch):
     monkeypatch.setattr(link_versions, "check_server", lambda answer: None)
-    monkeypatch.setattr(link_versions, "headers", dict)  # a version made before this check
+    monkeypatch.setattr(link_versions, "LINK", 0)
     status, body = hospital_link._ask("POST", "/api/auth/login", {"name": "Chef", "password": PIN})
     assert status == 426
     assert "mettre à jour" in body["detail"]["message"]
     assert hospital_link._ask("GET", "/api/health")[0] == 200  # the app's connection test
 
 
-def test_versions_that_make_no_sense_count_as_old():
-    for wrong in ({}, {"X-Tala-Link": "x"}, {"X-Tala-Link": "-1"}, {"X-Tala-Link": "9" * 5000}):
-        with pytest.raises(link_versions.IncompatibleVersions, match="version ancienne"):
-            link_versions.check_server(wrong)
+def test_version_1_1_0_which_says_nothing_still_works(computer, monkeypatch):
+    link_versions.check_server({})  # its server
+    monkeypatch.setattr(link_versions, "headers", dict)  # its app
+    assert hospital_link._ask("POST", "/api/auth/login", {"name": "Chef", "password": PIN})[0] == 200
+
+
+def test_once_the_link_changes_version_1_1_0_is_too_old(monkeypatch):
+    monkeypatch.setattr(link_versions, "LINK", 2)
+    link_versions.check_server({})
+    monkeypatch.setattr(link_versions, "OLDEST", 2)
+    for old in ({}, {"X-Tala-Link": "x"}, {"X-Tala-Link": "-1"}, {"X-Tala-Link": "9" * 5000}):
+        with pytest.raises(link_versions.IncompatibleVersions, match="version 1.1.0"):
+            link_versions.check_server(old)
 
 
 def test_it_only_handles_accounts(computer):
