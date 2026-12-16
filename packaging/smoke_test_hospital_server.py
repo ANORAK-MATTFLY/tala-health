@@ -19,7 +19,8 @@ START_TIMEOUT = 120
 def check(server: Path, folder: Path) -> None:
     started = time.time()
     menu = subprocess.run([server, "--data-dir", folder], input="2\nHopital d'essai\n4826\n4826\n0\n", text=True,
-                          encoding="utf-8", errors="replace", capture_output=True, timeout=START_TIMEOUT)
+                          errors="replace", capture_output=True, timeout=START_TIMEOUT)
+    sys.stdout.reconfigure(errors="replace")  # Windows: not every character can be printed when there is no console
     print(menu.stdout, menu.stderr)
     code = re.search(r"Code +: ([A-Z2-7-]{19})", menu.stdout)
     assert menu.returncode == 0 and code, "the menu failed"
