@@ -23,13 +23,15 @@ async function change(_: Answer, form: FormData) {
 }
 
 export default async function Page() {
-  await complete();
+  const { mustChangePassword: first } = await complete();
   return (
     <main className="narrow">
       <h1>TALA Central</h1>
       <Card title="Choisir votre mot de passe" note="Au moins 12 caractères. Plusieurs mots à la suite sont plus faciles à retenir.">
         <ActionForm action={change} submit="Enregistrer">
-          <Field label="Mot de passe actuel" name="current" type="password" autoComplete="current-password" required />
+          {/* A browser may hold another password for this site, and would fill it in here. */}
+          <Field label={first ? "Mot de passe provisoire (celui qui vous a été donné)" : "Mot de passe actuel"} name="current" type="password"
+            autoComplete={first ? "off" : "current-password"} required />
           <Field label="Nouveau mot de passe" name="password" type="password" autoComplete="new-password" required minLength={12} />
           <Field label="Le même, encore une fois" name="again" type="password" autoComplete="new-password" required />
         </ActionForm>
