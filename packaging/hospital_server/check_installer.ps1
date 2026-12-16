@@ -7,8 +7,9 @@ $folder = Join-Path $env:ProgramFiles $name
 $data = Join-Path $env:ProgramData $name
 
 function Install([string]$File = $Installer) {
-    $setup = Start-Process $File -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES" -Wait -PassThru
+    $setup = Start-Process $File -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/LOG=$env:RUNNER_TEMP\setup.log" -Wait -PassThru
     if ($setup.ExitCode -ne 0) {
+        Get-Content "$env:RUNNER_TEMP\setup.log" -Tail 40 -ErrorAction Ignore | Write-Host
         Get-Content "$data\update.log", "$data\server.log" -Tail 40 -ErrorAction Ignore | Write-Host
         throw "The installer exited with $($setup.ExitCode)"
     }
