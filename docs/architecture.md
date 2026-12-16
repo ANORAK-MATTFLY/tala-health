@@ -124,7 +124,8 @@ them to its hospital server, which sends them. Images wait there only after the 
 rebuilt from their pixels, with everything beside the breast painted black.
 
 **Databases.** The server on each computer uses SQLite: one file, nothing to run. The hospital server runs its own PostgreSQL
-(`api/hospital_database.py`), ready for several computers writing exams at once. Both use the same models and migrations.
+(`api/hospital_database.py`), ready for several computers writing exams at once. Both use the same models and migrations. A
+copy is made just before a migration changes a database in use (`api/before_update.py`).
 
 An analysis answers 503 when the queue is stopped or the result takes almost 3 minutes, when the app would give up.
 

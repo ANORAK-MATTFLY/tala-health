@@ -36,6 +36,7 @@ Type: filesandordirs; Name: "{app}\_internal"
 [Files]
 Source: "..\dist\tala-hospital-server\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs
 Source: "service.ps1"; DestDir: "{app}"; Flags: ignoreversion
+Source: "before_update.ps1"; Flags: dontcopy
 
 [Icons]
 Name: "{autoprograms}\Serveur TALA Health"; Filename: "{app}\tala-hospital-server.exe"
@@ -47,19 +48,36 @@ Filename: "{app}\tala-hospital-server.exe"; Description: "Voir l'adresse et le c
 Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\service.ps1"" remove"; Flags: runhidden; RunOnceId: "RemoveServer"
 
 [Code]
-function Service(Action: String): Boolean;
+function PowerShell(Script, Parameter: String): Boolean;
 var
   ResultCode: Integer;
 begin
   Result := Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'),
-    '-NoProfile -ExecutionPolicy Bypass -File "' + ExpandConstant('{app}\service.ps1') + '" ' + Action,
+    '-NoProfile -ExecutionPolicy Bypass -File "' + Script + '" "' + Parameter + '"',
     '', SW_HIDE, ewWaitUntilTerminated, ResultCode) and (ResultCode = 0);
 end;
 
-{ An update: the running server holds its files. }
+function Service(Action: String): Boolean;
+begin
+  Result := PowerShell(ExpandConstant('{app}\service.ps1'), Action);
+end;
+
+{ An update: back up first, then stop the running server, which holds its files. }
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin
   Result := '';
+  if FileExists(ExpandConstant('{app}\tala-hospital-server.exe')) then begin
+    ExtractTemporaryFile('before_update.ps1');
+    { Someone may need this update to repair a server that no longer starts: they can go on. The new version makes a
+      backup itself before it converts the database. }
+    if not PowerShell(ExpandConstant('{tmp}\before_update.ps1'), ExpandConstant('{app}'))
+      and (SuppressibleMsgBox('La sauvegarde avant la mise à jour a échoué : le serveur est peut-être arrêté.' + #13#10#13#10
+        + 'Conseil : répondez Non, redémarrez cet ordinateur, puis réessayez.' + #13#10#13#10
+        + 'Faire la mise à jour quand même ?', mbError, MB_YESNO or MB_DEFBUTTON2, IDNO) <> IDYES) then begin
+      Result := 'La sauvegarde avant la mise à jour a échoué. Rien n''a été changé : la version installée fonctionne comme avant.';
+      exit;
+    end;
+  end;
   if FileExists(ExpandConstant('{app}\service.ps1')) and not Service('remove') then
     Result := 'Le serveur TALA Health n''a pas pu être arrêté. Redémarrez l''ordinateur, puis réessayez.';
 end;

@@ -67,6 +67,10 @@ One a day, encrypted, with the accounts, the log and the certificate. The last 3
 to the folder chosen in the menu, where old ones are not deleted. The menu warns when there is no such folder or a copy failed.
 The server runs as Local Service: that folder must be on a local or USB disk, not a network share.
 
+**Before each update**, the installer makes one more (`-avant-mise-a-jour`). If it cannot, it stops, and the installed version goes
+on working. Restart the computer and try again; going on without a backup is possible, for a server that no longer starts. The new
+version also makes one itself before it converts the database, unless there is one from the last hour.
+
 **To restore**, on the same computer or a new one where the server was just installed: menu > **Restaurer une sauvegarde**, then
 the file and the backup code written down. The server restarts with the same code, so the computers need no change. **Without the
 backup code, a backup is useless.** Try a restore on another computer before you need it.

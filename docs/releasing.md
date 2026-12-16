@@ -73,7 +73,9 @@ Installing it, where accounts and logs are, forgotten PINs: [client/README.md](.
 ## Updating a hospital's computer
 
 There is no automatic update. Install the new version over the old one: the account and the settings are kept. On macOS,
-replace the app in Applications. Do not go back from v1.1.0 to
+replace the app in Applications. When the new version must convert the computer's database, it first copies it to the `backups`
+folder next to it, and keeps the last 3 copies. The hospital server backs up before each update: [hospital-server.md](hospital-server.md).
+Do not go back from v1.1.0 to
 v1.0.0: the accounts' database has changed, and the older server cannot read it.
 
 ## History
