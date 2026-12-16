@@ -155,5 +155,5 @@ def restore(folder: Path, port: int, file: Path, backup_code: str) -> None:
     finally:
         dump_file.unlink(missing_ok=True)
     write_private(folder / CODE_FILE, re.sub(r"[^A-Z0-9]", "", backup_code.upper()))
-    # Last: the server sees the new certificate and starts again, which also updates an older database.
+    # Last: the server sees that it was written, even if it is the same, and starts again to convert an older database.
     write_private(folder / "certificate.pem", certificate)

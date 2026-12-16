@@ -53,6 +53,27 @@ Wait-Server 180
 if ((Get-UpdateBackups).Count -le $before) { throw "No backup before updating the published version" }
 Find-In (Use-Menu "1") "(- Ancien, Administrateur)" | Out-Null
 Write-Host "Updated the published version, after a backup, with its accounts"
+
+# Back to the published version, and forward again: docs/going-back.md.
+Use-Menu "2", "Apres", "4826", "4826", "1" | Out-Null
+Install $Previous
+Wait-Server 180
+Find-In (Use-Menu "1") "(- Apres, )" | Out-Null
+Write-Host "Back to the published version, with the same data"
+$backup = Get-ChildItem "$data\backups" -Filter *-avant-mise-a-jour.talabackup | Select-Object -First 1
+$backupCode = Find-In (Use-Menu "7", "") "Code de sauvegarde : (\S{29})"
+Find-In (Use-Menu "8", $backup.FullName, $backupCode, "OUI") "(Sauvegarde restaur)" | Out-Null
+Start-Sleep -Seconds 10
+Wait-Server 180
+$shown = Use-Menu "1"
+Find-In $shown "(- Ancien, Administrateur)" | Out-Null
+if ($shown -match "- Apres, ") { throw "The backup made before the update was not restored" }
+Write-Host "Back to the published version, with the backup made before the update"
+Install
+Wait-Server 180
+Find-In (Use-Menu "1") "(- Ancien, Administrateur)" | Out-Null
+Write-Host "Updated again"
+
 $process = Get-CimInstance Win32_Process -Filter "Name = 'tala-hospital-server.exe'"
 $owner = (Invoke-CimMethod $process -MethodName GetOwnerSid).Sid
 if ($owner -ne "S-1-5-19") { throw "It runs as $owner, not as Local Service" }
