@@ -11,7 +11,11 @@ Mammo-FM (DICOM preprocessing code only, no weights), Batman Lab, https://github
 CMMD, The Chinese Mammography Database (demonstration cases, when present), The Cancer Imaging Archive
   Creative Commons Attribution 4.0. Cui et al., 2021, https://doi.org/10.7937/tcia.eqde-4b16
 
-Python, PyTorch, Django, Django REST framework, NumPy, OpenCV, Pillow, pydicom and uvicorn, and Celery in the
-shared server, under their own open-source licences.
+Python, PyTorch, Django, Django REST framework, NumPy, OpenCV, Pillow, pydicom, uvicorn and Celery, under
+their own open-source licences.
+
+Redis 7.2 (in the installers), https://redis.io, BSD 3-Clause (artifacts/redis/LICENSE.txt). On Windows, built by
+  https://github.com/redis-windows/redis-windows with the MSYS2 runtime (LGPL 3.0 or later, with a linking exception),
+  the GCC runtime (GPL 3.0 with the runtime library exception) and OpenSSL (Apache License 2.0).
 
 Research use only. Results are not a diagnosis.

@@ -31,6 +31,11 @@ if (demo_cases / "cases.json").is_file():
 else:
     print("WARNING: no artifacts/demo_cases: the app will have no demo case.")
 
+redis = REPO / "artifacts/redis"
+if not (redis / "VERSION").is_file():
+    raise SystemExit("Missing: artifacts/redis. Run scripts/fetch_redis.sh.")
+datas.append((str(redis), "artifacts/redis"))
+
 # Their licences require it (docs/licences.md).
 datas += [
     (str(REPO / "packaging/NOTICE.txt"), "licences"),
@@ -40,8 +45,11 @@ datas += [
 datas += collect_data_files("mammofm")
 
 hiddenimports = [
-    # Django finds its views, migrations and commands by name. The queue is for shared servers only.
-    *collect_submodules("tala", filter=lambda name: name not in ("tala.api.queue", "tala.api.worker")),
+    *collect_submodules("tala"),  # Django finds its views, migrations and commands by name
+    # Celery finds its parts by name.
+    *collect_submodules("celery", filter=lambda name: not name.startswith("celery.contrib")),
+    *collect_submodules("celery.contrib.django"),
+    *collect_submodules("kombu"),
     *collect_submodules("rest_framework", filter=lambda name: ".templatetags" not in name),
     "torch.utils.model_zoo",  # used by efficient_net_custom_utils.py, which PyInstaller does not see
 ]
@@ -53,9 +61,8 @@ a = Analysis(
     [str(REPO / "packaging/tala_server.py")],
     datas=datas,
     hiddenimports=hiddenimports,
-    # The queue of shared servers, then dependencies of the parts of Mammo-FM that we do not use.
-    excludes=["tala.api.queue", "celery", "redis",
-              "transformers", "tokenizers", "huggingface_hub", "hf_xet", "safetensors", "tkinter"],
+    # Dependencies of the parts of Mammo-FM that we do not use.
+    excludes=["transformers", "tokenizers", "huggingface_hub", "hf_xet", "safetensors", "tkinter"],
 )
 exe = EXE(
     PYZ(a.pure),

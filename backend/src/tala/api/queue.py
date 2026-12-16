@@ -1,5 +1,5 @@
-"""Analyses on a shared server: the server puts each exam in a queue (Redis) and a worker (Celery, see worker.py)
-analyses them in turn. Used when TALA_REDIS_URL is set; the server inside the desktop app has no queue.
+"""The analysis queue: the server puts each exam in Redis and a worker (Celery, see worker.py) analyses them in turn.
+Used when TALA_REDIS_URL is set: by the shared server (deploy/) and the one inside the desktop app (standalone.py).
 
 The app sees no difference: its request waits for the result. Redis only passes things on. An exam is deleted once
 analysed or when its request gives up, a result once read, and both expire by themselves if a program crashes. Celery's
@@ -24,7 +24,7 @@ from tala.breast.domain.model import Laterality, View, ViewLabel
 log = logging.getLogger("tala")
 
 # The app gives up after 3 minutes, sending included (client/lib/features/breast/data/tala_api.dart): answer before.
-WAIT_SECONDS = 150
+WAIT_SECONDS = 170
 UNREAD_RESULT_SECONDS = 30
 
 app = Celery("tala", broker=settings.REDIS_URL)
@@ -41,7 +41,7 @@ app.conf.update(
 
 
 @cache
-def _redis() -> Redis:
+def connection() -> Redis:
     # Longer than the wait for a result: by default, redis-py gives up on an answer after 5 seconds.
     return Redis.from_url(settings.REDIS_URL, socket_timeout=WAIT_SECONDS + 10)
 
@@ -68,7 +68,7 @@ def analyse_demo_case(case_id: str) -> tuple[int, dict]:
 def _submit(request: dict, files: list[bytes]) -> tuple[int, dict]:
     job = uuid.uuid4().hex
     try:
-        redis = _redis()
+        redis = connection()
         try:
             with redis.pipeline() as pipe:  # all at once, so that nothing can stay without an expiry
                 pipe.hset(_exam_key(job), "request", json.dumps(request))
@@ -94,7 +94,7 @@ def _submit(request: dict, files: list[bytes]) -> tuple[int, dict]:
 
 @app.task(name="tala.analyse")
 def analyse(job: str) -> None:
-    redis = _redis()
+    redis = connection()
     exam = redis.hgetall(_exam_key(job))
     if not exam:
         log.info("Exam %s skipped: nobody is waiting for it any more", job)

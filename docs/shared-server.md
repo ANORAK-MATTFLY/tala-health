@@ -1,7 +1,8 @@
 # Shared hospital server
 
 One computer in the hospital analyses the images of several others, over the hospital's own network. **It needs no
-internet once installed.** A single computer does not need this: the desktop app already contains its own server.
+internet once installed.** A single computer does not need this: the desktop app already contains the same server, with its
+own Redis and Celery worker.
 
 ```
 desktop apps ──▶ server (Django) ──▶ Redis (queue, in memory) ──▶ worker (Celery + the model)
@@ -10,7 +11,7 @@ desktop apps ──▶ server (Django) ──▶ Redis (queue, in memory) ──
 ```
 
 Exams sent at the same time wait their turn. All of it runs in Docker, from [deploy/compose.yaml](../deploy/compose.yaml):
-on Linux, or on Windows with Docker Desktop (Redis has no official Windows version, and Celery does not support Windows).
+on Linux, or on Windows with Docker Desktop.
 
 **Before giving it to a hospital:** the Docker image contains Mammo-CLIP, so the same rule applies as for the installers
 ([licences.md](licences.md)).
@@ -53,7 +54,7 @@ To open it to the network, put `HOST=0.0.0.0` and `TALA_ALLOWED_HOSTS=<its addre
 ## What to expect
 
 - **Speed**: one exam at a time. A 4-image exam took 20 to 35 seconds on an Apple M4 without its GPU, which Docker cannot
-  use. A request waits 2 min 30 at most, so there about 5 exams can be sent at once; the next ones are told to try again.
+  use. A request waits a little under 3 minutes, so there about 5 exams can be sent at once; the next ones are told to try again.
 - **Patient images**: the server never saves them to disk. Redis keeps them in memory only, until the exam is analysed or its request
   gives up, and cannot be reached from the network. Results are deleted once read. Nothing about a patient is stored.
 - **If something stops**: when the analysing process crashes, the exam is tried again by itself. When Redis restarts, the

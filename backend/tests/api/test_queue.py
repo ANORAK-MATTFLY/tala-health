@@ -1,5 +1,5 @@
-"""A shared server with a queue: same answers as without, and nothing left in Redis. Real Celery and Redis: see
-docs/shared-server.md."""
+"""The server with its queue: same answers as without, and nothing left in Redis. Real Celery and Redis: see
+docs/shared-server.md and packaging/smoke_test.py."""
 import json
 import logging
 
@@ -20,7 +20,7 @@ from tests.fakes import FakeCatalog, FakeDecoder, FakeDetector, policy
 @pytest.fixture
 def redis(monkeypatch):
     server = fakeredis.FakeRedis()
-    monkeypatch.setattr(queue, "_redis", lambda: server)
+    monkeypatch.setattr(queue, "connection", lambda: server)
     return server
 
 
@@ -87,7 +87,7 @@ def test_says_so_when_redis_is_stopped(client, monkeypatch):
     def stopped():
         raise NoRedis("refused")
 
-    monkeypatch.setattr(queue, "_redis", stopped)
+    monkeypatch.setattr(queue, "connection", stopped)
     res = upload(client, "L1.dcm")
     assert res.status_code == 503
     assert "Réessayez dans une minute" in res.json()["detail"]["message"]

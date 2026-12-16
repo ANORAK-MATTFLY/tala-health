@@ -7,13 +7,13 @@ WORKDIR /app/backend
 
 COPY third_party/Mammo-FM /app/third_party/Mammo-FM
 COPY backend/pyproject.toml backend/uv.lock ./
-RUN uv sync --frozen --no-cache --no-default-groups --group queue --no-install-project
+RUN uv sync --frozen --no-cache --no-default-groups --no-install-project
 
 COPY packaging/NOTICE.txt /app/licences/
 COPY third_party/Mammo-CLIP /app/third_party/Mammo-CLIP
 COPY artifacts /app/artifacts
 COPY backend ./
-RUN uv sync --frozen --no-cache --no-default-groups --group queue
+RUN uv sync --frozen --no-cache --no-default-groups
 
 RUN useradd --system tala && install --directory --owner tala /data
 USER tala

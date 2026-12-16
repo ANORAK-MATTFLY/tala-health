@@ -95,7 +95,7 @@ class Analyses(APIView):
                 raise TooLarge(f"{f.name} dépasse 150 Mo.")
         uploads, labels = [(f.name, f.read()) for f in files], _labels(request.data.get("labels"))
         if settings.REDIS_URL:
-            from tala.api import queue  # only here: the desktop app does not contain Celery
+            from tala.api import queue  # only here: importing it needs a Redis address
 
             status, body = queue.analyse_files(uploads, labels)
             return Response(body, status=status)

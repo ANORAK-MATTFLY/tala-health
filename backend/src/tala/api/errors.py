@@ -31,7 +31,7 @@ class WrongCredentials(Exception):
 
 
 class Unavailable(Exception):
-    """The analysis queue of a shared server gave no result."""
+    """The analysis queue gave no result."""
 
 
 STATUS = {LabelsNeeded: 422, TooManyImages: 422, NothingToAnalyse: 422, UnknownDemoCase: 404, TooLarge: 413,

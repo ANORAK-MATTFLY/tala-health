@@ -33,9 +33,9 @@ tala-health/
 
 | | Server | Account |
 |---|---|---|
-| **Installed app** (default) | Inside the app, started and stopped by it (`api/standalone.py`, client `core/local_server.dart`). Listens on 127.0.0.1 on a free port: nothing leaves the computer | Created in the app at the first start (`POST /api/auth/setup`) |
-| **Shared server** (its address is set under Réglages) | `make shared-server` on one computer of the hospital, used by several apps: see [shared-server.md](shared-server.md) | Created by an administrator (`create_hospital`) |
-| **Development** | `make run` | `make hospital` |
+| **One computer**: the installed app (default) | Inside the app with its own Redis and worker, started and stopped by it (`api/standalone.py`, client `core/local_server.dart`). Listens on 127.0.0.1 on a free port: nothing leaves the computer | Created in the app at the first start (`POST /api/auth/setup`) |
+| **Local network**: a shared server (its address is set under Réglages) | `make shared-server` on one computer of the hospital, used by several apps: see [shared-server.md](shared-server.md) | Created by an administrator (`create_hospital`) |
+| **Development** | `make run`: no Redis or worker needed, the server analyses the images itself | `make hospital` |
 
 All run the same code, without internet. The packaged server keeps the repository's layout, so `shared/config.py` finds its
 files the same way. The server inside the app watches the app's process and stops with it, even when the app crashes.
@@ -69,7 +69,7 @@ desktop app ── POST /api/breast/analyses ──▶ api/views.py
                                           ◀── presenters.analysis(report) → JSON (images as PNG data URLs)
 ```
 
-On a shared server (`TALA_REDIS_URL` is set), the same use case runs in another process. The view puts the exam in Redis
+Except in development, `TALA_REDIS_URL` is set and the same use case runs in another process. The view puts the exam in Redis
 and waits; a Celery worker (`api/worker.py`) analyses it and sends back the finished JSON. The code is in
 `api/queue.py`: the API, the app and the use cases are the same with and without a queue. One process analyses at a time, because each
 loads its own copy of the model. Redis is not a database here: it holds an exam only while a request waits for it.
@@ -98,7 +98,7 @@ last 12 hours; the server stores only their hash. Logout, a new PIN or deactivat
 | `POST /api/breast/demo-cases/{id}/analyses` | Analyse one demo case; the response includes the biopsy result |
 | `GET /api/health` | Liveness |
 
-On a shared server, an analysis answers 503 when the queue is stopped or the result takes more than 2 min 30.
+An analysis answers 503 when the queue is stopped or the result takes almost 3 minutes, when the app would give up.
 
 ## Adding an exam type (example: cervix)
 

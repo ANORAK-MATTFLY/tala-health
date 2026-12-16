@@ -18,8 +18,8 @@ ALLOWED_HOSTS = ["127.0.0.1", "localhost", *filter(None, os.environ.get("TALA_AL
 # the first account from the app; on a shared server only an administrator can (create_hospital).
 STANDALONE = os.environ.get("TALA_STANDALONE") == "1"
 
-# A shared server sends its analyses through this queue to a worker (tala.api.queue), e.g. redis://localhost:6379/0.
-# Without it, the server analyses the images itself.
+# Analyses go through this queue to a worker (tala.api.queue), e.g. redis://localhost:6379/0. Set by the desktop app's
+# server and by deploy/compose.yaml. Without it (`make run`, for development), the server analyses the images itself.
 REDIS_URL = os.environ.get("TALA_REDIS_URL")
 
 ROOT_URLCONF = "tala.api.urls"

@@ -1,4 +1,4 @@
-"""The worker of a shared server: analyses the exams of the queue (see queue.py). `celery -A tala.api.worker worker`"""
+"""The Celery worker: analyses the exams of the queue (see queue.py). `celery -A tala.api.worker worker`"""
 import os
 
 import django

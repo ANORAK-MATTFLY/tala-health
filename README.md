@@ -15,7 +15,7 @@ make run      # the server, on http://127.0.0.1:8000 (API only, Django)
 make hospital # create a hospital account (asks for its name and a 4-digit PIN)
 make test
 make client-run   # the desktop app (Flutter), with the server running
-make shared-server # one server for several computers of a hospital, with a queue (Docker)
+make shared-server # one server for several computers of a hospital (Docker)
 make client-dmg   # the macOS installer for hospitals: app, server and model in one file
 ```
 

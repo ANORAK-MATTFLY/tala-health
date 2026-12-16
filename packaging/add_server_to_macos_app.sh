@@ -12,8 +12,10 @@ sign() { codesign --force --sign "$IDENTITY" "$@" 2> >(grep -v 'replacing existi
 [ -x "$ROOT/packaging/dist/tala-server/tala-server" ] || { echo "Run 'make server-bundle' first" >&2; exit 1; }
 rm -rf "$SERVER"
 ditto "$ROOT/packaging/dist/tala-server" "$SERVER"
-# Every library first, then the program, then the app around them.
+# Every library first, then the programs, then the app around them.
 find "$SERVER/_internal" -type f \( -name '*.dylib' -o -name '*.so' \) -print0 | while IFS= read -r -d '' lib; do sign "$lib"; done
-sign --entitlements "$ROOT/packaging/server.entitlements" "$SERVER/tala-server"
+for program in "$SERVER/_internal/artifacts/redis/redis-server" "$SERVER/tala-server"; do
+  sign --entitlements "$ROOT/packaging/server.entitlements" "$program"
+done
 sign --entitlements "$ROOT/client/macos/Runner/Release.entitlements" "$APP"
 codesign --verify --deep --strict "$APP"

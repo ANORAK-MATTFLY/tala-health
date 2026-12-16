@@ -13,7 +13,8 @@
 | CMMD dataset (demo cases, evaluation) | — | CC BY 4.0 | Allowed, with attribution | Yes (demo cases) |
 
 **The installers and the shared server's Docker image contain the Mammo-CLIP code and weights.** Giving one to a hospital
-is distributing them, not internal evaluation: wait for BatmanLab's written answer, or replace the model first. The licence texts and credits are in the
+is distributing them, not internal evaluation: wait for BatmanLab's written answer, or replace the model first. (Redis in the
+installers is version 7.2, the last one under the BSD licence: do not move to a later one without checking its terms.) The licence texts and credits are in the
 installed `tala-server` folder, under `_internal/licences` (from `packaging/NOTICE.txt`).
 
 **The app currently contains no detection model that can be shown to clients or sold.** The permission request
