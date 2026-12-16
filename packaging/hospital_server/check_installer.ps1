@@ -57,7 +57,8 @@ Write-Host "Updated the published version, after a backup, with its accounts"
 
 # Back to the published version, and forward again: docs/going-back.md.
 Use-Menu "2", "Apres", "4826", "4826", "1" | Out-Null
-Install $Previous
+# Version 1.1.0 does not wait until the files are free: it may have to be run again, as the procedure says.
+try { Install $Previous } catch { Write-Host "Second try: $_"; Start-Sleep -Seconds 20; Install $Previous }
 Wait-Server 180
 Find-In (Use-Menu "1") "(- Apres, )" | Out-Null
 Write-Host "Back to the published version, with the same data"

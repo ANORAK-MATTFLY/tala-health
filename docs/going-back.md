@@ -17,6 +17,7 @@ For each release, the [history](releasing.md#history) says whether the previous 
 
 1. Open **Serveur TALA Health**, choose **Sauvegarder**, and note the backup code. This keeps what is there now.
 2. Run the previous version's `TALA-Health-Server-Setup.exe`, as an administrator. No need to uninstall.
+   If it stops with an error, restart the computer and run it again.
 3. Open **Serveur TALA Health** again and look at the accounts. If they are there, it is done.
 4. Only if the previous version cannot read the data: choose **Restaurer une sauvegarde**, then the file that ends with
    `-avant-mise-a-jour`, made just before the update. The address and the code of the server do not change, so the computers need
