@@ -3,3 +3,6 @@ node_modules/
 next-env.d.ts
 *.tsbuildinfo
 .database/
+# Written by `next dev` each time it runs
+AGENTS.md
+CLAUDE.md

@@ -57,6 +57,29 @@ each image here (Images) before it can be used; a refused one is deleted at once
 Collecting real patients' images needs the legal side first: agreements with hospitals, consent or ethics approval, and the DRC's
 rules on health data. The software does not replace any of it.
 
+## E-mails to the administrators
+
+Every open account with the role Administrateur receives them, at its own address:
+
+- a hospital silent for 7 days, a failed backup, a licence that expired or ends within 30 days: once, when it appears;
+- an account of the team created, changed, closed, reset, or locked after too many tries.
+
+Someone new is also told that their account exists. Passwords are never sent, nor anything about an exam or a patient.
+
+Set these in `.env`, restart, then use the test button under Équipe:
+
+```bash
+PUBLIC_URL=https://central.example.org
+SMTP_URL=smtps://user:password@mail.example.org:465     # special characters in the password: percent-encoded
+MAIL_FROM=TALA Central <central@example.org>
+```
+
+Any mail service works. With Gmail: `smtps://name%40gmail.com:<app password>@smtp.gmail.com:465`, where the app password (16 letters)
+comes from the Google account's security page and needs two-step verification; `MAIL_FROM` must be that address. Fine to
+start; for regular use, prefer a service with your own domain, which lands less often in spam.
+
+A message that cannot be sent is tried again every 10 minutes for 3 days. The page Équipe says why it fails.
+
 ## Put it online
 
 Any server with Node.js and MongoDB 7 or later, or MongoDB Atlas. **It must be reached over HTTPS**, through a proxy such as Caddy: the
@@ -76,7 +99,7 @@ node --env-file=.env node_modules/next/dist/bin/next start -H 127.0.0.1 -p 3000
 ## Layout
 
 - `src/lib/`: `db.ts` (what each collection holds), `intake.ts` (what hospitals send), `operators.ts` (the team's logins),
-  `licence.ts`, `training.ts`, `analytics.ts`
+  `licence.ts`, `training.ts`, `analytics.ts`, `mail.ts` and `alerts.ts` (e-mails)
 - `src/app/(team)/`: the pages; `src/app/api/v1/`: the hospitals' API
 - `scripts/`: commands above; `test/`: with a real MongoDB
 

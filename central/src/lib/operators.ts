@@ -1,6 +1,7 @@
 /** The team's accounts and logins: a long password, then the 6 digits of an authenticator app, always. */
 import { randomUUID } from "node:crypto";
 import { decrypt, encrypt, hash, hashPassword, isPassword, newCode, newToken, totpStep } from "./crypto.ts";
+import { writeTo, writeToAdmins } from "./mail.ts";
 import { operators, record, Refused, sessions, type Operator, type OperatorRole } from "./db.ts";
 
 export const ROLES: Record<OperatorRole, string> = {
@@ -30,6 +31,9 @@ export async function createOperator(email: string, name: string, role: Operator
     throw error;
   }
   await record(by, "Compte créé", `${name.trim()} (${ROLES[role]})`);
+  await writeToAdmins("compte créé", `${by} a créé un compte pour ${name.trim()} (${address}), ${ROLES[role]}.`, "/team");
+  await writeTo([address], "votre compte", `Bonjour ${name.trim()},\n\nUn compte a été créé pour vous. ${by} vous donnera votre mot de `
+    + "passe provisoire. À la première connexion, il faudra une application d'authentification sur votre téléphone.");
   return password;
 }
 
@@ -41,6 +45,8 @@ async function fail(operator: Operator, message: string): Promise<never> {
     await (await operators()).updateOne({ _id: operator._id },
       { $set: { failures: 0, lockedUntil: new Date(Date.now() + LOCK_MINUTES * 60_000) } });
     await record(operator.name, `Compte bloqué ${LOCK_MINUTES} minutes`, "trop d'essais");
+    await writeToAdmins("compte bloqué", `Trop d'essais de connexion au compte de ${operator.name} (${operator.email}) : il est bloqué `
+      + `${LOCK_MINUTES} minutes. Si ce n'est pas cette personne, quelqu'un essaie peut-être d'entrer.`, "/audit");
   }
   throw new Refused(message);
 }
@@ -134,6 +140,7 @@ export async function resetAccess(id: string, by: string): Promise<string> {
   if (!operator) throw new Refused("Ce compte n'existe pas.");
   await (await sessions()).deleteMany({ operatorId: id });
   await record(by, "Accès réinitialisé", operator.name);
+  await writeToAdmins("accès réinitialisé", `${by} a réinitialisé l'accès de ${operator.name} (${operator.email}).`, "/team");
   return password;
 }
 
@@ -143,6 +150,7 @@ export async function updateOperator(id: string, change: { role?: OperatorRole; 
   const operator = await (await operators()).findOneAndUpdate({ _id: id }, { $set: change }, { returnDocument: "after" });
   if (!operator) throw new Refused("Ce compte n'existe pas.");
   if (!operator.active) await (await sessions()).deleteMany({ operatorId: id });
-  await record(by.name, change.active === undefined ? "Rôle changé" : operator.active ? "Compte rouvert" : "Compte fermé",
-    `${operator.name} (${ROLES[operator.role]})`);
+  const action = change.active === undefined ? "Rôle changé" : operator.active ? "Compte rouvert" : "Compte fermé";
+  await record(by.name, action, `${operator.name} (${ROLES[operator.role]})`);
+  await writeToAdmins(action.toLowerCase(), `${action} par ${by.name} : ${operator.name} (${operator.email}), ${ROLES[operator.role]}.`, "/team");
 }

@@ -3,6 +3,8 @@ import { ActionForm } from "@/components/action-form.tsx";
 import { Badge, Card, Field, Table } from "@/components/parts.tsx";
 import { answer, text, type Answer } from "@/lib/action.ts";
 import { operators, type OperatorRole } from "@/lib/db.ts";
+import { mailState, writeTo } from "@/lib/mail.ts";
+import { dateTime } from "@/lib/format.ts";
 import { createOperator, resetAccess, ROLES, updateOperator } from "@/lib/operators.ts";
 import { operator } from "@/lib/session.ts";
 
@@ -31,8 +33,18 @@ async function change(_: Answer, form: FormData) {
   });
 }
 
+async function tryMail() {
+  "use server";
+  const me = await operator("admin");
+  return answer(async () => {
+    await writeTo([me.email], "essai", "Les e-mails de TALA Central fonctionnent.");
+    return { done: `Envoyé à ${me.email}. S'il n'arrive pas, rechargez cette page : elle dira pourquoi.` };
+  });
+}
+
 export default async function Page() {
   const me = await operator("admin");
+  const mail = await mailState();
   const all = await (await operators()).find().sort({ name: 1 }).toArray();
   const roles = Object.entries(ROLES) as [OperatorRole, string][];
   return (
@@ -53,6 +65,20 @@ export default async function Page() {
               </ActionForm>
             )],
         }))} />
+      </Card>
+      <Card title="E-mails"
+        note="Les administrateurs reçoivent un message quand un hôpital ne donne plus de nouvelles, qu'une sauvegarde échoue, qu'une licence se termine, ou qu'un compte de l'équipe change ou est bloqué.">
+        {mail.configured ? (
+          <>
+            <p>
+              <Badge kind={mail.problem ? "bad" : "ok"}>{mail.problem ? "Échec" : "Activés"}</Badge>{" "}
+              {mail.last ? `Dernier envoi : ${dateTime(mail.last.sentAt!)}.` : "Aucun envoi pour le moment."}
+              {mail.waiting > 0 && ` En attente : ${mail.waiting}.`}
+            </p>
+            {mail.problem && <p className="problem">{mail.problem}</p>}
+            <ActionForm action={tryMail} submit="M'envoyer un e-mail d'essai" kind="quiet" />
+          </>
+        ) : <p><Badge kind="warn">Pas configurés</Badge> Indiquez SMTP_URL et MAIL_FROM dans le fichier .env du serveur : voir central/README.md.</p>}
       </Card>
       <Card title="Nouveau compte" note="Administrateur : tout. Relecteur d'images : chiffres et images. Lecteur : chiffres seulement.">
         <ActionForm action={add} submit="Créer">

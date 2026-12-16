@@ -127,6 +127,22 @@ export interface Release {
   createdAt: Date;
 }
 
+export interface Mail {
+  to: string;
+  subject: string;
+  text: string;
+  createdAt: Date; // deleted after 30 days
+  nextTry: Date;
+  sentAt: Date | null;
+  problem: string;
+}
+
+/** A concern the administrators were told about, for as long as it lasts. */
+export interface Alert {
+  _id: string; // Concern.key
+  since: Date;
+}
+
 export interface AuditLine {
   at: Date;
   who: string;
@@ -150,6 +166,8 @@ async function connect() {
     db.collection("images").createIndex({ state: 1, receivedAt: 1 }),
     db.collection("images").createIndex({ hospitalId: 1 }),
     db.collection("audit").createIndex({ at: -1 }),
+    db.collection("mails").createIndex({ createdAt: 1 }, { expireAfterSeconds: 30 * 86_400 }),
+    db.collection("mails").createIndex({ sentAt: 1, nextTry: 1 }),
   ]);
   return { client, db };
 }
@@ -179,6 +197,8 @@ export const licences = collection<Licence>("licences");
 export const exams = collection<Exam>("exams");
 export const images = collection<TrainingImage>("images");
 export const releases = collection<Release>("releases");
+export const mails = collection<Mail>("mails");
+export const alerts = collection<Alert>("alerts");
 export const audit = collection<AuditLine>("audit");
 export const imageFiles = async () => new GridFSBucket(await database(), { bucketName: "imageFiles" });
 
