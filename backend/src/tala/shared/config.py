@@ -23,6 +23,11 @@ def database_path() -> Path:
     return _path("TALA_DATABASE", REPO_ROOT / "backend" / "tala.sqlite3")
 
 
+def redis_server_path() -> Path:
+    """For the server inside the desktop app (scripts/fetch_redis.sh)."""
+    return REPO_ROOT / "artifacts" / "redis" / ("redis-server.exe" if sys.platform == "win32" else "redis-server")
+
+
 @dataclass(frozen=True)
 class Settings:
     artifacts_dir: Path

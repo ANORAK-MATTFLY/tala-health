@@ -32,7 +32,7 @@ tala-health/
 
 | | Server | Account |
 |---|---|---|
-| **Installed app** (default) | Inside the app, started and stopped by it (`api/standalone.py`, client `core/local_server.dart`). Listens on 127.0.0.1 on a free port: nothing leaves the computer | Created in the app at the first start (`POST /api/auth/setup`) |
+| **Installed app** (default) | Inside the app with its own Redis and worker, started and stopped by it (`api/standalone.py`, client `core/local_server.dart`). Listens on 127.0.0.1 on a free port: nothing leaves the computer | Created in the app at the first start (`POST /api/auth/setup`) |
 | **Shared server** (its address is set under Réglages) | `make run` on one computer, used by several apps | Created by an administrator (`make hospital`) |
 
 Both run the same code. The packaged server keeps the repository's layout, so `shared/config.py` finds its files the same
@@ -67,6 +67,11 @@ desktop app ── POST /api/breast/analyses ──▶ api/views.py
                                           ◀── presenters.analysis(report) → JSON (images as PNG data URLs)
 ```
 
+In the installed app, the same use case runs in another process. The view puts the exam in Redis and waits; a Celery worker
+analyses it and sends back the finished JSON. The code is in `api/queue.py`: the API, the app and the use cases are the same
+with and without the queue. Redis is not a database here: it holds an exam in memory only while a request waits for it.
+`make run` has no queue (`TALA_REDIS_URL` is not set): there, the server analyses the images itself.
+
 The composition root (`api/container.py`) is the only place that knows which adapters are used.
 Tests replace them with fakes and never load a model.
 
@@ -90,6 +95,8 @@ last 12 hours; the server stores only their hash. Logout, a new PIN or deactivat
 | `GET /api/breast/demo-cases` | List the confirmed demo cases |
 | `POST /api/breast/demo-cases/{id}/analyses` | Analyse one demo case; the response includes the biopsy result |
 | `GET /api/health` | Liveness |
+
+An analysis answers 503 when the queue is stopped or the result takes almost 3 minutes, when the app would give up.
 
 ## Adding an exam type (example: cervix)
 

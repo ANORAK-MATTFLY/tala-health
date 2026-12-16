@@ -1,7 +1,8 @@
 # TALA Health desktop client
 
 Flutter app (French) that clinicians install on Windows or macOS. The installer contains everything: the app, the TALA
-server and its model. The analysis runs on the same computer, without internet. The app can also use a shared server.
+server, its queue (Redis and a Celery worker) and its model. The analysis runs on the same computer, without internet. The
+app can also use a shared server.
 
 ## Develop
 

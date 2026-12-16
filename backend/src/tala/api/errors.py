@@ -30,8 +30,13 @@ class WrongCredentials(Exception):
     pass
 
 
+class Unavailable(Exception):
+    """The analysis queue gave no result."""
+
+
 STATUS = {LabelsNeeded: 422, TooManyImages: 422, NothingToAnalyse: 422, UnknownDemoCase: 404, TooLarge: 413,
-          WrongCredentials: 401}
+          WrongCredentials: 401, Unavailable: 503}
+SERVER_ERROR = {"detail": {"message": "Erreur du serveur. Réessayez."}}
 FRAMEWORK_MESSAGES = {
     NotAuthenticated: "Connectez-vous pour continuer.",
     AuthenticationFailed: "Votre session a expiré. Reconnectez-vous.",
@@ -43,14 +48,23 @@ FRAMEWORK_MESSAGES = {
 }
 
 
+def answer(exc: Exception) -> tuple[int, dict] | None:
+    """HTTP status and body for one of our own errors; None for any other."""
+    if type(exc) not in STATUS:
+        return None
+    detail: dict = {"message": str(exc)}
+    if isinstance(exc, NothingToAnalyse):
+        detail["files"] = [{"name": n, "problem": p} for n, p in exc.problems]
+    if isinstance(exc, LabelsNeeded):
+        detail["labels_needed"] = [presenters.image_to_label(i, m) for i, m in exc.images]
+    return STATUS[type(exc)], {"detail": detail}
+
+
 def handle(exc: Exception, context: dict) -> Response | None:
-    if type(exc) in STATUS:
-        detail: dict = {"message": str(exc)}
-        if isinstance(exc, NothingToAnalyse):
-            detail["files"] = [{"name": n, "problem": p} for n, p in exc.problems]
-        if isinstance(exc, LabelsNeeded):
-            detail["labels_needed"] = [presenters.image_to_label(i, m) for i, m in exc.images]
-        return Response({"detail": detail}, status=STATUS[type(exc)])
+    known = answer(exc)
+    if known is not None:
+        status, body = known
+        return Response(body, status=status)
     response = exception_handler(exc, context)
     if response is not None:
         response.data = {"detail": {"message": FRAMEWORK_MESSAGES.get(type(exc), "Requête refusée.")}}
@@ -69,4 +83,4 @@ def not_found(request, exception) -> JsonResponse:
 
 
 def server_error(request) -> JsonResponse:
-    return JsonResponse({"detail": {"message": "Erreur du serveur. Réessayez."}}, status=500)
+    return JsonResponse(SERVER_ERROR, status=500)

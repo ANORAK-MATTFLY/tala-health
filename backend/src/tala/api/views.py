@@ -20,6 +20,7 @@ from tala.api.authentication import LoginThrottle
 from tala.api.errors import TooLarge, WrongCredentials
 from tala.breast.domain.errors import NothingToAnalyse
 from tala.breast.domain.model import Laterality, View, ViewLabel
+from tala.shared.config import Settings
 
 
 class Health(APIView):
@@ -92,9 +93,13 @@ class Analyses(APIView):
         for f in files:
             if f.size > settings.MAX_FILE_BYTES:
                 raise TooLarge(f"{f.name} dépasse 150 Mo.")
-        report = container.use_cases().analyze.execute(
-            [(f.name, f.read()) for f in files], _labels(request.data.get("labels")))
-        return Response(presenters.analysis(report))
+        uploads, labels = [(f.name, f.read()) for f in files], _labels(request.data.get("labels"))
+        if settings.REDIS_URL:
+            from tala.api import queue  # only here: importing it needs a Redis address
+
+            status, body = queue.analyse_files(uploads, labels)
+            return Response(body, status=status)
+        return Response(presenters.analysis(container.use_cases().analyze.execute(uploads, labels)))
 
 
 def _labels(raw: str | None) -> dict[int, ViewLabel]:
@@ -109,9 +114,16 @@ def _labels(raw: str | None) -> dict[int, ViewLabel]:
 
 class DemoCases(APIView):
     def get(self, request: Request) -> Response:
-        return Response([presenters.demo_case(c) for c in container.use_cases().demo_cases.list()])
+        # With a queue, this process does not load the model.
+        catalog = container.demo_cases(Settings.from_env()) if settings.REDIS_URL else container.use_cases().demo_cases
+        return Response([presenters.demo_case(c) for c in catalog.list()])
 
 
 class DemoCaseAnalyses(APIView):
     def post(self, request: Request, case_id: str) -> Response:
+        if settings.REDIS_URL:
+            from tala.api import queue
+
+            status, body = queue.analyse_demo_case(case_id)
+            return Response(body, status=status)
         return Response(presenters.analysis(container.use_cases().demo_cases.execute(case_id)))

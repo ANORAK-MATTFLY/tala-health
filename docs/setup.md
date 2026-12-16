@@ -32,7 +32,7 @@ make demo-cases   # build artifacts/demo_cases from the evaluation
 
 ```bash
 make hospital     # create an account: asks for the hospital's name and a 4-digit PIN
-make run          # the server, http://127.0.0.1:8000
+make run          # the server, http://127.0.0.1:8000 (without the queue: docs/architecture.md)
 make client-run   # the desktop app, in another terminal
 make test         # fast tests
 make test-model   # the real model on demo cases A and C

@@ -10,6 +10,7 @@ import time
 from dataclasses import dataclass
 
 from tala.breast.application.analyze import AnalyzeMammograms, RunDemoCase
+from tala.breast.infrastructure.demo_cases import FileSystemDemoCaseCatalog
 from tala.shared.config import Settings
 
 log = logging.getLogger("tala")
@@ -23,7 +24,6 @@ class UseCases:
 
 def build_use_cases(settings: Settings) -> UseCases:
     from tala.breast.infrastructure.decoders import MammoFmDecoder
-    from tala.breast.infrastructure.demo_cases import FileSystemDemoCaseCatalog
     from tala.breast.infrastructure.mammo_clip import MammoClipDetector
     from tala.breast.infrastructure.model_card import load_alert_policy
 
@@ -32,7 +32,11 @@ def build_use_cases(settings: Settings) -> UseCases:
                                  settings.device)
     log.info("Mammo-CLIP classifiers loaded in %.1fs", time.time() - started)
     analyze = AnalyzeMammograms(MammoFmDecoder(), detector, load_alert_policy(settings.model_card))
-    return UseCases(analyze, RunDemoCase(FileSystemDemoCaseCatalog(settings.demo_cases_dir), analyze))
+    return UseCases(analyze, RunDemoCase(demo_cases(settings), analyze))
+
+
+def demo_cases(settings: Settings) -> FileSystemDemoCaseCatalog:
+    return FileSystemDemoCaseCatalog(settings.demo_cases_dir)
 
 
 _lock = threading.Lock()

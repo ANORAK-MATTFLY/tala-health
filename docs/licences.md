@@ -16,6 +16,8 @@
 evaluation: wait for BatmanLab's written answer, or replace the model first. The licence texts and credits are in the
 installed `tala-server` folder, under `_internal/licences` (from `packaging/NOTICE.txt`).
 
+The installers also contain Redis 7.2, the last version under the BSD licence: check the terms before moving to a later one.
+
 **The app currently contains no detection model that can be shown to clients or sold.** The permission request
 to BatmanLab is drafted in `correspondence/batmanlab_licence_request.md`. Until they answer, a commercial
 detection product (Lunit INSIGHT MMG, ScreenPoint Transpara, Therapixel MammoScreen) is the legal route for

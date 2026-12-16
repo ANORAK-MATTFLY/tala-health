@@ -56,6 +56,7 @@ client-test:  ## Desktop app tests, with a fake server
 # Its own environment, without the research and test packages. $(CURDIR) because uv runs in backend/.
 server-bundle: export UV_PROJECT_ENVIRONMENT := $(CURDIR)/backend/.venv-package
 server-bundle:  ## Package the server to run without Python (packaging/dist/tala-server), and check it
+	scripts/fetch_redis.sh
 	cd backend && uv sync --frozen --no-default-groups --group package
 	cd backend && uv run --frozen --no-sync pyinstaller --noconfirm --log-level WARN \
 		--distpath ../packaging/dist --workpath ../packaging/build ../packaging/tala_server.spec
