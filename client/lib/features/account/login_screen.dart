@@ -62,7 +62,7 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     final c = context.tala;
-    final local = widget.settings.useLocal;
+    final local = widget.settings.useLocal && widget.settings.hospitalServer == null;
     return AccountPage(children: [
       Text('Connectez-vous au compte de votre hôpital pour lancer une analyse.',
           textAlign: TextAlign.center, style: TextStyle(color: c.text2)),
@@ -82,7 +82,7 @@ class _LoginScreenState extends State<LoginScreen> {
       const SizedBox(height: 6),
       TextButton(
         onPressed: _busy ? null : _openSettings,
-        child: Text(local ? 'Utiliser un autre serveur' : "Changer l'adresse du serveur"),
+        child: Text(local ? 'Utiliser un autre serveur' : 'Changer de serveur'),
       ),
       const SizedBox(height: 6),
       Text(

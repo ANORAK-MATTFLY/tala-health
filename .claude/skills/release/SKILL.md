@@ -8,7 +8,7 @@ argument-hint: "[installers | 1.2.3]"
 
 `docs/releasing.md` is the project's page on releasing: read it first. It has the reasons, the known limits and the history.
 
-`.github/workflows/installers.yml` builds both installers:
+`.github/workflows/installers.yml` builds the installers (the app for Windows and macOS, the hospital server for Windows):
 
 - **Push to `master`** (when the app or the server changed), or a run started by hand: installers kept 30 days on the
   run's page. The "GitHub release" job is **skipped: this is normal**, not a failure.
@@ -42,7 +42,8 @@ successful run, or its files have expired: `gh workflow run installers.yml --ref
 5. **Follow it** in the background until it ends (allow 10 to 30 minutes; macOS machines can take long to be free):
    `gh run list --workflow installers.yml --branch vX.Y.Z --limit 1 --json databaseId`, then
    `gh run watch <databaseId> --exit-status`.
-6. **Verify**: `gh release view vX.Y.Z --json url,assets` lists `TALA-Health-Setup.exe` and `TALA-Health.dmg`. Give the link.
+6. **Verify**: `gh release view vX.Y.Z --json url,assets` lists `TALA-Health-Setup.exe`, `TALA-Health.dmg` and
+   `TALA-Health-Server-Setup.exe`. Give the link.
 7. **Update `docs/releasing.md`**, only once the release is verified:
    - add the version at the top of "History", in the form of the entries there: date, commit, link, changes that matter to
      users, known limits, and what was tested on a real computer (say "not yet" rather than guess);

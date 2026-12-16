@@ -41,7 +41,7 @@ make test-model   # the real model on demo cases A and C
 Settings can be overridden with environment variables: `TALA_ARTIFACTS_DIR`, `TALA_THIRD_PARTY_DIR`,
 `TALA_MODEL_CARD`, `TALA_CANCER_HEAD`, `TALA_DATABASE`, `TALA_TIME_ZONE`, `TALA_DEVICE=cpu`, `TALA_DEBUG=1`.
 
-To let other computers connect, name the address they will use. Any other address is refused:
+To let other computers use this one for their analyses, name the address they will use. Any other address is refused:
 
 ```bash
 HOST=0.0.0.0 TALA_ALLOWED_HOSTS=192.168.1.20 make run
@@ -49,6 +49,8 @@ HOST=0.0.0.0 TALA_ALLOWED_HOSTS=192.168.1.20 make run
 
 **The server uses plain HTTP**, so PINs and images can be read on the network: do this on a trusted network only,
 and put the server behind HTTPS before using it with real patient images.
+
+To share only accounts, with HTTPS, and analyse on each computer: [hospital-server.md](hospital-server.md).
 
 ### Hospital accounts
 

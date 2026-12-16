@@ -12,11 +12,13 @@
 | MedGemma mammogram LoRA | — | Inherits HAI-DEF | Community fine-tune: one person, 326 contrast-enhanced cases. Treat as a demo | No |
 | CMMD dataset (demo cases, evaluation) | — | CC BY 4.0 | Allowed, with attribution | Yes (demo cases) |
 
-**The installers contain the Mammo-CLIP code and weights.** Giving one to a hospital is distributing them, not internal
+**The app's installers contain the Mammo-CLIP code and weights.** Giving one to a hospital is distributing them, not internal
 evaluation: wait for BatmanLab's written answer, or replace the model first. The licence texts and credits are in the
 installed `tala-server` folder, under `_internal/licences` (from `packaging/NOTICE.txt`).
 
-The installers also contain Redis 7.2, the last version under the BSD licence: check the terms before moving to a later one.
+The hospital server's installer (`TALA-Health-Server-Setup.exe`) contains no model, so this does not apply to it.
+
+The app's installers also contain Redis 7.2, the last version under the BSD licence: check the terms before moving to a later one.
 
 **The app currently contains no detection model that can be shown to clients or sold.** The permission request
 to BatmanLab is drafted in `correspondence/batmanlab_licence_request.md`. Until they answer, a commercial

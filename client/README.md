@@ -2,7 +2,7 @@
 
 Flutter app (French) that clinicians install on Windows or macOS. The installer contains everything: the app, the TALA
 server, its queue (Redis and a Celery worker) and its model. The analysis runs on the same computer, without internet. The
-app can also use a shared server.
+app can also share its accounts with other computers through a hospital server, or use an analysis server.
 
 ## Develop
 
@@ -17,7 +17,7 @@ cd client && flutter test integration_test -d macos "--dart-define=TALA_HOSPITAL
 
 ## Layout
 
-- `lib/core/`: theme, French wording rules, which server to use (saved on the computer), the server inside the app
+- `lib/core/`: theme, French wording rules, which server to use (saved on the computer), the server inside the app, the hospital server
 - `lib/features/account/`: first start, login screen and the signed-in session (in memory only: closing the app signs out)
 - `lib/features/breast/`: `domain/` (results), `data/` (API client), `presentation/` (screen, widgets)
 
@@ -29,7 +29,7 @@ analyses an image, and keeps them for 30 days on the run's page (Actions > Insta
 | | Needs |
 |---|---|
 | `TALA-Health-Setup.exe` (French, no administrator rights) | Windows 10 or 11, 64-bit |
-| `TALA-Health.dmg` | macOS 14 or later, Apple Silicon. On an Intel Mac the app can only use a shared server (PyTorch no longer supports Intel Macs) |
+| `TALA-Health.dmg` | macOS 14 or later, Apple Silicon. On an Intel Mac the app can only use an analysis server (PyTorch no longer supports Intel Macs) |
 
 Plan for 8 GB of memory and 2 GB of free disk. The installers are over 500 MB: copy them on a USB stick where the
 connection is slow. GitHub's have no demonstration cases, which are not in git; `make client-dmg` includes them when
@@ -58,11 +58,15 @@ The account and the log (`server.log`, for support) are in:
 No image or result is ever saved there. **Forgotten PIN:** close the app and delete `tala.sqlite3` in that folder; the app
 then asks to create the account again.
 
-## Connecting to a shared server
+## Connecting to a hospital server
 
-For several computers using one server. The server inside the app stays the default. Start the shared one with
+For the same accounts on several computers, each analysing its own images: [docs/hospital-server.md](../docs/hospital-server.md).
+
+## Connecting to an analysis server
+
+For several computers using one for their analyses. Start the shared one with
 `HOST=0.0.0.0 TALA_ALLOWED_HOSTS=<its address> make run`, create the hospital's account on it with `make hospital` (see
-[docs/setup.md](../docs/setup.md)), then set its address in the app under Réglages.
+[docs/setup.md](../docs/setup.md)), then set its address in the app under Réglages > Serveur d'analyse.
 
 That server uses plain HTTP, so PINs and images can be read on the network: put it behind HTTPS before using it with real
 patient images.

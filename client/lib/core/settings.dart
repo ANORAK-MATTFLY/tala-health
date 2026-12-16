@@ -1,15 +1,19 @@
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'hospital_server.dart';
 import 'local_server.dart';
 
-/// Where the TALA server runs: in this app ([local]), or on another computer at [url]. Saved on this computer.
+/// Where the images are analysed: in this app ([local]), with this computer's own account or the hospital's
+/// ([hospitalServer]), or on another computer at [url]. Saved on this computer.
 class ServerSettings extends ChangeNotifier {
   ServerSettings(this._prefs, {this.local}) : _url = _prefs.getString(_key) ?? defaultUrl;
 
   static const defaultUrl = 'http://127.0.0.1:8000';
   static const _key = 'server_url';
   static const _localKey = 'use_local_server';
+  static const _hospitalKey = 'hospital_server';
+  static const _hospitalCodeKey = 'hospital_server_code';
 
   /// The server inside this app; null when there is none.
   final LocalServer? local;
@@ -21,6 +25,12 @@ class ServerSettings extends ChangeNotifier {
 
   /// Whether to use [local]: by default, unless an address was saved by an earlier version of the app.
   bool get useLocal => local != null && (_prefs.getBool(_localKey) ?? !_prefs.containsKey(_key));
+
+  /// Where [local] checks logins; null when this computer has its own account.
+  HospitalServer? get hospitalServer {
+    final address = _prefs.getString(_hospitalKey), code = _prefs.getString(_hospitalCodeKey);
+    return !useLocal || address == null || code == null ? null : HospitalServer(address, code);
+  }
 
   /// The server to use now; null while [local] is not ready.
   String? get activeUrl => useLocal ? local!.url : _url;
@@ -45,7 +55,17 @@ class ServerSettings extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// This computer only, with its own account.
   Future<void> setLocal() async {
+    await _prefs.remove(_hospitalKey);
+    await _prefs.remove(_hospitalCodeKey);
+    await _prefs.setBool(_localKey, true);
+    notifyListeners();
+  }
+
+  Future<void> setHospitalServer(HospitalServer server) async {
+    await _prefs.setString(_hospitalKey, server.address);
+    await _prefs.setString(_hospitalCodeKey, server.code);
     await _prefs.setBool(_localKey, true);
     notifyListeners();
   }

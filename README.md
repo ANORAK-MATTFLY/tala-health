@@ -16,6 +16,7 @@ make hospital # create a hospital account (asks for its name and a 4-digit PIN)
 make test
 make client-run   # the desktop app (Flutter), with the server running
 make client-dmg   # the macOS installer for hospitals: app, server and model in one file
+make hospital-server-bundle   # optional server sharing accounts between a hospital's computers
 ```
 
 Changes go through a pull request: the git hook refuses a push to `master`.
@@ -44,6 +45,7 @@ reproduce it: [research/README.md](research/README.md).
 
 - [docs/architecture.md](docs/architecture.md): layout, DDD-lite design, request flow, API, adding an exam type
 - [client/README.md](client/README.md): the desktop app, its installers, connecting it to a server
+- [docs/hospital-server.md](docs/hospital-server.md): the same accounts on several computers of a hospital
 - [samples/](samples/README.md): two complete mammography exams to try or demonstrate the app
 - [docs/setup.md](docs/setup.md): environment, weights, data
 - [docs/releasing.md](docs/releasing.md): publishing a version, what to check, history of releases

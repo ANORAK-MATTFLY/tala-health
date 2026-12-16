@@ -15,7 +15,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from tala.accounts.models import Hospital, Session
-from tala.api import container, presenters
+from tala.api import container, hospital_link, presenters
 from tala.api.authentication import LoginThrottle
 from tala.api.errors import TooLarge, WrongCredentials
 from tala.breast.domain.errors import NothingToAnalyse
@@ -28,7 +28,8 @@ class Health(APIView):
     permission_classes = []
 
     def get(self, request: Request) -> Response:
-        return Response({"status": "ok"})
+        # The app checks `server` before it connects a computer to a hospital server.
+        return Response({"status": "ok", **({"server": "hospital"} if settings.IS_HOSPITAL_SERVER else {})})
 
 
 class Credentials(serializers.Serializer):
@@ -44,16 +45,19 @@ class Login(APIView):
     def post(self, request: Request) -> Response:
         credentials = Credentials(data=request.data)
         credentials.is_valid(raise_exception=True)
-        username = Hospital.username_for(credentials.validated_data["name"])
-        hospital = authenticate(request, username=username, password=credentials.validated_data["password"])
-        if hospital is None:
-            raise WrongCredentials("Nom de l'hôpital ou code PIN incorrect.")
+        name, pin = credentials.validated_data["name"], credentials.validated_data["password"]
+        if settings.HOSPITAL_SERVER:
+            hospital = hospital_link.sign_in(name, pin)
+        else:
+            hospital = authenticate(request, username=Hospital.username_for(name), password=pin)
+            if hospital is None:
+                raise WrongCredentials("Nom de l'hôpital ou code PIN incorrect.")
         return Response(presenters.login(hospital, Session.open(hospital)))
 
 
 class Setup(APIView):
     """The desktop app's first start: create this computer's account and sign in. Only when the server runs inside the
-    app, and only while there is no account."""
+    app, without a hospital server, and only while there is no account."""
 
     authentication_classes = []
     permission_classes = []
@@ -61,7 +65,7 @@ class Setup(APIView):
     parser_classes = [JSONParser]  # a web page open in a browser cannot send JSON here without being allowed to
 
     def post(self, request: Request) -> Response:
-        if not settings.STANDALONE or Hospital.objects.exists():
+        if not settings.STANDALONE or settings.HOSPITAL_SERVER or Hospital.objects.exists():
             raise NotFound
         credentials = Credentials(data=request.data)
         credentials.is_valid(raise_exception=True)

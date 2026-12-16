@@ -1,0 +1,4 @@
+The TALA Health hospital server contains third-party work: Python, Django, Django REST framework, NumPy, Pillow, uvicorn and
+cryptography (with OpenSSL), under their own open-source licences.
+
+It contains no detection model.

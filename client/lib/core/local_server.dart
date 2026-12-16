@@ -6,6 +6,8 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
+import 'hospital_server.dart';
+
 /// The TALA server inside the installed app (packaging/tala_server.spec), running on this computer only.
 /// It stops by itself when the app does.
 class LocalServer extends ChangeNotifier {
@@ -18,6 +20,18 @@ class LocalServer extends ChangeNotifier {
 
   /// Its address once it is ready; null before, and after it has stopped.
   String? get url => _url;
+
+  /// Where it checks logins, when the hospital has a server; null when this computer has its own account.
+  HospitalServer? get hospitalServer => _hospitalServer;
+  HospitalServer? _hospitalServer;
+
+  /// Stops it if it was started with another one: it is then to be started again.
+  set hospitalServer(HospitalServer? value) {
+    if (value == _hospitalServer) return;
+    _hospitalServer = value;
+    _failure = null;
+    stop();
+  }
 
   /// Why it is not running, for the user; null while starting or running.
   String? get failure => _failure;
@@ -48,7 +62,15 @@ class LocalServer extends ChangeNotifier {
     try {
       folder = await Directory.systemTemp.createTemp('tala');
       final ready = File('${folder.path}${Platform.pathSeparator}ready.json');
-      final process = await Process.start(executable, ['--ready-file', ready.path, '--parent-pid', '$pid']);
+      final hospital = _hospitalServer;
+      final process = await Process.start(executable, [
+        '--ready-file', ready.path, '--parent-pid', '$pid', //
+        if (hospital != null) ...['--hospital-server', hospital.address, '--hospital-server-code', hospital.code],
+      ]);
+      if (hospital != _hospitalServer) {
+        process.kill(); // changed at that very moment: notifyListeners, below, leads to another start
+        return;
+      }
       _process = process;
       unawaited(process.stdout.drain<void>());
       unawaited(process.stderr.drain<void>());

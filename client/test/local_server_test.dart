@@ -196,21 +196,21 @@ void main() {
       expect(find.text('Se connecter'), findsOneWidget);
     });
 
-    testWidgets('choosing a hospital server stops the one inside the app', (tester) async {
+    testWidgets('choosing an analysis server stops the one inside the app', (tester) async {
       await pumpApp(tester);
       local.become(url: here);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Utiliser un autre serveur'));
       await tester.pumpAndSettle();
       expect(find.text('Tester la connexion'), findsNothing);
-      await tester.tap(find.text("Serveur de l'hôpital"));
+      await tester.tap(find.text("Serveur d'analyse"));
       await tester.pumpAndSettle();
       await tester.enterText(find.widgetWithText(TextField, ServerSettings.defaultUrl), '192.168.1.20:8000');
       await tester.tap(find.text('Enregistrer'));
       await tester.pumpAndSettle();
       expect(local.stops, greaterThan(0));
       expect(session.api.baseUrl, 'http://192.168.1.20:8000');
-      expect(find.text("Changer l'adresse du serveur"), findsOneWidget);
+      expect(find.text('Changer de serveur'), findsOneWidget);
     });
 
     testWidgets('the new screens fit a small window', (tester) async {

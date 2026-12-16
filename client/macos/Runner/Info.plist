@@ -3,7 +3,7 @@
 <plist version="1.0">
 <dict>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>TALA Health se connecte au serveur d'analyse installé sur le réseau de votre établissement.</string>
+	<string>TALA Health se connecte au serveur installé sur le réseau de votre établissement.</string>
 	<key>CFBundleDisplayName</key>
 	<string>TALA Health</string>
 	<key>CFBundleDevelopmentRegion</key>

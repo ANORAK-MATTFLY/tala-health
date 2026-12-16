@@ -49,7 +49,8 @@ class _TalaAppState extends State<TalaApp> {
     final settings = widget.settings;
     final local = settings.local;
     if (settings.useLocal) {
-      if (local!.url == null && local.failure == null) unawaited(local.start());
+      local!.hospitalServer = settings.hospitalServer;
+      if (local.url == null && local.failure == null) unawaited(local.start());
     } else {
       local?.stop();
     }

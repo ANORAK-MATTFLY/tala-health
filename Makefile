@@ -5,7 +5,7 @@ PORT ?= 8000
 # uv runs the project environment in backend/.venv; ignore any other virtualenv active in the shell.
 unexport VIRTUAL_ENV
 
-.PHONY: help setup hooks run hospital test test-model lint format cmmd-data evaluate demo-cases client-run client-test server-bundle client-dmg
+.PHONY: help setup hooks run hospital test test-model lint format cmmd-data evaluate demo-cases client-run client-test server-bundle hospital-server-bundle client-dmg
 
 help:  ## List tasks
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
@@ -61,6 +61,14 @@ server-bundle:  ## Package the server to run without Python (packaging/dist/tala
 	cd backend && uv run --frozen --no-sync pyinstaller --noconfirm --log-level WARN \
 		--distpath ../packaging/dist --workpath ../packaging/build ../packaging/tala_server.spec
 	cd backend && uv run --frozen --no-sync python ../packaging/smoke_test.py ../packaging/dist/tala-server/tala-server
+
+hospital-server-bundle: export UV_PROJECT_ENVIRONMENT := $(CURDIR)/backend/.venv-package
+hospital-server-bundle:  ## Package the hospital server (accounts for several computers, no model), and check it
+	cd backend && uv sync --frozen --no-default-groups --group package
+	cd backend && uv run --frozen --no-sync pyinstaller --noconfirm --log-level WARN \
+		--distpath ../packaging/dist --workpath ../packaging/build ../packaging/tala_hospital_server.spec
+	cd backend && uv run --frozen --no-sync python ../packaging/smoke_test_hospital_server.py \
+		../packaging/dist/tala-hospital-server/tala-hospital-server
 
 client-dmg: server-bundle  ## Build the macOS installer, server included: client/build/TALA-Health.dmg
 	cd client && flutter build macos --release $(FLUTTER_BUILD_ARGS)

@@ -1,0 +1,75 @@
+# Build the Windows installer of the hospital server, and check it on a real Windows. It has no model, so it is quick: it
+# runs in pull requests too, unlike installers.yml, which calls it for releases.
+name: Hospital server
+
+on:
+  pull_request:
+    paths:
+      - "backend/**"
+      - "packaging/**"
+      - ".github/workflows/hospital-server.yml"
+  workflow_dispatch:
+  workflow_call: # installers.yml
+
+concurrency:
+  # The prefix matters: see ci.yml.
+  group: hospital-server-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  hospital-server:
+    name: Hospital server installer
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fetch third-party code (pinned; needed by the backend's environment)
+        shell: bash
+        run: scripts/fetch_third_party.sh Mammo-FM
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.10.4"
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+
+      - name: Version (from the tag, else from pubspec.yaml)
+        run: |
+          $version = if ($env:GITHUB_REF -like "refs/tags/v*") { $env:GITHUB_REF_NAME.Substring(1) }
+                     else { (Select-String -Path client/pubspec.yaml -Pattern "^version: ([^+]+)").Matches[0].Groups[1].Value }
+          if ($version -notmatch "^\d+\.\d+\.\d+$") { throw "Version must look like 1.2.3, got '$version'" }
+          "VERSION=$version" >> $env:GITHUB_ENV
+
+      - name: Package the hospital server, and check it
+        working-directory: backend
+        env:
+          UV_PROJECT_ENVIRONMENT: ${{ github.workspace }}\backend\.venv-package
+        run: |
+          $ErrorActionPreference = "Stop"
+          $PSNativeCommandUseErrorActionPreference = $true
+          uv sync --frozen --no-default-groups --group package
+          uv run --frozen --no-sync pyinstaller --noconfirm --log-level WARN --distpath ..\packaging\dist --workpath ..\packaging\build ..\packaging\tala_hospital_server.spec
+          uv run --frozen --no-sync python ..\packaging\smoke_test_hospital_server.py ..\packaging\dist\tala-hospital-server\tala-hospital-server.exe
+
+      - name: Build the installer
+        run: |
+          choco install innosetup --yes --no-progress
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DAppVersion=$env:VERSION" packaging\hospital_server\windows.iss
+          if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed" }
+
+      - name: Check that it installs, serves, updates and uninstalls
+        run: packaging\hospital_server\check_installer.ps1 packaging\dist\TALA-Health-Server-Setup.exe
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TALA-Health-Server-Windows
+          path: packaging/dist/TALA-Health-Server-Setup.exe
+          if-no-files-found: error
+          retention-days: 30

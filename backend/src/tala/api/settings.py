@@ -18,11 +18,19 @@ ALLOWED_HOSTS = ["127.0.0.1", "localhost", *filter(None, os.environ.get("TALA_AL
 # the first account from the app; on a shared server only an administrator can (create_hospital).
 STANDALONE = os.environ.get("TALA_STANDALONE") == "1"
 
+# This process is the hospital server: accounts only, for the computers of a hospital (tala.api.hospital_server).
+IS_HOSPITAL_SERVER = os.environ.get("TALA_IS_HOSPITAL_SERVER") == "1"
+
+# On a computer connected to a hospital server: its address ("192.168.1.20:8443") and code. Logins are checked there
+# (tala.api.hospital_link); images are still analysed here.
+HOSPITAL_SERVER = os.environ.get("TALA_HOSPITAL_SERVER")
+HOSPITAL_SERVER_CODE = os.environ.get("TALA_HOSPITAL_SERVER_CODE", "")
+
 # Analyses go through this queue to a worker (tala.api.queue). Set by tala.api.standalone; without it (`make run`), the
 # server analyses the images itself.
 REDIS_URL = os.environ.get("TALA_REDIS_URL")
 
-ROOT_URLCONF = "tala.api.urls"
+ROOT_URLCONF = "tala.api.hospital_server_urls" if IS_HOSPITAL_SERVER else "tala.api.urls"
 ASGI_APPLICATION = "tala.api.asgi.application"
 INSTALLED_APPS = ["django.contrib.contenttypes", "django.contrib.auth", "rest_framework", "tala.accounts"]
 MIDDLEWARE = [

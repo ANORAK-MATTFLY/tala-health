@@ -14,6 +14,7 @@ dependencies = [
   "torch==2.8.0",
   # Mammo-FM's DICOM preprocessor (crop + resize to 1520x912). Code is Apache-2.0; we do not use its weights.
   "mammofm",
+  "cryptography>=45,<47",
 ]
 
 [project.optional-dependencies]

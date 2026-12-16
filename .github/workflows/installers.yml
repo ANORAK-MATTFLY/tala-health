@@ -1,5 +1,6 @@
-# Build the installers for Windows and macOS, after the tests pass: the desktop app with the server and its model inside,
-# so a hospital needs nothing else. They have no demo case (not in git).
+# Build the installers, after the tests pass: the desktop app for Windows and macOS, with the server and its model inside, so
+# a hospital needs nothing else (they have no demo case: not in git); and the hospital server for Windows, optional, which
+# shares accounts between computers and has no model.
 # The model may not be given to anyone outside the project yet: see docs/licences.md.
 #   - app or server changed on master, or started by hand (Actions > Installers > Run workflow): downloadable from the run
 #     page for 30 days
@@ -208,9 +209,13 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+  hospital-server:
+    needs: tests
+    uses: ./.github/workflows/hospital-server.yml
+
   release:
     name: GitHub release
-    needs: [windows, macos]
+    needs: [windows, macos, hospital-server]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     permissions:
@@ -221,7 +226,7 @@ jobs:
           path: installers
           merge-multiple: true
 
-      - name: Attach both installers to the release
+      - name: Attach the installers to the release
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
