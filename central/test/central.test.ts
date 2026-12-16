@@ -84,10 +84,15 @@ test("a login needs the password, then a code that works once", async () => {
   const again = await operators.signIn("a@tala.cd", password);
   await assert.rejects(operators.confirmSecondFactor(again, totp(secret, step() - 1)), refused(/déjà servi/));
 
-  await assert.rejects(operators.changePassword(session.operator, password, "court"), refused(/12/));
-  const after = await operators.changePassword(session.operator, password, "un long mot de passe");
+  // At the first login, the temporary password was just given: it is not asked again.
+  await assert.rejects(operators.changePassword(session.operator, null, "court"), refused(/trop court : 5/));
+  await assert.rejects(operators.changePassword(session.operator, null, password), refused(/déjà/));
+  const after = await operators.changePassword(session.operator, null, "un long mot de passe");
   assert.equal(await operators.findSession(full), null);
-  assert.equal((await operators.findSession(after))?.operator.mustChangePassword, false);
+  const { operator } = (await operators.findSession(after))!;
+  assert.equal(operator.mustChangePassword, false);
+  await assert.rejects(operators.changePassword(operator, null, "un autre mot de passe"), refused(/actuel est incorrect/));
+  await operators.changePassword(operator, "un long mot de passe", "un autre mot de passe");
 });
 
 test("five wrong tries lock the account", async () => {

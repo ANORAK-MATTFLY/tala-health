@@ -118,11 +118,16 @@ export async function signOut(token: string) {
   await (await sessions()).deleteOne({ _id: hash(token) });
 }
 
-export async function changePassword(operator: Operator, current: string, password: string): Promise<string> {
-  refuseLocked(operator);
-  if (!(await isPassword(current, operator.password))) return fail(operator, "Le mot de passe actuel est incorrect.");
-  if (password.length < 12) throw new Refused("Le nouveau mot de passe doit avoir au moins 12 caractères.");
-  if (password === current) throw new Refused("Choisissez un mot de passe différent.");
+/** `current` is not asked at the first login: the person has just typed the temporary password. */
+export async function changePassword(operator: Operator, current: string | null, password: string): Promise<string> {
+  if (!operator.mustChangePassword) {
+    refuseLocked(operator);
+    if (!(await isPassword(current ?? "", operator.password))) return fail(operator, "Le mot de passe actuel est incorrect.");
+  }
+  if (password.length < 12) {
+    throw new Refused(`Ce mot de passe est trop court : ${password.length} caractères au lieu de 12 au moins.`);
+  }
+  if (await isPassword(password, operator.password)) throw new Refused("C'est déjà votre mot de passe actuel. Choisissez-en un autre.");
   await (await operators()).updateOne({ _id: operator._id },
     { $set: { password: await hashPassword(password), mustChangePassword: false, failures: 0 } });
   await (await sessions()).deleteMany({ operatorId: operator._id });

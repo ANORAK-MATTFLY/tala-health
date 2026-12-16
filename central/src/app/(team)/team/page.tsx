@@ -75,7 +75,7 @@ export default async function Page() {
               {mail.last ? `Dernier envoi : ${dateTime(mail.last.sentAt!)}.` : "Aucun envoi pour le moment."}
               {mail.waiting > 0 && ` En attente : ${mail.waiting}.`}
             </p>
-            {mail.problem && <p className="problem">{mail.problem}</p>}
+            {mail.problem && <div className="problem"><span aria-hidden>!</span><strong>{mail.problem}</strong></div>}
             <ActionForm action={tryMail} submit="M'envoyer un e-mail d'essai" kind="quiet" />
           </>
         ) : <p><Badge kind="warn">Pas configurés</Badge> Indiquez SMTP_URL et MAIL_FROM dans le fichier .env du serveur : voir central/README.md.</p>}

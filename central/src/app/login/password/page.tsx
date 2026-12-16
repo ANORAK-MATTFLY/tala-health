@@ -1,8 +1,9 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ActionForm } from "@/components/action-form.tsx";
-import { Card, Field } from "@/components/parts.tsx";
+import { Card } from "@/components/parts.tsx";
+import { PasswordField } from "@/components/password-field.tsx";
 import { answer, text, type Answer } from "@/lib/action.ts";
-import { Refused } from "@/lib/db.ts";
 import { changePassword, findSession } from "@/lib/operators.ts";
 import { sessionToken, setSession } from "@/lib/session.ts";
 
@@ -16,7 +17,6 @@ async function change(_: Answer, form: FormData) {
   "use server";
   const operator = await complete();
   return answer(async () => {
-    if (text(form, "password") !== text(form, "again")) throw new Refused("Les deux mots de passe sont différents.");
     await setSession(await changePassword(operator, text(form, "current"), text(form, "password")));
     redirect("/");
   });
@@ -27,14 +27,14 @@ export default async function Page() {
   return (
     <main className="narrow">
       <h1>TALA Central</h1>
-      <Card title="Choisir votre mot de passe" note="Au moins 12 caractères. Plusieurs mots à la suite sont plus faciles à retenir.">
+      <Card title={first ? "Dernière étape : choisissez votre mot de passe" : "Changer votre mot de passe"}
+        note={first ? "Il remplace le mot de passe provisoire." : undefined}>
         <ActionForm action={change} submit="Enregistrer">
-          {/* A browser may hold another password for this site, and would fill it in here. */}
-          <Field label={first ? "Mot de passe provisoire (celui qui vous a été donné)" : "Mot de passe actuel"} name="current" type="password"
-            autoComplete={first ? "off" : "current-password"} required />
-          <Field label="Nouveau mot de passe" name="password" type="password" autoComplete="new-password" required minLength={12} />
-          <Field label="Le même, encore une fois" name="again" type="password" autoComplete="new-password" required />
+          {!first && <PasswordField label="Mot de passe actuel" name="current" autoComplete="current-password" />}
+          <PasswordField label="Nouveau mot de passe" name="password" autoComplete="new-password"
+            hint="12 caractères au moins. Par exemple, quatre mots à la suite." />
         </ActionForm>
+        {!first && <p><Link href="/">Annuler</Link></p>}
       </Card>
     </main>
   );

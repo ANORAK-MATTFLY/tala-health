@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { ActionForm } from "@/components/action-form.tsx";
 import { Card, Field } from "@/components/parts.tsx";
+import { PasswordField } from "@/components/password-field.tsx";
 import { answer, text, type Answer } from "@/lib/action.ts";
 import { signIn } from "@/lib/operators.ts";
 import { setSession } from "@/lib/session.ts";
@@ -20,7 +21,7 @@ export default function Page() {
       <Card title="Connexion">
         <ActionForm action={enter} submit="Continuer">
           <Field label="Adresse e-mail" name="email" type="email" autoComplete="username" required autoFocus />
-          <Field label="Mot de passe" name="password" type="password" autoComplete="current-password" required />
+          <PasswordField label="Mot de passe" name="password" autoComplete="current-password" />
         </ActionForm>
       </Card>
     </main>

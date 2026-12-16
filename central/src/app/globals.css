@@ -66,7 +66,10 @@ button.quiet { background: none; border-color: var(--border); color: var(--accen
 button.danger { background: none; border-color: var(--border); color: var(--bad); padding: 4px 14px; }
 button:disabled { opacity: 0.6; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.problem { color: var(--bad); margin: 0; }
+.problem { display: flex; align-items: center; gap: 12px; width: 100%; margin: 0; padding: 12px 14px; color: var(--bad); background: var(--bad-bg); border: 2px solid currentColor; border-radius: 10px; }
+.problem span { flex: none; width: 24px; height: 24px; border-radius: 99px; background: var(--bad); color: var(--bad-bg); font-weight: 700; display: grid; place-items: center; }
+.password { display: flex; gap: 8px; }
+.password button { flex: none; }
 .done { color: var(--ok); margin: 0; }
 .secret { display: flex; align-items: center; gap: 12px; margin: 6px 0 0; flex-wrap: wrap; }
 code { font: 15px ui-monospace, monospace; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; overflow-wrap: anywhere; }
