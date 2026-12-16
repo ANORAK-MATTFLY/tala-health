@@ -1,5 +1,5 @@
 """What `make run` serves. Loads the model first, so a missing file stops the server instead of the first analysis.
-With a queue, only the worker loads it (worker.py)."""
+With a queue, only the worker loads it (standalone.py)."""
 import os
 
 from django.core.asgi import get_asgi_application

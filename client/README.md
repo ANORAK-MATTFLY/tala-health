@@ -1,7 +1,8 @@
 # TALA Health desktop client
 
 Flutter app (French) that clinicians install on Windows or macOS. The installer contains everything: the app, the TALA
-server, its queue (Redis and a Celery worker) and its model. The analysis runs on the same computer, without internet. The app can also use a shared server.
+server, its queue (Redis and a Celery worker) and its model. The analysis runs on the same computer, without internet. The
+app can also use a shared server.
 
 ## Develop
 
@@ -59,9 +60,9 @@ then asks to create the account again.
 
 ## Connecting to a shared server
 
-For several computers using one server. The server inside the app stays the default. Start the shared one
-and create the hospital's account on it (see [docs/shared-server.md](../docs/shared-server.md)), then set its address in the
-app under Réglages.
+For several computers using one server. The server inside the app stays the default. Start the shared one with
+`HOST=0.0.0.0 TALA_ALLOWED_HOSTS=<its address> make run`, create the hospital's account on it with `make hospital` (see
+[docs/setup.md](../docs/setup.md)), then set its address in the app under Réglages.
 
 That server uses plain HTTP, so PINs and images can be read on the network: put it behind HTTPS before using it with real
 patient images.

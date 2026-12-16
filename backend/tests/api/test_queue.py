@@ -1,5 +1,5 @@
 """The server with its queue: same answers as without, and nothing left in Redis. Real Celery and Redis: see
-docs/shared-server.md and packaging/smoke_test.py."""
+packaging/smoke_test.py."""
 import json
 import logging
 

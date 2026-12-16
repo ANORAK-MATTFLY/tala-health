@@ -24,7 +24,7 @@ def database_path() -> Path:
 
 
 def redis_server_path() -> Path:
-    """For the server inside the desktop app (scripts/fetch_redis.sh). A shared server has its own (deploy/)."""
+    """For the server inside the desktop app (scripts/fetch_redis.sh)."""
     return REPO_ROOT / "artifacts" / "redis" / ("redis-server.exe" if sys.platform == "win32" else "redis-server")
 
 

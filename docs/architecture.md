@@ -17,7 +17,6 @@ tala-health/
 │   │   └── shared/          Settings (TALA_* environment variables)
 │   └── tests/               unit/ (domain, use cases), api/ (HTTP with fakes), integration/ (real model)
 ├── client/                  Flutter desktop app (Windows, macOS) that clinicians install; talks to the API
-├── deploy/                  Docker files of the shared hospital server: server, queue and worker
 ├── packaging/               Turns the server into a program without Python (PyInstaller), put inside the desktop app
 ├── research/                Evaluation and experiments; never imported by the backend
 ├── samples/                 Two public mammography exams (4 views each) to try the app
@@ -33,12 +32,11 @@ tala-health/
 
 | | Server | Account |
 |---|---|---|
-| **One computer**: the installed app (default) | Inside the app with its own Redis and worker, started and stopped by it (`api/standalone.py`, client `core/local_server.dart`). Listens on 127.0.0.1 on a free port: nothing leaves the computer | Created in the app at the first start (`POST /api/auth/setup`) |
-| **Local network**: a shared server (its address is set under Réglages) | `make shared-server` on one computer of the hospital, used by several apps: see [shared-server.md](shared-server.md) | Created by an administrator (`create_hospital`) |
-| **Development** | `make run`: no Redis or worker needed, the server analyses the images itself | `make hospital` |
+| **Installed app** (default) | Inside the app with its own Redis and worker, started and stopped by it (`api/standalone.py`, client `core/local_server.dart`). Listens on 127.0.0.1 on a free port: nothing leaves the computer | Created in the app at the first start (`POST /api/auth/setup`) |
+| **Shared server** (its address is set under Réglages) | `make run` on one computer, used by several apps | Created by an administrator (`make hospital`) |
 
-All run the same code, without internet. The packaged server keeps the repository's layout, so `shared/config.py` finds its
-files the same way. The server inside the app watches the app's process and stops with it, even when the app crashes.
+Both run the same code. The packaged server keeps the repository's layout, so `shared/config.py` finds its files the same
+way. The server inside the app watches the app's process and stops with it, even when the app crashes.
 
 ## Why "DDD-lite" (ports and adapters)
 
@@ -69,10 +67,10 @@ desktop app ── POST /api/breast/analyses ──▶ api/views.py
                                           ◀── presenters.analysis(report) → JSON (images as PNG data URLs)
 ```
 
-Except in development, `TALA_REDIS_URL` is set and the same use case runs in another process. The view puts the exam in Redis
-and waits; a Celery worker (`api/worker.py`) analyses it and sends back the finished JSON. The code is in
-`api/queue.py`: the API, the app and the use cases are the same with and without a queue. One process analyses at a time, because each
-loads its own copy of the model. Redis is not a database here: it holds an exam only while a request waits for it.
+In the installed app, the same use case runs in another process. The view puts the exam in Redis and waits; a Celery worker
+analyses it and sends back the finished JSON. The code is in `api/queue.py`: the API, the app and the use cases are the same
+with and without the queue. Redis is not a database here: it holds an exam in memory only while a request waits for it.
+`make run` has no queue (`TALA_REDIS_URL` is not set): there, the server analyses the images itself.
 
 The composition root (`api/container.py`) is the only place that knows which adapters are used.
 Tests replace them with fakes and never load a model.

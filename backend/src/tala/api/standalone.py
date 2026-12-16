@@ -5,8 +5,8 @@
 It listens on 127.0.0.1 on a free port, writes {"url", "setup_needed"} to the ready file once the model is loaded, and
 stops when the app does. The account database and the log are in `data_dir()`.
 
-Like the shared server (deploy/compose.yaml), it is three programs: this one, Redis, and the Celery worker that holds
-the model (this program again, with --worker). If one stops, all do, and the app offers to start again.
+It is three programs: this one, Redis, and the Celery worker that holds the model (this program again, with --worker).
+If one stops, all do, and the app offers to start again.
 """
 from __future__ import annotations
 
@@ -107,12 +107,15 @@ def _start_worker(folder: Path) -> subprocess.Popen:
 
 
 def _run_worker() -> None:
+    import django
     from celery.signals import worker_ready
     from redis import Redis
 
-    from tala.api.worker import app, load_model
+    django.setup()
+    from tala.api.container import use_cases
+    from tala.api.queue import app
 
-    load_model()  # here, not left to Celery, which would go on without it: if it fails, everything stops
+    use_cases()  # loads the model; if it fails, everything stops
     redis = Redis.from_url(os.environ["TALA_REDIS_URL"])
     worker_ready.connect(lambda **_: redis.set(WORKER_READY, 1), weak=False)
     # "solo": analyse in this process. Celery's usual way, a process that copies itself, does not exist on Windows.

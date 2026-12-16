@@ -1,5 +1,5 @@
-"""The analysis queue: the server puts each exam in Redis and a worker (Celery, see worker.py) analyses them in turn.
-Used when TALA_REDIS_URL is set: by the shared server (deploy/) and the one inside the desktop app (standalone.py).
+"""The analysis queue: the server puts each exam in Redis and a worker (Celery) analyses them in turn. Used by the
+server inside the desktop app, which starts both (standalone.py).
 
 The app sees no difference: its request waits for the result. Redis only passes things on. An exam is deleted once
 analysed or when its request gives up, a result once read, and both expire by themselves if a program crashes. Celery's
@@ -30,12 +30,6 @@ UNREAD_RESULT_SECONDS = 30
 app = Celery("tala", broker=settings.REDIS_URL)
 app.conf.update(
     task_ignore_result=True,  # the result goes straight to the request that waits for it
-    worker_concurrency=1,  # one analysis at a time: each process loads its own copy of the model
-    worker_prefetch_multiplier=1,
-    # An exam leaves the queue once analysed: if the process dies on it (no memory left?), it is tried again.
-    task_acks_late=True,
-    task_reject_on_worker_lost=True,
-    worker_proc_alive_timeout=300,  # the time to load the model
     broker_connection_retry_on_startup=True,
 )
 
