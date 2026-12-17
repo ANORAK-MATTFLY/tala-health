@@ -124,6 +124,7 @@ export interface TrainingImage {
 export interface Release {
   _id: string; // version
   notes: string;
+  manifest?: string; // signed by packaging/sign_release.py; without it, hospitals only learn that the version exists
   createdAt: Date;
 }
 

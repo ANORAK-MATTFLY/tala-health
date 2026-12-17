@@ -20,6 +20,7 @@ cd client && flutter test integration_test -d macos "--dart-define=TALA_NAME=<na
 - `lib/core/`: theme, French wording rules, which server to use (saved on the computer), the server inside the app, the hospital server
 - `lib/features/account/`: first start, login screen and the signed-in session (in memory only: closing the app signs out)
 - `lib/features/central/`: the hospital's connection to TALA Central, and the doctor's opinion on a result
+- `lib/features/updates/`: the offer to install a new version
 - `lib/features/breast/`: `domain/` (results), `data/` (API client), `presentation/` (screen, widgets)
 
 ## Installers

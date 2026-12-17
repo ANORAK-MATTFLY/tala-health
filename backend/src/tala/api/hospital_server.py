@@ -18,6 +18,7 @@ import os
 import signal
 import socket
 import ssl
+import subprocess
 import sys
 import threading
 import time
@@ -93,6 +94,7 @@ def _use_django(folder: Path, postgres_port: int) -> None:
     os.environ["TALA_POSTGRES_PORT"] = str(postgres_port)
     os.environ["TALA_POSTGRES_PASSWORD"] = hospital_database.password(folder)
     os.environ["TALA_IS_HOSPITAL_SERVER"] = "1"
+    os.environ["TALA_UPDATES_DIR"] = str(folder / "updates")
     # Any address: the code identifies the server, and the one given by the network may change.
     os.environ["TALA_ALLOWED_HOSTS"] = "*"
     os.environ["DJANGO_SETTINGS_MODULE"] = "tala.api.settings"
@@ -114,10 +116,13 @@ def run(folder: Path, port: int) -> None:
         call_command("migrate", verbosity=0)
         import tala.api.hospital_server_urls  # noqa: F401  (Django would load it during the first login: too slow)
         from tala.central import service as central
+        from tala.updates import service as updates
 
         hospital_database.announce(folder, postgres_port)
         threading.Thread(target=_watch, args=(folder, postgres_port), daemon=True).start()
         central.start(status=lambda: _status(folder))
+        updates.need("server")
+        updates.start()
         threading.Thread(target=_back_up_daily, args=(folder, postgres_port), daemon=True).start()
         certificate = folder / CERTIFICATE
         uvicorn.run(get_asgi_application(), host="0.0.0.0", port=port, lifespan="off", ssl_certfile=certificate,
@@ -304,6 +309,45 @@ def restore_backup(folder: Path, postgres_port: int) -> bool:
     return True
 
 
+def updates_menu() -> bool:
+    """True when the installer of a new version was started: this menu must then close."""
+    from tala.accounts.service import SERVER
+    from tala.updates import service
+
+    state = service.state("server")
+    if state["available"] is None:
+        print(f"Version installée : {version()}. Aucune mise à jour connue.")
+        target = input("Dossier d'une clé USB de l'équipe TALA (vide : retour) : ").strip().strip('"')
+        if not target:
+            return False
+        manifest, copied = service.import_from(Path(target))
+        print(f"Version {manifest.version} copiée pour : {', '.join(copied) or 'aucun ordinateur'}.")
+        state = service.state("server")
+    available = state["available"]
+    if available is None:
+        return False
+    print(f"Version {available['version']} (installée : {version()}). {available['notes']}")
+    if not state["approved"]:
+        print("Autorisée, elle pourra être installée sur ce serveur et sur chaque poste. Rien ne s'installe tout seul.")
+        if input("Tapez OUI pour l'autoriser : ").strip() != "OUI":
+            return False
+        service.approve(SERVER)
+        state = service.state("server")
+    if available["version"] == version():
+        print("Ce serveur est à jour. Les postes la proposent à la prochaine connexion.")
+        return False
+    if not state["ready"]:
+        print(f"Téléchargement : {state['progress']:.0%}. {state['problem']}")
+        print("Revenez plus tard, ou utilisez une clé USB.")
+        target = input("Dossier de la clé USB (vide : retour) : ").strip().strip('"')
+        if not target or "server" not in service.import_from(Path(target))[1]:
+            return False
+    if input("Installer maintenant sur ce serveur ? Une sauvegarde est faite avant. Tapez OUI : ").strip() != "OUI":
+        return False
+    subprocess.Popen([str(service.installer("server"))])
+    return True
+
+
 def show_identity(folder: Path, port: int) -> None:
     print("À saisir sur chaque poste, dans TALA Health > Réglages > Serveur de l'hôpital :")
     found = addresses()
@@ -326,6 +370,7 @@ def menu(folder: Path, port: int) -> None:
         raise SystemExit(1)
     _use_django(folder, postgres_port)
     from tala.accounts.service import Refused
+    from tala.updates.service import UpdateProblem
 
     show_identity(folder, port)
     print()
@@ -336,7 +381,8 @@ def menu(folder: Path, port: int) -> None:
                "5": ("Fermer ou rouvrir un compte", close_or_reopen), "6": ("Voir le journal", show_log),
                "7": ("Sauvegarder, et choisir où copier les sauvegardes",
                      lambda: backup_settings(folder, postgres_port)),
-               "8": ("Restaurer une sauvegarde", lambda: restore_backup(folder, postgres_port))}
+               "8": ("Restaurer une sauvegarde", lambda: restore_backup(folder, postgres_port)),
+               "9": ("Mises à jour", updates_menu)}
     while True:
         print()
         for key, (title, _) in actions.items():
@@ -347,7 +393,7 @@ def menu(folder: Path, port: int) -> None:
             print()
             if choice == "0" or (choice in actions and actions[choice][1]()):
                 return
-        except (Refused, BackupProblem) as exc:
+        except (Refused, BackupProblem, UpdateProblem) as exc:
             print(exc)
         except (EOFError, KeyboardInterrupt):
             return

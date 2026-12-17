@@ -19,6 +19,7 @@ from django.utils import timezone
 from tala.central import client, licence
 from tala.central.models import Link, Outgoing
 from tala.shared.config import version
+from tala.updates import service as updates
 
 EVERY_SECONDS = 15 * 60
 BATCH = 100
@@ -265,6 +266,11 @@ def _update(link: Link, body: dict) -> None:
     release = body["release"] or {"version": "", "notes": ""}
     link.release_version, link.release_notes = release["version"][:40], release["notes"]
     link.save()
+    if release.get("manifest"):
+        try:
+            updates.announce(release["manifest"])
+        except updates.UpdateProblem as exc:
+            log.error("The update announced by TALA Central is refused: %s", exc)
 
 
 def _kind() -> str:

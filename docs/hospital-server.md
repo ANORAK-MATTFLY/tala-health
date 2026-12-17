@@ -47,7 +47,8 @@ same. The installer is not signed yet: Windows shows a warning.
 Computers and the hospital server are updated separately. Most versions work together. When two do not, the app says which one to
 update; on that computer, accounts already used there can still sign in and analyse images, as when the server is down.
 
-**Update the hospital server first**, then the computers. Its version is shown in its menu.
+**Update the hospital server first**, then the computers: it downloads the installers once and gives them to all
+([updates.md](updates.md)). Its version is shown in its menu.
 
 ## Data folder
 

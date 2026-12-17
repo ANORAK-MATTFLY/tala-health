@@ -29,6 +29,16 @@ def database_path() -> Path:
     return _path("TALA_DATABASE", REPO_ROOT / "backend" / "tala.sqlite3")
 
 
+def update_public_key() -> str:
+    """Of the TALA team (packaging/sign_release.py). Empty until it is made: no update is then accepted."""
+    file = REPO_ROOT / "backend" / "config" / "update_key.txt"
+    return file.read_text(encoding="ascii").strip() if file.is_file() else ""
+
+
+def updates_dir() -> Path:
+    return _path("TALA_UPDATES_DIR", database_path().parent / "updates")
+
+
 def redis_server_path() -> Path:
     """For the server inside the desktop app (scripts/fetch_redis.sh)."""
     return REPO_ROOT / "artifacts" / "redis" / ("redis-server.exe" if sys.platform == "win32" else "redis-server")

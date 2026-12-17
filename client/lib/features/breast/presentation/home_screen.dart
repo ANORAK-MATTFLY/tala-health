@@ -10,6 +10,7 @@ import '../../account/account_dialogs.dart';
 import '../../account/session.dart';
 import '../../central/central_dialog.dart';
 import '../../central/feedback_card.dart';
+import '../../updates/update_card.dart';
 import '../domain/models.dart';
 import 'analysis_controller.dart';
 import 'widgets/dialogs.dart';
@@ -122,6 +123,13 @@ class _HomeScreenState extends State<HomeScreen> {
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 1000),
                     child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      // Only for the server inside this app: another computer's updates are not for this one.
+                      if (widget.settings.useLocal)
+                        UpdateCard(
+                          api: widget.session.api,
+                          isAdministrator: widget.session.account?.isAdministrator ?? false,
+                          busy: controller.busy,
+                        ),
                       if (widget.session.account?.warning case final warning?) _Warning(warning),
                       if (controller.central?.licence?.warning case final warning?) _Warning(warning),
                       const _Intro(),

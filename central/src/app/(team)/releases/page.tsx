@@ -2,18 +2,17 @@ import { revalidatePath } from "next/cache";
 import { ActionForm } from "@/components/action-form.tsx";
 import { Card, Field, Table } from "@/components/parts.tsx";
 import { answer, text, type Answer } from "@/lib/action.ts";
-import { record, Refused, releases } from "@/lib/db.ts";
+import { releases } from "@/lib/db.ts";
 import { date } from "@/lib/format.ts";
+import { announceRelease } from "@/lib/releases.ts";
 import { operator } from "@/lib/session.ts";
 
 async function announce(_: Answer, form: FormData) {
   "use server";
   const me = await operator("admin");
   return answer(async () => {
-    const version = text(form, "version").trim();
-    if (!/^\d+\.\d+\.\d+$/.test(version)) throw new Refused("Une version s'écrit 1.2.3.");
-    await (await releases()).updateOne({ _id: version }, { $set: { notes: text(form, "notes").trim().slice(0, 1000), createdAt: new Date() } }, { upsert: true });
-    await record(me.name, "Version annoncée", version);
+    const file = form.get("manifest");
+    await announceRelease(text(form, "version"), text(form, "notes"), file instanceof File ? await file.text() : "", me.name);
     revalidatePath("/releases");
   });
 }
@@ -28,10 +27,11 @@ export default async function Page() {
         <ActionForm action={announce} submit="Annoncer">
           <Field label="Version" name="version" placeholder="1.2.3" required />
           <label>Ce qui change, en une ou deux phrases<textarea name="notes" rows={3} maxLength={1000} /></label>
+          <Field label="Fichier signé (.talaupdate). Sans lui, les hôpitaux savent seulement que la version existe" name="manifest" type="file" accept=".talaupdate" />
         </ActionForm>
       </Card>
       <Card title="Annoncées">
-        <Table head={["Version", "Date", "Ce qui change"]} empty="Aucune." rows={all.map((r) => ({ key: r._id, cells: [r._id, date(r.createdAt), r.notes] }))} />
+        <Table head={["Version", "Date", "Ce qui change", "Téléchargeable"]} empty="Aucune." rows={all.map((r) => ({ key: r._id, cells: [r._id, date(r.createdAt), r.notes, r.manifest ? "Oui" : "Non"] }))} />
       </Card>
     </>
   );

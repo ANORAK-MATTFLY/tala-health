@@ -31,6 +31,8 @@ const chef = (await (await db.operators()).findOne({}))!;
 const id = await hospitals.createHospital("HGR Goma", "Goma", "", chef);
 await issueLicence(id, "Standard", "2099-12-31", "Chef");
 await hospitals.setImagesAllowed(id, true, "ACC-TEST", chef);
+const { announceRelease } = await import("../src/lib/releases.ts");
+await announceRelease("9.9.9", "", `TALAU1.${Buffer.from('{"version":"9.9.9"}').toString("base64url")}.c2lnbg`, "Chef");
 const code = await hospitals.createEnrolmentCode(id, chef);
 while (!(await fetch(`${url}/api/health`).then((r) => r.ok, () => false))) await new Promise((r) => setTimeout(r, 200));
 console.log(JSON.stringify({ url, code, database: process.env.MONGODB_URL }));

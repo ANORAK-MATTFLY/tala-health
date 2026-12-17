@@ -14,6 +14,7 @@ MODULES = "third_party/Mammo-CLIP/src/codebase/breastclip/model/modules"
 
 files = [
     "backend/config/models/mammo_clip_cancer.json",
+    "backend/config/update_key.txt",
     # Loaded by path, not imported: see breast/infrastructure/mammo_clip.py.
     f"{MODULES}/efficientnet_custom.py",
     f"{MODULES}/efficient_net_custom_utils.py",

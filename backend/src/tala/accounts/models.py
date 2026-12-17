@@ -93,6 +93,7 @@ class Event(models.Model):
         ROLE_CHANGED = "role_changed", "Rôle changé"
         CLOSED = "closed", "Compte fermé"
         REOPENED = "reopened", "Compte rouvert"
+        UPDATE_ALLOWED = "update_allowed", "Mise à jour autorisée"
 
     at = models.DateTimeField(default=timezone.now, db_index=True)
     action = models.CharField(max_length=20, choices=Action)

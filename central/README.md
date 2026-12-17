@@ -37,6 +37,8 @@ The first login asks to add the account to an authenticator app, then to choose 
    the code. On a computer connected to a hospital server, this connects that server, so do it once per hospital.
 3. Figures arrive within seconds when there is internet, and at least every 15 minutes as a sign of life. Otherwise they wait.
 
+**New versions** are announced in Versions, with their signed file: [docs/updates.md](../docs/updates.md).
+
 **Licences** are signed here and checked there without internet. An expired one shows a warning and never stops an analysis.
 Without internet, download the file here and load it in the app (same screen). That works once the hospital has connected, or if
 its package knows the key: `TALA_LICENCE_PUBLIC_KEY`, shown by `pnpm licence-key`.
