@@ -1,5 +1,6 @@
 import io
 
+import gdcm
 import numpy as np
 import pydicom
 import pytest
@@ -90,3 +91,54 @@ def view_code(value: str) -> pydicom.Sequence:
 ])
 def test_reads_the_view_from_either_field(tags, view):
     assert MammoFmDecoder().decode("a.dcm", dicom(**tags)).view is view
+
+
+COMPRESSIONS = {
+    "JPEG Lossless (57)": gdcm.TransferSyntax.JPEGLosslessProcess14,
+    "JPEG Lossless (70)": gdcm.TransferSyntax.JPEGLosslessProcess14_1,
+    "JPEG-LS (80)": gdcm.TransferSyntax.JPEGLSLossless,
+}
+
+
+def compress(data: bytes, syntax: int, folder) -> bytes:
+    plain, compressed = folder / "plain.dcm", folder / "compressed.dcm"
+    plain.write_bytes(data)
+    reader = gdcm.ImageReader()
+    reader.SetFileName(str(plain))
+    assert reader.Read()
+    change = gdcm.ImageChangeTransferSyntax()
+    change.SetTransferSyntax(gdcm.TransferSyntax(syntax))
+    change.SetInput(reader.GetImage())
+    assert change.Change()
+    writer = gdcm.ImageWriter()
+    writer.SetFile(reader.GetFile())
+    writer.SetFileName(str(compressed))
+    writer.SetImage(change.GetOutput())
+    assert writer.Write()
+    return compressed.read_bytes()
+
+
+@pytest.fixture(params=COMPRESSIONS.values(), ids=COMPRESSIONS)
+def compressed_dicom(request, tmp_path):
+    data = compress(dicom(), request.param, tmp_path)
+    assert pydicom.dcmread(io.BytesIO(data)).file_meta.TransferSyntaxUID.is_compressed
+    return data
+
+
+def test_compressed_dicoms_give_the_same_pixels(compressed_dicom):
+    original, read = (MammoFmDecoder().decode("a.dcm", data) for data in (dicom(), compressed_dicom))
+    assert np.array_equal(original.pixels, read.pixels)
+    assert (read.laterality, read.view) == (Laterality.LEFT, View.CC)
+
+
+def test_a_damaged_compressed_dicom_is_refused(compressed_dicom):
+    """GDCM would end the program on some of these."""
+    other_size = pydicom.dcmread(io.BytesIO(compressed_dicom))
+    other_size.Rows = 100
+    file = io.BytesIO()
+    other_size.save_as(file)
+    start = compressed_dicom.index(b"\xff\xd8\xff")
+    for damaged in (file.getvalue(), compressed_dicom[:start + 12],
+                    compressed_dicom[:start] + bytes(40) + compressed_dicom[start + 40:]):
+        with pytest.raises(UnreadableImage):
+            MammoFmDecoder().decode("a.dcm", damaged)

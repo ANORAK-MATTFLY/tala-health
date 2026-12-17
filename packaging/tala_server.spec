@@ -55,6 +55,8 @@ hiddenimports = [
     *collect_submodules("celery.contrib.django"),
     *collect_submodules("kombu"),
     *collect_submodules("rest_framework", filter=lambda name: ".templatetags" not in name),
+    "pydicom.pixels.decoders.gdcm",  # compressed DICOMs; pydicom finds it by name
+    "gdcm",
     "torch.utils.model_zoo",  # used by efficient_net_custom_utils.py, which PyInstaller does not see
 ]
 if sys.platform == "win32":

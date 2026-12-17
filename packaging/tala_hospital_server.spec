@@ -34,7 +34,7 @@ a = Analysis(
     datas=datas,
     hiddenimports=hiddenimports,
     # Only used to analyse images: the API's code mentions them, but this server never loads them.
-    excludes=["torch", "torchvision", "cv2", "scipy", "pydicom", "mammofm", "celery", "kombu", "redis", "transformers",
+    excludes=["torch", "torchvision", "cv2", "scipy", "pydicom", "gdcm", "_gdcm", "mammofm", "celery", "kombu", "redis", "transformers",
               "tala.breast.infrastructure.mammo_clip", "tala.breast.infrastructure.decoders",
               "tala.breast.infrastructure.training_images", "tala.api.queue",
               "tkinter"],

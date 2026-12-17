@@ -22,6 +22,9 @@ PostgreSQL (PostgreSQL License) and psycopg (LGPL 3.0), both allowed in a commer
 **TALA Central makes licences for hospitals, but does not change the above**: selling one is commercial use of Mammo-CLIP, not
 allowed without BatmanLab's agreement.
 
+They also contain GDCM (BSD, Apache 2.0), which reads compressed DICOMs. The other usual choice, pylibjpeg-libjpeg, is under
+the GPL: do not add it.
+
 The app's installers also contain Redis 7.2, the last version under the BSD licence: check the terms before moving to a later one.
 
 **The app currently contains no detection model that can be shown to clients or sold.** The permission request
