@@ -144,6 +144,7 @@ jobs:
         timeout-minutes: 30 # passes in about 10; stopping here keeps the log
         env:
           GH_TOKEN: ${{ github.token }}
+        # Still v1.1.0: this check needs a version whose database is converted, and v1.2.0's is not yet (docs/going-back.md).
         run: |
           gh release download v1.1.0 --pattern TALA-Health-Setup.exe --dir published
           if ($LASTEXITCODE -ne 0) { throw "Not downloaded" }

@@ -8,7 +8,7 @@ When a new version does not work at a hospital. Try first to restart the compute
 
 | From | To | |
 |---|---|---|
-| The version after v1.1.0 | v1.1.0 | Works directly: nothing is lost (steps 1 to 3) |
+| v1.2.0 | v1.1.0 | Works directly: nothing is lost (steps 1 to 3) |
 | v1.1.0 | v1.0.0 | **Not possible with the data**: v1.0.0 cannot read it, and v1.1.0 made no copy. The accounts must be created again |
 
 For each release, the [history](releasing.md#history) says whether the previous version can read its data. If it cannot, do step 4 too.
@@ -38,7 +38,7 @@ The computers can stay on the new version, unless the app asks to update one of 
 On a computer connected to a hospital server, step 4 is the same with the file `hospital-<code>.sqlite3`. It can also simply be
 deleted: each person must then sign in once while the server answers.
 
-**The model** is apart from the app, and is not changed by this. v1.2.0 and older use the one inside their own installer.
+**The model** is apart from the app, and is not changed by this. v1.1.0 and older use the one inside their own installer.
 
 ## What is lost
 
@@ -56,5 +56,6 @@ Images and results are not concerned: they are never stored.
 - A change that the previous version cannot read (a table or a column renamed or removed) makes step 4 necessary. Avoid it: add first,
   and remove in a later version. Say it in the history of `releasing.md`.
 - The workflows do all of this on Windows, from the published version: `packaging/hospital_server/check_installer.ps1` in pull
-  requests that change its package, `client/installer/check_going_back.ps1` when the installers are built. **When a version is published, change `v1.1.0` in
-  both workflows to it.**
+  requests that change its package, `client/installer/check_going_back.ps1` when the installers are built. **When a version is
+  published**, put it in `hospital-server.yml`. In `installers.yml`, put the last one whose database a new version converts: the check
+  looks for the copy made just before, and there is none without a change of the database (a new file in a `migrations` folder).

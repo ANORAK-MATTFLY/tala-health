@@ -93,7 +93,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release download v1.1.0 --pattern TALA-Health-Server-Setup.exe --dir published
+          gh release download v1.2.0 --pattern TALA-Health-Server-Setup.exe --dir published
           if ($LASTEXITCODE -ne 0) { throw "Not downloaded" }
 
       - name: Check that it installs, serves, restarts, restores, updates and uninstalls
