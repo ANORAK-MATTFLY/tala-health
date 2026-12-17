@@ -57,7 +57,8 @@ successful run, if its files have expired, or if the user needs newer commits: s
    Then open a pull request with it, from a new branch (see `CLAUDE.md`). It comes after the tag, so it is not part of that
    version; a change to docs alone does not start a build.
 
-8. **Offer to sign it** for the hospitals: next section. It is a separate decision, with its own yes.
+8. **Offer better notes** for the release page, where GitHub only lists the pull requests: `release-notes` skill.
+9. **Offer to sign it** for the hospitals: next section. It is a separate decision, with its own yes.
 
 **If it fails**: `gh run view <databaseId> --log-failed`. For a passing problem (no machine, network), use
 `gh run rerun <databaseId> --failed`. If the code needs a fix, publish it as the next version. Never move or delete a
@@ -73,7 +74,7 @@ announced. Only a version already published on GitHub.
      **Never read, print, copy, move or commit that file**, and never run the `key` command: the public key is already in
      `backend/config/update_key.txt`, and hospitals would refuse another one;
    - the version was tried on a real Windows PC ("History" in `docs/releasing.md`). If not, say it plainly before asking.
-2. **Write the notes**: one or two sentences in French, plain words, on what changes for a clinician. No jargon.
+2. **Write the notes**: the "Signed note" of the `release-notes` skill, one or two sentences in French.
 3. **Ask for confirmation**, showing the version and the notes. Wait for the answer, even if the version was given: the yes to
    publish on GitHub does not count for this.
 4. **Sign**: `make sign-release VERSION=X.Y.Z NOTES="..."`. It downloads about 1 GB, checks it against GitHub and writes
