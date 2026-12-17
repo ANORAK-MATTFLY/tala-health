@@ -38,6 +38,8 @@ The computers can stay on the new version, unless the app asks to update one of 
 On a computer connected to a hospital server, step 4 is the same with the file `hospital-<code>.sqlite3`. It can also simply be
 deleted: each person must then sign in once while the server answers.
 
+**The model** is apart from the app, and is not changed by this. v1.2.0 and older use the one inside their own installer.
+
 ## What is lost
 
 With steps 1 to 3 only, nothing. With step 4, everything since the update:

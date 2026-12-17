@@ -14,44 +14,71 @@ from tala.api.authentication import IsAdministrator
 from tala.hospital_link import service as hospital_link
 from tala.hospital_link.errors import HospitalServerProblem
 from tala.updates import service, store
+from tala.updates.manifest import APP, KINDS, MODEL, kind_of
 
 PIECE = 2 * 1024 * 1024
 
 
 def _state(request: Request) -> dict:
-    """What the app shows. `ready`: the installer can be fetched; `installable`: it is on this computer."""
+    """What the app shows, for itself and, under `model`, for the model. `ready`: the file can be fetched;
+    `installable`: it is on this computer."""
     if settings.IS_HOSPITAL_SERVER:
         system = request.query_params.get("system", "")
         service.need(system)
         return service.state(system)
-    system = service.this_system()
+    try:
+        app = _first(request, service.systems_here())
+        model = _one(request, MODEL.systems[0]) if settings.MODEL_VERSION else None
+    except HospitalServerProblem:
+        app, model = {"version": service.installed(), "available": None}, None
+    problem = service.model_problem()
+    if problem or (model and model["available"]):
+        app["model"] = {**(model or {"version": service.installed(MODEL), "available": None})}
+        app["model"]["problem"] = app["model"].get("problem") or problem
+    return app
+
+
+def _first(request: Request, systems: list[str]) -> dict:
+    """The first that there is an update for: an older version, or an older hospital server, only knows some of them."""
+    state: dict = {}
+    for system in systems:
+        state = _one(request, system)
+        if state["available"]:
+            break
+    return state
+
+
+def _one(request: Request, system: str) -> dict:
     if not settings.HOSPITAL_SERVER:
         service.need(system)
-        state = service.state(system)
-        return {**state, "installable": state.get("ready", False)}
-    try:
-        answer = hospital_link.ask(request.auth, "GET", f"/api/updates?system={system}")
-    except HospitalServerProblem:
-        return {"version": service.version(), "available": None}
+        return {**service.state(system), "installable": service.is_here(system)}
+    nothing = {"version": service.installed(kind_of(system)), "available": None}
+    answer = hospital_link.ask(request.auth, "GET", f"/api/updates?system={system}")
     theirs = answer.data if answer.status_code == 200 else {}  # 404: a server from before updates
     if not theirs.get("available"):
-        return {"version": service.version(), "available": None}
+        return nothing
     try:
-        service.announce(theirs["manifest"])  # checked here too: the server is not trusted
+        announced = service.announce(theirs["manifest"])  # checked here too: the server is not trusted
     except service.UpdateProblem:
-        return {"version": service.version(), "available": None}
+        return nothing
     if theirs["approved"]:
-        service.accept_approval()
+        service.accept_approval(announced.kind)
     mine = service.state(system)
     if mine["available"] is None:
         return mine
-    return {**mine, "ready": theirs["ready"], "installable": mine["ready"], "approved": theirs["approved"],
+    here = service.is_here(system)
+    return {**mine, "ready": theirs["ready"], "installable": here, "approved": theirs["approved"],
             "progress": mine["progress"] if theirs["ready"] else theirs["progress"],
             "problem": mine["problem"] or theirs["problem"]}
 
 
 def _for_app(state: dict) -> Response:
-    return Response(state if settings.IS_HOSPITAL_SERVER else {k: v for k, v in state.items() if k != "manifest"})
+    if settings.IS_HOSPITAL_SERVER:
+        return Response(state)
+    shown = {k: v for k, v in state.items() if k != "manifest"}
+    if "model" in shown:
+        shown["model"] = {k: v for k, v in shown["model"].items() if k != "manifest"}
+    return Response(shown)
 
 
 class Updates(APIView):
@@ -60,27 +87,36 @@ class Updates(APIView):
 
 
 class Approval(APIView):
+    """With {"what": "model"}, for the model: allowing one never allows the other."""
+
     permission_classes = [IsAdministrator]
 
     def post(self, request: Request) -> Response:
+        what = request.data.get("what", APP.name)
+        kind = next((k for k in KINDS if k.name == what), None)
+        if kind is None:
+            raise ParseError
         if settings.HOSPITAL_SERVER:
-            answer = hospital_link.ask(request.auth, "POST", "/api/updates/approval", {})
+            answer = hospital_link.ask(request.auth, "POST", "/api/updates/approval", {"what": kind.name})
             return _for_app(_state(request)) if answer.status_code == 200 else answer
-        service.approve(request.user.name, request.META.get("REMOTE_ADDR") or "")
+        service.approve(request.user.name, request.META.get("REMOTE_ADDR") or "", kind)
         return _for_app(_state(request))
 
 
 class Preparation(APIView):
-    """On a computer: get the installer from the hospital server, in the background. The app then follows the state."""
+    """On a computer: get the files from the hospital server, in the background. The app then follows the state."""
 
     def post(self, request: Request) -> Response:
-        if not settings.HOSPITAL_SERVER:
-            return _for_app(_state(request))  # downloaded as soon as it is allowed
-        state, system = _state(request), service.this_system()
-        if state.get("ready") and not state["installable"]:
-            manifest, file = service.file_for(system)
-            source = hospital_link.update_source(system, manifest.version, file.size)
-            threading.Thread(target=service.receiver.fetch, args=(system, manifest, file, source), daemon=True).start()
+        state = _state(request)
+        if settings.HOSPITAL_SERVER:  # otherwise, downloaded as soon as it is allowed
+            wanted = []
+            for part, systems in ((state, service.systems_here()), (state.get("model") or {}, list(MODEL.systems))):
+                if part.get("available") and part["approved"] and part["ready"] and not part["installable"]:
+                    system = next(s for s in systems if service.state(s)["available"])
+                    manifest, file = service.file_for(system)
+                    source = hospital_link.update_source(system, manifest.version, file.size)
+                    wanted.append((system, manifest, file, source))
+            threading.Thread(target=lambda: [service.bring(*one) for one in wanted], daemon=True).start()
         return _for_app(state)
 
 
@@ -88,7 +124,9 @@ class Installer(APIView):
     """The checked installer, for the app to start once the person agreed."""
 
     def post(self, request: Request) -> Response:
-        return Response({"path": str(service.installer(service.this_system()))})
+        systems = service.systems_here()
+        here = next((s for s in systems if service.state(s)["available"] and service.is_here(s)), systems[0])
+        return Response({"path": str(service.installer(here))})
 
 
 class UpdatePiece(APIView):

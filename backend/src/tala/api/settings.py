@@ -6,6 +6,7 @@ Central (tala.central): figures of exams without the patient, and anonymised ima
 from django.core.management.utils import get_random_secret_key
 
 from tala.shared.config import ServerConfig
+from tala.updates.installed_model import describe
 
 config = ServerConfig.from_env()
 
@@ -34,6 +35,11 @@ LICENCE_PUBLIC_KEY = config.licence_public_key
 # Updates (tala.updates): who may sign them, and where the installers wait.
 UPDATE_PUBLIC_KEY = config.update_public_key
 UPDATES_DIR = config.updates_dir
+
+# The model in use, which has its own versions (tala.updates.installed_model). Both are empty for `make run`, which uses
+# the files of the repository, and on the hospital server, which has no model.
+MODEL_VERSION = describe(config.model_dir)["version"] if config.model_dir else ""
+MODELS_DIR = config.model_dir.parent if config.model_dir else None
 
 # Analyses go through this queue to a worker (tala.api.queue). Set by tala.desktop; without it (`make run`), the
 # server analyses the images itself.

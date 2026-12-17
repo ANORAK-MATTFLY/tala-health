@@ -18,6 +18,7 @@ from tala.hospital_server.identity import addresses, server_code
 from tala.shared.config import version
 from tala.shared.server_code import readable
 from tala.updates import service as updates
+from tala.updates.manifest import MODEL
 from tala.updates.service import UpdateProblem
 
 
@@ -184,8 +185,9 @@ def restore_backup(folder: Path, postgres_port: int) -> bool:
 
 def update() -> bool:
     """True when the installer of a new version was started: this menu must then close."""
-    if updates.state("server")["available"] is None and not _bring_update():
+    if updates.state("server")["available"] is None and not _model_to_allow() and not _bring_updates():
         return False
+    _allow_model()
     available = updates.state("server")["available"]
     if available is None:
         return False
@@ -203,14 +205,46 @@ def update() -> bool:
     return True
 
 
-def _bring_update() -> bool:
+def _bring_updates() -> bool:
     print(f"Version installée : {version()}. Aucune mise à jour connue.")
     target = _ask_path("Dossier d'une clé USB de l'équipe TALA (vide : retour) : ")
     if not target:
         return False
-    manifest, copied = updates.import_from(Path(target))
-    print(f"Version {manifest.version} copiée pour : {', '.join(copied) or 'aucun ordinateur'}.")
+    _copy_updates(target)
     return True
+
+
+def _copy_updates(target: str) -> list[str]:
+    """What was copied, by system."""
+    everything = []
+    for manifest, copied in updates.import_from(Path(target)):
+        if manifest.kind is MODEL:
+            print(f"Modèle {manifest.version} {'copié' if copied else 'annoncé, mais son fichier manque'}.")
+        else:
+            print(f"Version {manifest.version} copiée pour : {', '.join(copied) or 'aucun ordinateur'}.")
+        everything += copied
+    return everything
+
+
+def _model_to_allow() -> dict | None:
+    state = updates.state("model")
+    return state if state["available"] and not state["approved"] else None
+
+
+def _allow_model() -> None:
+    state = _model_to_allow()
+    if state is None:
+        return
+    new, figures = state["available"], state["evaluation"]
+    print(f"Nouveau modèle d'analyse : {new['version']}. {new['notes']}")
+    print(f"Mesuré sur {figures['breasts']} seins ({figures['patients']}) : il signale "
+          f"{figures['sensitivity']:.0%} des cancers, et {1 - figures['specificity']:.0%} des autres seins à tort.")
+    if not figures["african_patients"]:
+        print("Il n'a jamais été vérifié sur des patientes africaines.")
+    print("Autorisé, il sera utilisé sur chaque poste à partir de son prochain démarrage.")
+    if _confirmed("Tapez OUI pour l'autoriser : "):
+        updates.approve(SERVER, kind=MODEL)
+    print()
 
 
 def _update_allowed() -> bool:
@@ -230,4 +264,4 @@ def _update_received() -> bool:
     print(f"Téléchargement : {state['progress']:.0%}. {state['problem']}")
     print("Revenez plus tard, ou utilisez une clé USB.")
     target = _ask_path("Dossier de la clé USB (vide : retour) : ")
-    return bool(target) and "server" in updates.import_from(Path(target))[1]
+    return bool(target) and "server" in _copy_updates(target)

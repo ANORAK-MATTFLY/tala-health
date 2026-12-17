@@ -5,15 +5,17 @@ version" (`/release`): it follows this page, asks before publishing, and updates
 
 ## What a release is
 
-A git tag `vX.Y.Z` and a GitHub release of the same name, holding three files that work without internet:
+A git tag `vX.Y.Z` and a GitHub release of the same name, holding five files that work without internet:
 
 | File | For |
 |---|---|
 | `TALA-Health-Setup.exe` | Windows 10 or 11, 64-bit |
 | `TALA-Health.dmg` | macOS 14 or later, Apple Silicon |
+| `TALA-Health-Update.exe`, `TALA-Health-Update.dmg` | The same without the model, for computers that already have one: half the size. Hospitals' computers choose it by themselves |
 | `TALA-Health-Server-Setup.exe` | Optional [hospital server](hospital-server.md): Windows 10, 11 or Server 2019 and later, 64-bit |
 
-The first two contain the app, the server and the model. The repository is private, so only people with access to it see
+The first two contain the app, the server and the model. The model has its own versions, and its own releases named `model-vX.Y.Z`:
+[updates.md](updates.md#for-a-new-model). The repository is private, so only people with access to it see
 releases.
 
 ## What GitHub does
@@ -47,7 +49,7 @@ requests that change its package). The real model's accuracy is not measured the
    git tag v1.2.3 && git push origin v1.2.3
    ```
 4. **Wait** 10 to 30 minutes: `gh run list --workflow installers.yml --limit 1`. macOS machines can take long to be free.
-5. **Check** that the release has its three files: `gh release view v1.2.3`.
+5. **Check** that the release has its five files: `gh release view v1.2.3`.
 6. **Try the Windows installer on a real PC**: install, create an account, analyse a DICOM. GitHub's check uses a clean
    machine, without a hospital's antivirus or old hardware.
 7. **Sign it** with `make sign-release`, and announce it to hospitals if they should get it: [updates.md](updates.md).

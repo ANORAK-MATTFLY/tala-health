@@ -22,13 +22,22 @@ from tala.desktop import programs, worker
 from tala.hospital_link import service as hospital_link
 from tala.updates import before_update
 from tala.updates import service as updates
+from tala.updates.installed_model import Models
 
 
 def serve(ready_file: Path, running: list[subprocess.Popen]) -> None:
     if before_update.will_convert():
         before_update.copy_database(Path(settings.DATABASES["default"]["NAME"]))
     call_command("migrate", verbosity=0)
-    _wait_for_worker(running)  # the model is loaded
+    models = Models(settings.MODELS_DIR) if settings.MODELS_DIR else None
+    try:
+        _wait_for_worker(running)
+    except SystemExit:
+        if models:
+            models.refuse(settings.MODEL_VERSION)  # if it was a new one: the next start uses the one before
+        raise
+    if models:
+        models.loaded(settings.MODEL_VERSION)
     if settings.HOSPITAL_SERVER:
         central.start(relay=hospital_link.relay)
     else:

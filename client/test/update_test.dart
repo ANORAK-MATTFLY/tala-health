@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -12,6 +14,7 @@ void main() {
   late Map<String, Object?> state;
   late List<String> asked, started;
   http.Response? refusal;
+  Object? sent;
 
   Map<String, Object?> update({bool approved = false, bool ready = false, bool installable = false, double progress = 0}) => {
         'version': '1.1.0', 'available': {'version': '1.2.0', 'notes': 'Plus rapide.'}, 'approved': approved,
@@ -24,6 +27,7 @@ void main() {
     refusal = null;
     final api = TalaApi('http://srv', client: MockClient((req) async {
       asked.add('${req.method} ${req.url.path}');
+      if (req.url.path.endsWith('/approval')) sent = jsonDecode(req.body);
       if (req.url.path.endsWith('/installer')) return refusal ?? json({'path': r'C:\TALA\Setup.exe'});
       if (req.url.path.endsWith('/approval')) state = update(approved: true, progress: 0.426);
       return json(state);
@@ -111,5 +115,46 @@ void main() {
     state = {'version': '1.2.0', 'available': null};
     await pump(tester);
     expect(find.byType(Text), findsNothing);
+  });
+
+  Map<String, Object?> model({bool approved = false, bool installable = false, bool african = false}) => {
+        'version': '1.1.0', 'available': null,
+        'model': {
+          'version': '1.0.0', 'available': {'version': '1.1.0', 'notes': ''}, 'approved': approved, 'ready': installable,
+          'installable': installable, 'progress': 0, 'problem': '',
+          'evaluation': {
+            'sensitivity': 0.55, 'specificity': 0.9, 'breasts': 2601, 'patients': 'patientes de Goma', 'african_patients': african,
+          },
+        },
+      };
+
+  testWidgets('an administrator sees the figures of a model before allowing it', (tester) async {
+    state = model();
+    await pump(tester);
+    await tap(tester, 'Voir ses résultats');
+    expect(find.textContaining('il signale 55 cancers sur 100'), findsOneWidget);
+    expect(find.textContaining('10 seins sans cancer sur 100'), findsOneWidget);
+    expect(find.textContaining("jamais été vérifié sur des patientes africaines"), findsOneWidget);
+    expect(asked, ['GET /api/updates']);
+    await tap(tester, 'Autoriser');
+    expect(asked, contains('POST /api/updates/approval'));
+    expect(sent, {'what': 'model'});
+  });
+
+  testWidgets('others only hear of a model once it is here, and nothing has to be installed', (tester) async {
+    state = model();
+    await pump(tester, administrator: false);
+    expect(find.byType(Text), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+    state = model(approved: true, installable: true, african: true);
+    await pump(tester, administrator: false);
+    expect(find.textContaining('1.1.0 sera utilisé au prochain démarrage'), findsOneWidget);
+    expect(find.byType(FilledButton), findsNothing);
+  });
+
+  testWidgets('a model that could not start is said to administrators', (tester) async {
+    state = {'version': '1.1.0', 'available': null, 'model': {'available': null, 'problem': "Le modèle 1.1.0 n'a pas pu démarrer."}};
+    await pump(tester);
+    expect(find.textContaining("n'a pas pu démarrer"), findsOneWidget);
   });
 }

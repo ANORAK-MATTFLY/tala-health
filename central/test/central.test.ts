@@ -213,5 +213,12 @@ test("a signed release reaches the hospitals as it is", async () => {
   }
   await assert.rejects(announceRelease("1.3.0", "", signed, "Chef"), refused(/1\.3\.0/)); // another version's file
   await announceRelease("1.2.0", " Plus rapide ", `${signed}\n`, "Chef");
-  assert.deepEqual((await intake.sync(await caller(), sync([]))).release, { version: "1.2.0", notes: "Plus rapide", manifest: signed });
+  const app = { version: "1.2.0", notes: "Plus rapide", manifest: signed };
+  assert.deepEqual((await intake.sync(await caller(), sync([]))).release, app);
+  assert.equal((await intake.sync(await caller(), sync([]))).model, null);
+  // A model announced later does not hide the version of the app.
+  const model = signed.replace("TALAU1", "TALAM1");
+  await announceRelease("1.2.0", "Plus sensible", model, "Chef");
+  const answer = await intake.sync(await caller(), sync([]));
+  assert.deepEqual([answer.release, answer.model], [app, { version: "1.2.0", notes: "Plus sensible", manifest: model }]);
 });

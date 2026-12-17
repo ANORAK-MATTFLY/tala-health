@@ -46,8 +46,8 @@ successful run, if its files have expired, or if the user needs newer commits: s
 5. **Follow it** in the background until it ends (allow 10 to 30 minutes; macOS machines can take long to be free):
    `gh run list --workflow installers.yml --branch vX.Y.Z --limit 1 --json databaseId`, then
    `gh run watch <databaseId> --exit-status`.
-6. **Verify**: `gh release view vX.Y.Z --json url,assets` lists `TALA-Health-Setup.exe`, `TALA-Health.dmg` and
-   `TALA-Health-Server-Setup.exe`. Give the link.
+6. **Verify**: `gh release view vX.Y.Z --json url,assets` lists `TALA-Health-Setup.exe`, `TALA-Health.dmg`,
+   `TALA-Health-Server-Setup.exe`, and the two without the model: `TALA-Health-Update.exe` and `.dmg`. Give the link.
 7. **Update `docs/releasing.md`**, only once the release is verified:
    - add the version at the top of "History", in the form of the entries there: date, commit, link, changes that matter to
      users, known limits, and what was tested on a real computer (say "not yet" rather than guess);
@@ -84,6 +84,12 @@ announced. Only a version already published on GitHub.
 
 If it says that hospitals would refuse it, the key is not the right one: do not make another one, and do not change
 `update_key.txt`. Ask the user where the first one is.
+
+## A new model
+
+It has its own versions, releases (`model-vX.Y.Z`) and signature: follow "For a new model" in `docs/updates.md`. Two separate
+confirmations, as above: one to publish, one to sign. Before the second, show the evaluation's figures and ask who, on the clinical
+side, agreed to them. Never package a model whose evaluation did not conclude that it can be used.
 
 ## Always remind the user, in a line or two
 

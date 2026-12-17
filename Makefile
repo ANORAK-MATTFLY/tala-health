@@ -5,7 +5,7 @@ PORT ?= 8000
 # uv runs the project environment in backend/.venv; ignore any other virtualenv active in the shell.
 unexport VIRTUAL_ENV
 
-.PHONY: help setup hooks run account test research-test test-model lint format cmmd-data evaluate demo-cases client-run client-test server-bundle hospital-server-bundle client-dmg central-test audit sign-release
+.PHONY: help setup hooks run account test research-test test-model lint format cmmd-data evaluate demo-cases client-run client-test server-bundle hospital-server-bundle client-dmg central-test audit sign-release sign-model
 
 help:  ## List tasks
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
@@ -71,6 +71,10 @@ sign-release:  ## Sign a published version for the hospitals: VERSION=1.2.0 NOTE
 	@[ -n "$$VERSION" ] && [ -n "$$NOTES" ] || { echo 'make sign-release VERSION=1.2.0 NOTES="Ce qui change"'; exit 1; }
 	cd backend && uv run --frozen python ../packaging/sign_release.py release "$$VERSION" "$$NOTES"
 
+sign-model:  ## Sign a published model for the hospitals: VERSION=1.1.0 NOTES="Ce qui change"
+	@[ -n "$$VERSION" ] && [ -n "$$NOTES" ] || { echo 'make sign-model VERSION=1.1.0 NOTES="Ce qui change"'; exit 1; }
+	cd backend && uv run --frozen python ../packaging/sign_release.py model "$$VERSION" "$$NOTES"
+
 # Its own environment, without the research and test packages. $(CURDIR) because uv runs in backend/.
 server-bundle: export UV_PROJECT_ENVIRONMENT := $(CURDIR)/backend/.venv-package
 server-bundle:  ## Package the server to run without Python (packaging/dist/tala-server), and check it
@@ -78,6 +82,7 @@ server-bundle:  ## Package the server to run without Python (packaging/dist/tala
 	cd backend && uv sync --frozen --no-default-groups --group package
 	cd backend && uv run --frozen --no-sync pyinstaller --noconfirm --log-level WARN \
 		--distpath ../packaging/dist --workpath ../packaging/build ../packaging/tala_server.spec
+	cd backend && uv run --frozen --no-sync python ../packaging/build_model.py ../packaging/dist/tala-server/_internal/model
 	cd backend && uv run --frozen --no-sync python ../packaging/smoke_test.py ../packaging/dist/tala-server/tala-server
 
 hospital-server-bundle: export UV_PROJECT_ENVIRONMENT := $(CURDIR)/backend/.venv-package
@@ -88,10 +93,7 @@ hospital-server-bundle:  ## Package the hospital server (accounts for several co
 	cd backend && uv run --frozen --no-sync python ../packaging/smoke_test_hospital_server.py \
 		../packaging/dist/tala-hospital-server/tala-hospital-server
 
-client-dmg: server-bundle  ## Build the macOS installer, server included: client/build/TALA-Health.dmg
+client-dmg: server-bundle  ## Build the macOS installers: client/build/TALA-Health.dmg, and TALA-Health-Update.dmg without the model
 	cd client && flutter build macos --release $(FLUTTER_BUILD_ARGS)
-	packaging/add_server_to_macos_app.sh client/build/macos/Build/Products/Release/tala_health.app
-	rm -rf client/build/dmg client/build/TALA-Health.dmg && mkdir -p client/build/dmg
-	ditto client/build/macos/Build/Products/Release/tala_health.app "client/build/dmg/TALA Health.app"
-	ln -s /Applications client/build/dmg/Applications
-	hdiutil create -quiet -volname "TALA Health" -srcfolder client/build/dmg -format UDZO client/build/TALA-Health.dmg
+	WITHOUT_MODEL=1 packaging/make_dmg.sh client/build/macos/Build/Products/Release/tala_health.app client/build/TALA-Health-Update.dmg
+	packaging/make_dmg.sh client/build/macos/Build/Products/Release/tala_health.app client/build/TALA-Health.dmg

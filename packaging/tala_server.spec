@@ -1,4 +1,5 @@
 # The server as a folder that runs without Python, put inside the desktop app. Build: make server-bundle
+# The model is not here: packaging/build_model.py puts it in _internal/model, for the full installers only.
 # The files it reads are laid out as in the repository: see REPO_ROOT in backend/src/tala/shared/config.py.
 import sys
 from pathlib import Path
@@ -9,21 +10,14 @@ sys.path.insert(0, SPECPATH)
 from version import version_file
 
 REPO = Path(SPECPATH).parent
-WEIGHTS = "artifacts/weights/mammo-clip-downstream/Models/Classifier/fine_tune"
 MODULES = "third_party/Mammo-CLIP/src/codebase/breastclip/model/modules"
 
 files = [
-    "backend/config/models/mammo_clip_cancer.json",
     "backend/config/update_key.txt",
     # Loaded by path, not imported: see breast/infrastructure/mammo_clip.py.
     f"{MODULES}/efficientnet_custom.py",
     f"{MODULES}/efficient_net_custom_utils.py",
 ]
-for task in ("cancer", "mass", "calcification"):
-    found = [p.relative_to(REPO).as_posix() for p in (REPO / WEIGHTS / task).glob("*.pth")]
-    if len(found) != 1:
-        raise SystemExit(f"Expected one .pth in {WEIGHTS}/{task}, found {len(found)}. See docs/setup.md.")
-    files += found
 missing = [f for f in files if not (REPO / f).is_file()]
 if missing:
     raise SystemExit("Missing: " + ", ".join(missing) + ". See docs/setup.md.")

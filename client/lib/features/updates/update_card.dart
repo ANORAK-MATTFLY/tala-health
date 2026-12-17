@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 
 import '../../core/theme.dart';
+import '../../core/wording.dart';
 import '../breast/data/tala_api.dart';
 
 /// An update, as the server inside the app sees it (backend/src/tala/api/update_views.py).
@@ -15,7 +16,9 @@ class UpdateState {
         ready = json['ready'] as bool? ?? false,
         installable = json['installable'] as bool? ?? false,
         progress = (json['progress'] as num? ?? 0).toDouble(),
-        problem = json['problem'] as String? ?? '';
+        problem = json['problem'] as String? ?? '',
+        evaluation = json['evaluation'] is Map<String, dynamic> ? ModelEvaluation.fromJson(json['evaluation'] as Map<String, dynamic>) : null,
+        model = json['model'] is Map<String, dynamic> ? UpdateState.fromJson(json['model'] as Map<String, dynamic>) : null;
 
   /// The new version; null when there is none.
   final String? version;
@@ -30,6 +33,36 @@ class UpdateState {
   /// Its installer is on this computer, and was checked.
   final bool installable;
   final double progress;
+
+  /// For a model only.
+  final ModelEvaluation? evaluation;
+
+  /// The same about the model, which has its own versions; null when there is nothing to say.
+  final UpdateState? model;
+
+  /// Allowed, but not on this computer yet.
+  bool get arriving => version != null && approved && !installable;
+}
+
+/// What an administrator must know before allowing a model.
+class ModelEvaluation {
+  ModelEvaluation.fromJson(Map<String, dynamic> json)
+      : sensitivity = (json['sensitivity'] as num).toDouble(),
+        specificity = (json['specificity'] as num).toDouble(),
+        breasts = (json['breasts'] as num).toInt(),
+        patients = json['patients'] as String,
+        africanPatients = json['african_patients'] as bool;
+
+  final double sensitivity, specificity;
+  final int breasts;
+  final String patients;
+  final bool africanPatients;
+
+  String get text => 'Mesuré sur ${thousands(breasts)} seins ($patients) :\n'
+      '•  il signale ${per100(sensitivity)} cancers sur 100 ;\n'
+      '•  il signale à tort ${per100(1 - specificity)} seins sans cancer sur 100.\n\n'
+      '${africanPatients ? '' : "Il n'a jamais été vérifié sur des patientes africaines.\n\n"}'
+      "Il sera utilisé sur chaque poste de l'hôpital, à partir de son prochain démarrage.";
 }
 
 /// Opens the installer. On Windows the app must close, as the installer replaces its files.
@@ -80,11 +113,11 @@ class _UpdateCardState extends State<UpdateCard> {
     try {
       state = await widget.api.update();
       // The hospital server has it: bring it here, so that installing does not make anyone wait.
-      if (state.approved && state.ready && !state.installable) state = await widget.api.prepareUpdate();
+      if ([state, ?state.model].any((s) => s.arriving && s.ready)) state = await widget.api.prepareUpdate();
     } on TalaApiException catch (_) {} // an update can wait: nothing to say
     if (!mounted) return;
     setState(() => _state = state ?? _state);
-    final arriving = state != null && state.approved && !state.installable;
+    final arriving = state != null && [state, ?state.model].any((s) => s.arriving);
     _next?.cancel();
     _next = Timer(arriving ? const Duration(seconds: 5) : const Duration(minutes: 30), _load);
   }
@@ -133,6 +166,11 @@ class _UpdateCardState extends State<UpdateCard> {
     await _do(() async => _state = await widget.api.approveUpdate());
   }
 
+  Future<void> _approveModel(UpdateState model) async {
+    if (!await _confirm('Autoriser le modèle ${model.version} ?', model.evaluation?.text ?? '', 'Autoriser') || !mounted) return;
+    await _do(() async => _state = await widget.api.approveModel());
+  }
+
   Future<void> _install(String version) async {
     final text = Platform.isMacOS
         ? "Le nouveau TALA Health va s'ouvrir dans une fenêtre. Fermez l'application, puis glissez-le dans Applications."
@@ -142,13 +180,39 @@ class _UpdateCardState extends State<UpdateCard> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        _app(context),
+        if (_state?.model case final model?) _model(model),
+        if (_message != null) Text(_message!, style: TextStyle(color: context.tala.errInk)),
+      ]);
+
+  Widget _model(UpdateState model) {
+    final version = model.version;
+    final String text;
+    if (version == null) {
+      text = widget.isAdministrator ? model.problem : '';
+    } else if (model.installable) {
+      text = "Le modèle d'analyse $version sera utilisé au prochain démarrage. Fermez TALA Health et rouvrez-le quand vous aurez fini.";
+    } else if (!widget.isAdministrator) {
+      text = '';
+    } else if (model.approved) {
+      text = "Le modèle d'analyse $version arrive : ${(model.progress * 100).floor()} %. ${model.problem}";
+    } else {
+      text = "Un nouveau modèle d'analyse est disponible : $version. ${model.notes}";
+    }
+    if (text.isEmpty) return const SizedBox();
+    return _Box(text: text, children: [
+      if (version != null && !model.approved)
+        FilledButton(onPressed: _working ? null : () => _approveModel(model), child: const Text('Voir ses résultats')),
+    ]);
+  }
+
+  Widget _app(BuildContext context) {
     final state = _state;
     final version = state?.version;
     if (state == null || version == null) return const SizedBox();
     // Others only hear of it once they can do something about it.
     if (!widget.isAdministrator && !state.installable) return const SizedBox();
-    final c = context.tala;
     final String text;
     if (!state.approved) {
       text = 'La version $version de TALA Health est disponible. ${state.notes}';
@@ -157,24 +221,33 @@ class _UpdateCardState extends State<UpdateCard> {
     } else {
       text = 'La version $version arrive : ${(state.progress * 100).floor()} %. ${state.problem}';
     }
-    return Container(
-      margin: const EdgeInsets.only(top: 20),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(color: c.accentSoft, borderRadius: BorderRadius.circular(12)),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(text.trim()),
-        if (_message != null) Text(_message!, style: TextStyle(color: c.errInk)),
-        if (!state.approved || state.installable) ...[
-          const SizedBox(height: 10),
-          if (state.installable)
-            FilledButton(
-              onPressed: _working || widget.busy ? null : () => _install(version),
-              child: Text(widget.busy ? "Après l'analyse en cours" : 'Installer'),
-            )
-          else
-            FilledButton(onPressed: _working ? null : () => _approve(version), child: const Text("Autoriser dans l'hôpital")),
-        ],
-      ]),
-    );
+    return _Box(text: text, children: [
+      if (state.installable)
+        FilledButton(
+          onPressed: _working || widget.busy ? null : () => _install(version),
+          child: Text(widget.busy ? "Après l'analyse en cours" : 'Installer'),
+        )
+      else if (!state.approved)
+        FilledButton(onPressed: _working ? null : () => _approve(version), child: const Text("Autoriser dans l'hôpital")),
+    ]);
   }
+}
+
+class _Box extends StatelessWidget {
+  const _Box({required this.text, required this.children});
+
+  final String text;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        margin: const EdgeInsets.only(top: 20),
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(color: context.tala.accentSoft, borderRadius: BorderRadius.circular(12)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(text.trim()),
+          if (children.isNotEmpty) const SizedBox(height: 10),
+          ...children,
+        ]),
+      );
 }

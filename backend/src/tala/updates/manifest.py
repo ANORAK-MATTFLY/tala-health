@@ -1,6 +1,9 @@
 """What a release is made of, signed by the TALA team on a computer of its own (packaging/sign_release.py).
 
-"TALAU1.<content>.<signature>", in base64url. Every computer checks it, whatever brought it: TALA Central, the hospital
+The app and the model have separate versions, and separate signed files, in base64url: "TALAU1.<content>.<signature>"
+for the app, "TALAM1.<content>.<signature>" for a model.
+
+Every computer checks it, whatever brought it: TALA Central, the hospital
 server or a USB stick. None of them is trusted.
 """
 from __future__ import annotations
@@ -10,9 +13,18 @@ import json
 import re
 from dataclasses import dataclass
 
-PREFIX = "TALAU1"
-# The app's installers, and the hospital server's.
-SYSTEMS = ("windows", "macos", "server")
+
+@dataclass(frozen=True)
+class Kind:
+    name: str
+    prefix: str
+    systems: tuple[str, ...]  # what there may be a file for
+
+
+# "windows" and "macos" contain a model, for a computer that has none; "windows-app" and "macos-app" do not.
+APP = Kind("app", "TALAU1", ("windows", "macos", "server", "windows-app", "macos-app"))
+MODEL = Kind("model", "TALAM1", ("model",))
+KINDS = (APP, MODEL)
 MAX_BYTES = 4 * 1024**3
 
 
@@ -29,10 +41,33 @@ class File:
 
 
 @dataclass(frozen=True)
+class Evaluation:
+    """What the administrator of the hospital sees before allowing a model."""
+
+    sensitivity: float
+    specificity: float
+    breasts: int
+    patients: str  # who they were, in French
+    african_patients: bool
+
+
+@dataclass(frozen=True)
 class Manifest:
     version: str
     notes: str
     files: dict[str, File]  # by system
+    kind: Kind = APP
+    model_format: int = 0  # of the model, or of the ones that this app can use; 0 when not said
+    evaluation: Evaluation | None = None  # always there for a model
+
+    @property
+    def folder(self) -> str:
+        """Where its files are kept."""
+        return self.version if self.kind is APP else f"{self.kind.name}-{self.version}"
+
+
+def kind_of(system: str) -> Kind:
+    return MODEL if system in MODEL.systems else APP
 
 
 def read(text: str, public_key: str) -> Manifest:
@@ -42,17 +77,27 @@ def read(text: str, public_key: str) -> Manifest:
 
     try:
         prefix, content, signature = text.strip().split(".")
-        if prefix != PREFIX or not public_key:
+        kind = next((k for k in KINDS if k.prefix == prefix), None)
+        if kind is None or not public_key:
             raise NotAnUpdate
         Ed25519PublicKey.from_public_bytes(base64.b64decode(public_key)).verify(
             _decode(signature), f"{prefix}.{content}".encode())
         fields = json.loads(_decode(content))
-        files = {system: _file(value) for system, value in fields["files"].items() if system in SYSTEMS}
+        files = {system: _file(value) for system, value in fields["files"].items() if system in kind.systems}
         if not re.fullmatch(r"\d+\.\d+\.\d+", fields["version"]) or not files:
             raise NotAnUpdate
-        return Manifest(fields["version"], str(fields["notes"]), files)
+        return Manifest(fields["version"], str(fields["notes"]), files, kind, int(fields.get("model_format", 0)),
+                        _evaluation(fields["evaluation"]) if kind is MODEL else None)
     except (ValueError, KeyError, TypeError, AttributeError, InvalidSignature) as exc:
         raise NotAnUpdate from exc
+
+
+def _evaluation(value: dict) -> Evaluation:
+    read = Evaluation(float(value["sensitivity"]), float(value["specificity"]), int(value["breasts"]),
+                      str(value["patients"]), value["african_patients"] is True)
+    if not (0 <= read.sensitivity <= 1 and 0 <= read.specificity <= 1 and read.breasts > 0 and read.patients):
+        raise NotAnUpdate
+    return read
 
 
 def _file(value: dict) -> File:

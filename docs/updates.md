@@ -12,6 +12,10 @@ TALA team: signs ──▶ TALA Central: announces ──▶ hospital server: do
 the fingerprint of each installer. Every computer checks it again: neither TALA Central, nor the hospital server, nor a USB stick is
 trusted. This is not Windows' own signature ([releasing.md](releasing.md)): Windows still shows its warning.
 
+**The app and the model have separate versions.** The model takes half of the app's installer, and changes rarely. It lives in the data
+folder of each computer, so replacing the app leaves it there. A new one has its own signed file (`tala-model-1.1.0.talaupdate`), and
+hospitals allow it separately.
+
 ## Once: the key
 
 On a computer of the team, not on a server:
@@ -49,6 +53,29 @@ hospital, for an announced version. It gives a link made by GitHub that stops wo
 server asks for another one and continues. Nothing is public, and nothing is copied. TALA Central needs a key that can read that
 repository: [central/README.md](../central/README.md).
 
+## For a new model
+
+Not with each version of the app: only when the weights, the last layer or the threshold change.
+
+1. **Evaluate it**: `make evaluate`, or `adapt_to_site.py` for a hospital ([research/README.md](../research/README.md)). A person responsible
+   for the clinical side must agree to the figures: hospitals decide on them.
+2. **Package it**, with a new number, and publish it as its own GitHub release:
+   ```bash
+   cd backend
+   uv run python ../packaging/build_model.py ../packaging/dist/goma --version 1.1.0 --zip \
+       --head ../artifacts/weights/heads/goma.pt --card config/models/mammo_clip_cancer_goma.json \
+       --patients "patientes de Goma" --african
+   gh release create model-v1.1.0 ../packaging/dist/tala-model-1.1.0.zip --latest=false --title "Modèle 1.1.0" --notes "..."
+   ```
+   `--patients` and `--african` say on whom it was measured: the app shows it. A model for one hospital is offered to **all** those
+   connected to TALA Central: give it to that hospital on a USB stick instead.
+3. **Sign it**: `make sign-model VERSION=1.1.0 NOTES="..."`. It refuses a package that a computer could not use, or without an evaluation.
+4. **Announce it** in TALA Central > Versions, with the signed file, or copy the folder to a USB stick.
+
+If it is also to be in the full installers, change `backend/config/models/VERSION` and the model card in a pull request.
+
+**There is no going back to an older model by hand**: publish the older one again under a higher number.
+
 ## At the hospital
 
 1. **An administrator allows it**: in the app, on any computer, or on the hospital server: Serveur TALA Health > **Mises à jour**. With
@@ -58,12 +85,21 @@ repository: [central/README.md](../central/README.md).
 4. **Then each computer**: the app says that the version is ready, and anyone can press **Installer**. On macOS, the person drags the
    new app into Applications.
 
-A computer used alone does the same without a server; its USB stick's installer is started by hand.
+A computer used alone does the same without a server; its USB stick's installer is started by hand. It can receive a new model from the
+internet only.
+
+**A new model**: an administrator sees its figures, in the app or in the hospital server's menu, and allows it. Each computer then
+receives it, and uses it **from the next start of the app**. If it cannot be loaded, the app says that the engine stopped; the next
+start uses the model from before, and administrators are told. Each exam says which model gave its result.
+
+**Two installers for each system.** `TALA-Health-Setup.exe` and `.dmg` contain a model, for a computer that has none.
+`TALA-Health-Update.exe` and `.dmg` do not: computers that have a model choose it by themselves. Update the hospital server first: one
+from before this only knows the full ones.
 
 A newer version must be allowed again. An older one is refused.
 
 ## For developers
 
-`backend/src/tala/updates/`: `manifest.py` (what is signed), `store.py` (files that arrive in pieces), `service.py` (the steps).
+`backend/src/tala/updates/`: `manifest.py` (what is signed), `store.py` (files that arrive in pieces), `service.py` (the steps), `installed_model.py` (the model on a computer).
 `api/update_views.py`, and in the app `client/lib/features/updates/`. Files wait in `updates/`, in the data folder, until the
 version is installed.

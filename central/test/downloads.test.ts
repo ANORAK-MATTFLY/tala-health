@@ -15,6 +15,7 @@ let published = [asset];
 const server = createServer((request, response) => {
   if (request.headers.authorization !== "Bearer jeton") return response.writeHead(401).end("{}");
   if (request.url === "/repos/ANORAK-MATTFLY/tala-health/releases/tags/v1.2.0") return response.end(JSON.stringify({ assets: published }));
+  if (request.url === "/repos/ANORAK-MATTFLY/tala-health/releases/tags/model-v1.2.0") return response.end(JSON.stringify({ assets: [{ ...asset, name: "tala-model-1.2.0.zip" }] }));
   if (request.url === "/repos/ANORAK-MATTFLY/tala-health/releases/assets/7" && request.headers.accept === "application/octet-stream") {
     return response.writeHead(302, { Location: "https://files.github/Setup.exe?temporary" }).end();
   }
@@ -57,6 +58,19 @@ test("a version is announced only if GitHub has the files that were signed", asy
   process.env.GITHUB_TOKEN = "perime";
   await assert.rejects(announceRelease("1.2.0", "", signed(), "Chef"), refused(/GITHUB_TOKEN/));
   assert.equal(await (await db.releases()).countDocuments(), 0);
+});
+
+test("the app and the model may have the same number, and are not mixed up", async () => {
+  const model = `TALAM1.${Buffer.from(JSON.stringify({
+    version: "1.2.0", notes: "", files: { model: { name: "tala-model-1.2.0.zip", size: 466, sha256: "a".repeat(64), url: "" } },
+  })).toString("base64url")}.c2lnbg`;
+  await announceRelease("1.2.0", "", model, "Chef");
+  await assert.rejects(downloadLink(hospital, { version: "1.2.0", system: "windows" }), status(404));
+  assert.ok((await downloadLink(hospital, { version: "1.2.0", system: "model" })).url);
+  await announceRelease("1.2.0", "", signed(), "Chef");
+  assert.ok((await downloadLink(hospital, { version: "1.2.0", system: "windows" })).url);
+  assert.ok((await downloadLink(hospital, { version: "1.2.0", system: "model" })).url);
+  assert.deepEqual((await (await db.releases()).find().toArray()).map((r) => r._id).sort(), ["1.2.0", "model-1.2.0"]);
 });
 
 test("without the token, a version can still be announced for USB sticks", async () => {

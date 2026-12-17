@@ -151,7 +151,10 @@ class TalaApi {
   Future<UpdateState> update() => _update('GET', '');
 
   /// For administrators: lets every computer of the hospital install it.
-  Future<UpdateState> approveUpdate() => _update('POST', '/approval');
+  Future<UpdateState> approveUpdate() => _update('POST', '/approval', const {'what': 'app'});
+
+  /// The same for a new model, which is allowed separately.
+  Future<UpdateState> approveModel() => _update('POST', '/approval', const {'what': 'model'});
 
   /// Brings the installer to this computer, in the background.
   Future<UpdateState> prepareUpdate() => _update('POST', '/preparation');
@@ -160,8 +163,8 @@ class TalaApi {
   Future<String> updateInstaller() async =>
       (await _sendJson('POST', '/api/updates/installer', const {}) as Map<String, dynamic>)['path'] as String;
 
-  Future<UpdateState> _update(String method, String what) async {
-    final body = await _sendJson(method, '/api/updates$what', method == 'GET' ? null : const {});
+  Future<UpdateState> _update(String method, String what, [Map<String, String> data = const {}]) async {
+    final body = await _sendJson(method, '/api/updates$what', method == 'GET' ? null : data);
     if (body is Map<String, dynamic>) return UpdateState.fromJson(body);
     throw TalaApiException(notATalaServer);
   }

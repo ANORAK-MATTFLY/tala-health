@@ -271,11 +271,12 @@ def take_answer(link: Link, body: dict) -> None:
     release = body["release"] or {"version": "", "notes": ""}
     link.release_version, link.release_notes = release["version"][:40], release["notes"]
     link.save()
-    if release.get("manifest"):
-        try:
-            updates.announce(release["manifest"])
-        except updates.UpdateProblem as exc:
-            log.error("The update announced by TALA Central is refused: %s", exc)
+    for announced in (release, body.get("model") or {}):  # no `model`: an older TALA Central
+        if announced.get("manifest"):
+            try:
+                updates.announce(announced["manifest"])
+            except updates.UpdateProblem as exc:
+                log.error("The update announced by TALA Central is refused: %s", exc)
 
 
 def _kind() -> str:

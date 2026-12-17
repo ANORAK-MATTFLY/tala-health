@@ -118,7 +118,8 @@ export interface TrainingImage {
 }
 
 export interface Release {
-  _id: string; // version
+  _id: string; // version of the app, or "model-" and that of a model: they are numbered separately
+  kind?: "model"; // missing for the app
   notes: string;
   manifest?: string; // signed by packaging/sign_release.py; without it, hospitals only learn that the version exists
   createdAt: Date;

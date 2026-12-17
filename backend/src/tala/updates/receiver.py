@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import logging
 import threading
+from collections.abc import Callable
 
 from tala.updates import store
 from tala.updates.manifest import File, Manifest
@@ -23,15 +24,17 @@ class Receiver:
     def forget_problems(self) -> None:
         self._problems.clear()
 
-    def fetch(self, system: str, manifest: Manifest, file: File, source: Source) -> None:
+    def fetch(self, system: str, manifest: Manifest, file: File, source: Source,
+              then: Callable[[], None] = lambda: None) -> None:
         """Can take long, and does not use the database. What was received stays after a cut: calling it again
-        continues."""
+        continues. `then`: what to do with the file; it may raise CannotReceive too."""
         if not self._busy.acquire(blocking=False):
             return  # already on it
         try:
             store.receive(manifest, file, source)
+            then()
             self._problems.pop(system, None)
-            log.info("Update %s received for %s", manifest.version, system)
+            log.info("Update %s received for %s", manifest.folder, system)
         except CannotReceive as exc:
             log.error("Update: %s", exc)
             self._problems[system] = str(exc)

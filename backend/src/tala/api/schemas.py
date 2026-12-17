@@ -75,6 +75,8 @@ class Evaluation(TypedDict):
     auc_malignant_vs_normal: float
     auc_malignant_vs_benign: float
     dataset: str
+    patients: str  # who they were, in French
+    african_patients: bool
     n: dict[str, int]
     views_disagree: float | None  # share of cancers suspicious on one view only
     study_prevalence: float | None  # share of breasts with cancer in the evaluation study

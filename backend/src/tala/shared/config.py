@@ -42,6 +42,10 @@ def postgres_bin() -> Path | None:
     return Path(folder) if folder else None
 
 
+def _model_dir() -> Path | None:
+    return _path("TALA_MODEL_DIR", Path()) if os.environ.get("TALA_MODEL_DIR") else None
+
+
 @dataclass(frozen=True)
 class ServerConfig:
     """What kind of server this process is. Each field is an environment variable: `debug` is TALA_DEBUG.
@@ -66,6 +70,7 @@ class ServerConfig:
     is_hospital_server: bool
     postgres_port: int | None
     postgres_password: str
+    model_dir: Path | None  # the model chosen for this start (tala.updates.installed_model); None for `make run`
 
     @classmethod
     def from_env(cls) -> ServerConfig:
@@ -88,6 +93,7 @@ class ServerConfig:
             is_hospital_server=env("TALA_IS_HOSPITAL_SERVER") == "1",
             postgres_port=int(postgres_port) if postgres_port else None,
             postgres_password=env("TALA_POSTGRES_PASSWORD", ""),
+            model_dir=_model_dir(),
         )
 
 
@@ -104,16 +110,20 @@ def export(**changes: object) -> None:
 
 @dataclass(frozen=True)
 class Settings:
-    """Where the model and its files are."""
+    """Where the model and its files are: in a package (packaging/build_model.py) when `model_dir` is set, as in the
+    installed app, otherwise in the repository."""
 
     artifacts_dir: Path
     third_party_dir: Path
     model_card: Path
     cancer_head: Path | None = None  # re-trained cancer head for a site (research/finetune/adapt_to_site.py)
+    model_dir: Path | None = None
     device: str | None = None  # "cpu" to leave the GPU unused; by default the Apple GPU when there is one
 
     @property
     def mammo_clip_weights(self) -> Path:
+        if self.model_dir:
+            return self.model_dir / "weights"
         return self.artifacts_dir / "weights" / "mammo-clip-downstream" / "Models" / "Classifier" / "fine_tune"
 
     @property
@@ -126,10 +136,17 @@ class Settings:
 
     @classmethod
     def from_env(cls) -> Settings:
+        model_dir = _model_dir()
+        card = REPO_ROOT / "backend" / "config" / "models" / "mammo_clip_cancer.json"
+        head = _path("TALA_CANCER_HEAD", Path()) if "TALA_CANCER_HEAD" in os.environ else None
+        if model_dir:
+            card = model_dir / "card.json"
+            head = model_dir / "head.pt" if (model_dir / "head.pt").is_file() else None
         return cls(
             artifacts_dir=_path("TALA_ARTIFACTS_DIR", REPO_ROOT / "artifacts"),
             third_party_dir=_path("TALA_THIRD_PARTY_DIR", REPO_ROOT / "third_party"),
-            model_card=_path("TALA_MODEL_CARD", REPO_ROOT / "backend" / "config" / "models" / "mammo_clip_cancer.json"),
-            cancer_head=_path("TALA_CANCER_HEAD", Path()) if "TALA_CANCER_HEAD" in os.environ else None,
+            model_card=card if model_dir else _path("TALA_MODEL_CARD", card),
+            cancer_head=head,
+            model_dir=model_dir,
             device=os.environ.get("TALA_DEVICE"),
         )
