@@ -49,6 +49,9 @@ jobs:
       - name: Tests
         run: make test
 
+      - name: Tests of the retraining
+        run: make research-test
+
   client:
     name: Desktop client tests
     runs-on: ubuntu-latest

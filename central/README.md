@@ -59,7 +59,9 @@ each image here (Images) before it can be used; a refused one is deleted at once
 
 - **To withdraw** an exam's images, use the reference shown to the doctor; or all of a hospital's, on its page. Copies already
   exported must be deleted by hand.
-- **To train:** `pnpm export-images <empty folder>` writes the accepted images, no longer encrypted, and `labels.csv`.
+- **To train:** `pnpm export-images <empty folder>` writes the accepted images, no longer encrypted, and `labels.csv`. Put that
+  folder in `data/sites/<site>` and follow [research/README.md](../research/README.md). Only confirmed diagnoses are used: cancers by
+  a biopsy, normal breasts by a radiologist or a biopsy. **If images are withdrawn, export and train again.**
 
 Collecting real patients' images needs the legal side first: agreements with hospitals, consent or ethics approval, and the DRC's
 rules on health data. The software does not replace any of it.
