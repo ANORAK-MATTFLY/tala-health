@@ -14,6 +14,7 @@ tala-health/
 │   │   │   └── infrastructure/  Adapters: Mammo-CLIP detector, DICOM/PNG decoder, demo cases, model card
 │   │   ├── accounts/        Accounts, roles, login sessions and access log: a plain Django app; its rules are in service.py
 │   │   ├── central/         The hospital's side of TALA Central: what waits to be sent, licences
+│   │   ├── updates/         New versions: signature, download in pieces, sharing with the hospital's computers
 │   │   ├── api/             HTTP: Django settings, URLs, views, errors, response shapes; composition root
 │   │   └── shared/          Settings (TALA_* environment variables)
 │   └── tests/               unit/ (domain, use cases), api/ (HTTP with fakes), integration/ (real model)
@@ -116,6 +117,10 @@ other, login carries a `warning` that says which one to update. It also has one 
 | `GET /api/central` | The connection to TALA Central: licence, what may be sent, newer version |
 | `POST`, `PATCH`, `DELETE /api/central` | Administrators: connect (`address`, `code`); `images_accepted` or `licence`; disconnect |
 | `POST /api/breast/feedback` | The doctor's opinion on an exam (`exam`, `opinions`). With `files`, anonymised copies are sent too |
+| `GET /api/updates` | The update known here, and how far it is |
+| `POST /api/updates/approval` | Administrators: allow it in the hospital |
+| `POST /api/updates/preparation`, `/installer` | On a computer: bring the installer from the hospital server; then where it is, checked |
+| `GET /api/updates/piece` | Hospital server only: a part of an installer, for a computer |
 | `POST /api/central/items` | Hospital server only: what its computers have for TALA Central |
 
 **TALA Central** ([central/README.md](../central/README.md)) is optional. Once connected, the figures of each analysis and the

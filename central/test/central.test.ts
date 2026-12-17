@@ -12,6 +12,7 @@ const licence = await import("../src/lib/licence.ts");
 const intake = await import("../src/lib/intake.ts");
 const training = await import("../src/lib/training.ts");
 const analytics = await import("../src/lib/analytics.ts");
+const { announceRelease } = await import("../src/lib/releases.ts");
 const { isPlainPng } = await import("../src/lib/png.ts");
 
 before(() => db.database());
@@ -218,4 +219,16 @@ test("images need an agreement, are encrypted, reviewed, and can be withdrawn", 
   await assert.rejects(intake.receiveImage((await caller()).hospital, "../x", { exam: exam(1).exam, side: "R", view: "CC" }, png()), status(400));
   assert.ok((await (await db.audit()).countDocuments()) > 5);
   assert.equal(newCode(16).length, 16);
+});
+
+test("a signed release reaches the hospitals as it is", async () => {
+  const { caller } = await connected();
+  const signed = `TALAU1.${Buffer.from(JSON.stringify({ version: "1.2.0" })).toString("base64url")}.c2lnbmF0dXJl`;
+  await assert.rejects(announceRelease("1.2", "", "", "Chef"), refused(/1\.2\.3/));
+  for (const wrong of ["TALA1.a.b", "x", signed.replace("TALAU1", "TALAU2")]) {
+    await assert.rejects(announceRelease("1.2.0", "", wrong, "Chef"), refused(/signée/));
+  }
+  await assert.rejects(announceRelease("1.3.0", "", signed, "Chef"), refused(/1\.3\.0/)); // another version's file
+  await announceRelease("1.2.0", " Plus rapide ", `${signed}\n`, "Chef");
+  assert.deepEqual((await intake.sync(await caller(), sync([]))).release, { version: "1.2.0", notes: "Plus rapide", manifest: signed });
 });

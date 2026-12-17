@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 
 import '../../account/account.dart';
 import '../../central/central.dart';
+import '../../updates/update_card.dart';
 import '../domain/models.dart';
 
 /// An error to show to the user, in French, with per-file reasons when the server gives them.
@@ -142,6 +143,26 @@ class TalaApi {
       return http.Response.fromStream(await _client.send(req));
     });
     return (body as Map<String, dynamic>)['images'] as int;
+  }
+
+  // Updates, from the server inside the app.
+
+  Future<UpdateState> update() => _update('GET', '');
+
+  /// For administrators: lets every computer of the hospital install it.
+  Future<UpdateState> approveUpdate() => _update('POST', '/approval');
+
+  /// Brings the installer to this computer, in the background.
+  Future<UpdateState> prepareUpdate() => _update('POST', '/preparation');
+
+  /// Where the installer is, checked again.
+  Future<String> updateInstaller() async =>
+      (await _sendJson('POST', '/api/updates/installer', const {}) as Map<String, dynamic>)['path'] as String;
+
+  Future<UpdateState> _update(String method, String what) async {
+    final body = await _sendJson(method, '/api/updates$what', method == 'GET' ? null : const {});
+    if (body is Map<String, dynamic>) return UpdateState.fromJson(body);
+    throw TalaApiException("Ce serveur n'a pas répondu comme un serveur TALA.");
   }
 
   http.MultipartRequest _upload(String path, List<UploadFile> files, Map<int, ViewLabel> labels) {

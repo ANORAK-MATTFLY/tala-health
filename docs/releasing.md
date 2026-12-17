@@ -50,7 +50,8 @@ requests that change its package). The real model's accuracy is not measured the
 5. **Check** that the release has its three files: `gh release view v1.2.3`.
 6. **Try the Windows installer on a real PC**: install, create an account, analyse a DICOM. GitHub's check uses a clean
    machine, without a hospital's antivirus or old hardware.
-7. **Add it to the [history](#history)**, in a pull request. Say whether the previous version can read its data, and make it
+7. **Sign it** and announce it to hospitals, if they should get it: [updates.md](updates.md).
+8. **Add it to the [history](#history)**, in a pull request. Say whether the previous version can read its data, and make it
    the version that the workflows go back to: `gh release download` in `hospital-server.yml` and `installers.yml`.
 
 ## When it fails
@@ -76,7 +77,8 @@ Installing it, where accounts and logs are, forgotten PINs: [client/README.md](.
 
 ## Updating a hospital's computer
 
-There is no automatic update. Install the new version over the old one: the account and the settings are kept. On macOS,
+Through TALA Central, the hospital server or a USB stick: [updates.md](updates.md). By hand, install the new version over the old
+one: the account and the settings are kept. On macOS,
 replace the app in Applications. When the new version must convert the computer's database, it first copies it to the `backups`
 folder next to it, and keeps the last 3 copies. The hospital server backs up before each update: [hospital-server.md](hospital-server.md).
 Going back to the previous version: [going-back.md](going-back.md).

@@ -7,7 +7,7 @@ import os
 
 from django.core.management.utils import get_random_secret_key
 
-from tala.shared.config import database_path
+from tala.shared.config import database_path, update_public_key, updates_dir
 
 # Signs nothing (login tokens are random and kept in the database), so a new key at each start is harmless.
 SECRET_KEY = os.environ.get("TALA_SECRET_KEY") or get_random_secret_key()
@@ -31,6 +31,10 @@ HOSPITAL_SERVER_CODE = os.environ.get("TALA_HOSPITAL_SERVER_CODE", "")
 # `pnpm licence-key`, base64. The others receive it when they connect.
 LICENCE_PUBLIC_KEY = os.environ.get("TALA_LICENCE_PUBLIC_KEY", "")
 
+# Updates (tala.updates): who may sign them, and where the installers wait.
+UPDATE_PUBLIC_KEY = os.environ.get("TALA_UPDATE_PUBLIC_KEY") or update_public_key()
+UPDATES_DIR = updates_dir()
+
 # Analyses go through this queue to a worker (tala.api.queue). Set by tala.api.standalone; without it (`make run`), the
 # server analyses the images itself.
 REDIS_URL = os.environ.get("TALA_REDIS_URL")
@@ -38,7 +42,7 @@ REDIS_URL = os.environ.get("TALA_REDIS_URL")
 ROOT_URLCONF = "tala.api.hospital_server_urls" if IS_HOSPITAL_SERVER else "tala.api.urls"
 ASGI_APPLICATION = "tala.api.asgi.application"
 INSTALLED_APPS = ["django.contrib.contenttypes", "django.contrib.auth", "rest_framework", "tala.accounts",
-                  "tala.central"]
+                  "tala.central", "tala.updates"]
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     "django.middleware.common.CommonMiddleware",  # this is what enforces ALLOWED_HOSTS

@@ -43,13 +43,16 @@ class Decoder:
         return Mammogram(name, pixels, SourceFormat.DICOM, Laterality.LEFT, View.CC)
 
 
-def test_both_sides_agree(central, db):
-    info = central.info
+def test_both_sides_agree(central, db, monkeypatch):
+    info, announced = central.info, []
+    monkeypatch.setattr(service.updates, "announce", announced.append)
     with pytest.raises(service.CentralProblem, match="incorrect"):
         service.connect(info["url"], "FAUX-FAUX-FAUX-FAUX")
     service.connect(info["url"], info["code"].lower())
     state = service.state()
     assert (state["hospital"], state["licence"]["state"], state["images_allowed"]) == ("HGR Goma", "valid", True)
+
+    assert announced[0].startswith("TALAU1.")  # the signed release, as it was given to TALA Central
 
     service.accept_images(True)
     analysis = {"model": "mammo-clip", "evaluation": {"threshold": 0.42}, "breasts": [

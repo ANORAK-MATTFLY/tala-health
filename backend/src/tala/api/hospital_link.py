@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 import logging
 import ssl
+from collections.abc import Iterator
 from http.client import HTTPException, HTTPSConnection
 from typing import Any
 from urllib.parse import urlsplit
@@ -24,6 +25,7 @@ from tala.api.errors import HospitalServerProblem
 from tala.api.link_versions import IncompatibleVersions
 from tala.central import service as central
 from tala.shared.server_code import code_of, normalise
+from tala.updates.store import Source
 
 DEFAULT_PORT = 8443
 CONNECT_SECONDS = 5  # then the accounts known here are used
@@ -157,7 +159,32 @@ def _message(body: object) -> str:
     return body["detail"]["message"]
 
 
+def update_source(system: str, version: str, size: int) -> Source:
+    """An installer, piece by piece from the hospital server, with the login of anyone signed in."""
+    def read(start: int) -> Iterator[bytes]:
+        while start < size:
+            token = next(reversed(_tokens.values()), None)
+            if token is None:
+                raise ConnectionError("nobody is signed in on the hospital server")
+            try:
+                status, piece = _call(
+                    "GET", f"/api/updates/piece?system={system}&version={version}&from={start}", None, token)
+            except (HTTPException, HospitalServerProblem) as exc:
+                raise ConnectionError(str(exc)) from exc
+            if status != 200 or not piece:
+                raise ConnectionError(f"the hospital server answered {status}")
+            start += len(piece)
+            yield piece
+
+    return read
+
+
 def _ask(method: str, path: str, data: object = None, token: str = "") -> tuple[int, Any]:
+    status, content = _call(method, path, data, token)
+    return status, json.loads(content) if content else None
+
+
+def _call(method: str, path: str, data: object, token: str) -> tuple[int, bytes]:
     address = urlsplit(f"//{settings.HOSPITAL_SERVER}")
     # The usual checks need a certificate from an authority. Ours is checked by its code, before anything is sent.
     context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
@@ -179,7 +206,6 @@ def _ask(method: str, path: str, data: object = None, token: str = "") -> tuple[
         connection.request(method, path, None if data is None else json.dumps(data), headers)
         response = connection.getresponse()
         link_versions.check_server(response.headers)  # before reading what could be misunderstood
-        content = response.read()
-        return response.status, json.loads(content) if content else None
+        return response.status, response.read()
     finally:
         connection.close()

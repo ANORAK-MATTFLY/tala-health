@@ -57,7 +57,7 @@ async function stateFor(hospital: Hospital) {
     hospital: hospital.name,
     licence: licence?.file ?? null,
     images_allowed: hospital.imagesAllowed,
-    release: release && { version: release._id, notes: release.notes },
+    release: release && { version: release._id, notes: release.notes, manifest: release.manifest ?? "" },
   };
 }
 

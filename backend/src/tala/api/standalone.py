@@ -183,6 +183,7 @@ def main(argv: list[str] | None = None) -> None:
         os.environ["TALA_HOSPITAL_SERVER"] = args.hospital_server
         os.environ["TALA_HOSPITAL_SERVER_CODE"] = args.hospital_server_code
     os.environ["TALA_DATABASE"] = str(folder / database)
+    os.environ["TALA_UPDATES_DIR"] = str(folder / "updates")
     os.environ["TALA_STANDALONE"] = "1"
     os.environ["DJANGO_SETTINGS_MODULE"] = "tala.api.settings"
     redis, os.environ["TALA_REDIS_URL"] = _start_redis(folder)
@@ -212,12 +213,14 @@ def _serve(ready_file: Path, programs: list[subprocess.Popen]) -> None:
     from tala.api import hospital_link
     from tala.api.asgi import application
     from tala.central import service as central
+    from tala.updates import service as updates
 
     _wait_for_worker(programs)  # the model is loaded
     if settings.HOSPITAL_SERVER:
         central.start(relay=hospital_link.relay)
     else:
         central.start(status=lambda: {"accounts": Account.objects.filter(is_active=True).count()})
+        updates.start()
     _stop_if_one_stops(programs)
     setup_needed = not settings.HOSPITAL_SERVER and not Account.objects.exists()
     with socket.socket() as sock:

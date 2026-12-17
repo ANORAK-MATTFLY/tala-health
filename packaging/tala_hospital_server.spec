@@ -12,6 +12,7 @@ REPO = Path(SPECPATH).parent
 
 hiddenimports = [
     *collect_submodules("tala.central"),
+    *collect_submodules("tala.updates"),
     *collect_submodules("tala.accounts"),  # Django finds its migrations and commands by name
     "tala.api.authentication",
     "tala.api.hospital_server_urls",
@@ -20,7 +21,8 @@ hiddenimports = [
     "psycopg_binary",
     *collect_submodules("rest_framework", filter=lambda name: ".templatetags" not in name),
 ]
-datas = [(str(REPO / "packaging/hospital_server/NOTICE.txt"), "licences"), (version_file(REPO), ".")]
+datas = [(str(REPO / "packaging/hospital_server/NOTICE.txt"), "licences"), (version_file(REPO), "."),
+         (str(REPO / "backend/config/update_key.txt"), "backend/config")]
 if sys.platform == "win32":
     hiddenimports.append("tzdata")  # Windows has no time zone database
     datas += collect_data_files("tzdata")

@@ -23,6 +23,7 @@ from tala.accounts.service import Locked, Refused, WrongPin
 from tala.api import presenters
 from tala.breast.domain.errors import LabelsNeeded, NothingToAnalyse, TooManyImages, UnknownDemoCase
 from tala.central.service import CentralProblem
+from tala.updates.service import UpdateProblem
 
 
 class TooLarge(Exception):
@@ -38,7 +39,8 @@ class HospitalServerProblem(Exception):
 
 
 STATUS = {LabelsNeeded: 422, TooManyImages: 422, NothingToAnalyse: 422, UnknownDemoCase: 404, TooLarge: 413,
-          CentralProblem: 400, Refused: 400, WrongPin: 401, Locked: 429, Unavailable: 503, HospitalServerProblem: 503}
+          CentralProblem: 400, UpdateProblem: 400, Refused: 400, WrongPin: 401, Locked: 429, Unavailable: 503,
+          HospitalServerProblem: 503}
 SERVER_ERROR = {"detail": {"message": "Erreur du serveur. Réessayez."}}
 FRAMEWORK_MESSAGES = {
     NotAuthenticated: "Connectez-vous pour continuer.",
