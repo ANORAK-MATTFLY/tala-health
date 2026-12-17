@@ -12,6 +12,8 @@ PUBLIC_URL=http://localhost:3000
 # E-mails to the administrators: see README.md. Both are needed.
 #SMTP_URL=smtps://user:password@mail.example.org:465
 #MAIL_FROM=TALA Central <central@example.org>
+# Lets hospitals download new versions from the private GitHub releases: see README.md
+#GITHUB_TOKEN=github_pat_...
 `;
 try {
   writeFileSync(".env", content, { flag: "wx", mode: 0o600 });

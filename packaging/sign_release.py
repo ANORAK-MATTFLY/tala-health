@@ -6,11 +6,11 @@ This is `release` below: it downloads the installers of a version published on G
 
     cd backend
     uv run python ../packaging/sign_release.py key ~/tala-update.key            # once: makes the key
-    uv run python ../packaging/sign_release.py release 1.2.0 "Ce qui change" --url https://files.example.org/1.2.0
+    uv run python ../packaging/sign_release.py release 1.2.0 "Ce qui change"
     uv run python ../packaging/sign_release.py sign ~/tala-update.key 1.2.0 ../installers "Ce qui change"
 
-`sign` takes installers that are already in a folder, and writes tala-1.2.0.talaupdate next to them. --url is where
-hospitals download them; without it, the update only works from a USB stick. The notes are in French, for the hospitals.
+`sign` takes installers that are already in a folder, and writes tala-1.2.0.talaupdate next to them. The notes are in
+French, for the hospitals. They download the installers through TALA Central; --url gives another place, if needed.
 """
 from __future__ import annotations
 
@@ -114,12 +114,10 @@ def release(key_file: Path, version: str, folder: Path, notes: str, url: str) ->
     fetch(version, folder)
     made = sign(key_file, version, folder, notes, url)
     print("\nTo give it to hospitals:")
+    print(f"- By internet: TALA Central > Versions: announce {version} with the file\n  {made}")
     if url:
-        print(f"1. Put the three installers of {folder}\n   at {url}\n"
-              f"2. TALA Central > Versions: announce {version} with {made.name}")
-    else:
-        print(f"- USB stick: copy everything in {folder} to one folder of it\n"
-              "- By internet: sign again with --url, the private address where hospitals download the installers")
+        print(f"  First put the three installers of that folder at {url}")
+    print(f"- USB stick: copy everything in {folder} to one folder of it")
 
 
 def main() -> None:

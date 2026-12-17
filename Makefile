@@ -64,9 +64,9 @@ client-test:  ## Desktop app tests, with a fake server
 	cd client && flutter analyze && flutter test
 
 # $$VERSION, not $(VERSION): the shell reads them from the environment, so the notes can hold quotes.
-sign-release:  ## Sign a published version for the hospitals: VERSION=1.2.0 NOTES="Ce qui change" [URL=https://...]
-	@[ -n "$$VERSION" ] && [ -n "$$NOTES" ] || { echo 'make sign-release VERSION=1.2.0 NOTES="Ce qui change" [URL=https://...]'; exit 1; }
-	cd backend && uv run --frozen python ../packaging/sign_release.py release "$$VERSION" "$$NOTES" --url "$$URL"
+sign-release:  ## Sign a published version for the hospitals: VERSION=1.2.0 NOTES="Ce qui change"
+	@[ -n "$$VERSION" ] && [ -n "$$NOTES" ] || { echo 'make sign-release VERSION=1.2.0 NOTES="Ce qui change"'; exit 1; }
+	cd backend && uv run --frozen python ../packaging/sign_release.py release "$$VERSION" "$$NOTES"
 
 # Its own environment, without the research and test packages. $(CURDIR) because uv runs in backend/.
 server-bundle: export UV_PROJECT_ENVIRONMENT := $(CURDIR)/backend/.venv-package

@@ -128,6 +128,9 @@ doctors' opinions wait in the database until they can be sent, then are deleted 
 them to its hospital server, which sends them. Images wait there only after the team, the administrator and the doctor agreed:
 rebuilt from their pixels, with everything beside the breast painted black.
 
+**Updates** ([updates.md](updates.md)) come from the private GitHub releases, through temporary links that TALA Central gives to
+connected hospitals (`GET /api/v1/updates` there), or from a USB stick.
+
 **Databases.** The server on each computer uses SQLite: one file, nothing to run. The hospital server runs its own PostgreSQL
 (`api/hospital_database.py`), ready for several computers writing exams at once. Both use the same models and migrations. A
 copy is made just before a migration changes a database in use (`api/before_update.py`).

@@ -1,9 +1,10 @@
 import { revalidatePath } from "next/cache";
 import { ActionForm } from "@/components/action-form.tsx";
-import { Card, Field, Table } from "@/components/parts.tsx";
+import { Badge, Card, Field, Table } from "@/components/parts.tsx";
 import { answer, text, type Answer } from "@/lib/action.ts";
 import { releases } from "@/lib/db.ts";
 import { date } from "@/lib/format.ts";
+import { downloadsConfigured } from "@/lib/downloads.ts";
 import { announceRelease } from "@/lib/releases.ts";
 import { operator } from "@/lib/session.ts";
 
@@ -24,6 +25,11 @@ export default async function Page() {
     <>
       <h1>Versions</h1>
       <Card title="Annoncer une version" note="Les administrateurs des hôpitaux voient qu'elle existe. Rien n'est installé à leur place.">
+        <p>
+          {downloadsConfigured()
+            ? <><Badge kind="ok">Téléchargement activé</Badge> Les hôpitaux connectés téléchargent la version depuis GitHub, avec un lien privé.</>
+            : <><Badge kind="warn">Téléchargement désactivé</Badge> Il faudra une clé USB. Pour l'activer, ajoutez GITHUB_TOKEN : voir central/README.md.</>}
+        </p>
         <ActionForm action={announce} submit="Annoncer">
           <Field label="Version" name="version" placeholder="1.2.3" required />
           <label>Ce qui change, en une ou deux phrases<textarea name="notes" rows={3} maxLength={1000} /></label>
@@ -31,7 +37,7 @@ export default async function Page() {
         </ActionForm>
       </Card>
       <Card title="Annoncées">
-        <Table head={["Version", "Date", "Ce qui change", "Téléchargeable"]} empty="Aucune." rows={all.map((r) => ({ key: r._id, cells: [r._id, date(r.createdAt), r.notes, r.manifest ? "Oui" : "Non"] }))} />
+        <Table head={["Version", "Date", "Ce qui change", "Fichier signé"]} empty="Aucune." rows={all.map((r) => ({ key: r._id, cells: [r._id, date(r.createdAt), r.notes, r.manifest ? "Oui" : "Non"] }))} />
       </Card>
     </>
   );

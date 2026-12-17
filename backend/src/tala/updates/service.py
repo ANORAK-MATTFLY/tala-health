@@ -8,6 +8,7 @@ from __future__ import annotations
 import logging
 import sys
 import threading
+from collections.abc import Callable
 from pathlib import Path
 
 from django.conf import settings
@@ -24,6 +25,7 @@ RETRY_SECONDS = 5 * 60
 log = logging.getLogger("tala")
 _wake = threading.Event()
 _receiving = threading.Lock()
+_find_url: Callable[[str, str], str]  # set by `start`
 _problems: dict[str, str] = {}  # by system: why it is not here yet
 
 
@@ -130,13 +132,11 @@ def receive(system: str, source: store.Source | None = None) -> None:
 
 def fetch(system: str, manifest: Manifest, file: File, source: store.Source | None = None) -> None:
     """The long part of `receive`, which does not use the database."""
-    if source is None and not file.url:
-        _problems[system] = "Cette mise à jour n'est pas sur internet : il faut la clé USB de l'équipe TALA."
-        return
     if not _receiving.acquire(blocking=False):
         return  # already on it
     try:
-        store.receive(manifest, file, source or store.from_url(file))
+        # The link is asked for each time: it only works for a while.
+        store.receive(manifest, file, source or store.from_url(file.url or _find_url(manifest.version, system)))
         _problems.pop(system, None)
         log.info("Update %s received for %s", manifest.version, system)
     except CannotReceive as exc:
@@ -180,8 +180,12 @@ def import_from(folder: Path) -> tuple[Manifest, list[str]]:
     return manifest, copied
 
 
-def start() -> None:
-    """In the background, where updates come from the internet."""
+def start(find_url: Callable[[str, str], str]) -> None:
+    """In the background, where updates come from the internet. `find_url` gives the address of the installer of a
+    version for a system; it raises CannotReceive when there is none."""
+    global _find_url
+    _find_url = find_url
+
     def loop() -> None:
         while True:
             _wake.clear()

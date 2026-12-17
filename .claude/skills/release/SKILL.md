@@ -74,15 +74,13 @@ announced. Only a version already published on GitHub.
      `backend/config/update_key.txt`, and hospitals would refuse another one;
    - the version was tried on a real Windows PC ("History" in `docs/releasing.md`). If not, say it plainly before asking.
 2. **Write the notes**: one or two sentences in French, plain words, on what changes for a clinician. No jargon.
-3. **Ask for the address** where hospitals download the installers, or whether it is for a USB stick. It must start with `https://`
-   and not be public: the installers contain Mammo-CLIP.
-4. **Ask for confirmation**, showing the version, the notes and the address. Wait for the answer, even if the version was given:
-   the yes to publish on GitHub does not count for this.
-5. **Sign**: `make sign-release VERSION=X.Y.Z NOTES="..." URL=https://...` (without `URL` for a USB stick). It downloads about 1 GB,
-   checks it against GitHub and writes `client/build/releases/X.Y.Z/tala-X.Y.Z.talaupdate`.
-6. **Say what is left to the user**, in this order: put the installers at the address; check that one of them downloads from there;
-   then TALA Central > Versions, with the `.talaupdate` file. For a USB stick: copy the whole folder. Do not announce it for them.
-7. Remind them that v1.1.0 and older do not accept updates: those hospitals install this version by hand.
+3. **Ask for confirmation**, showing the version and the notes. Wait for the answer, even if the version was given: the yes to
+   publish on GitHub does not count for this.
+4. **Sign**: `make sign-release VERSION=X.Y.Z NOTES="..."`. It downloads about 1 GB, checks it against GitHub and writes
+   `client/build/releases/X.Y.Z/tala-X.Y.Z.talaupdate`.
+5. **Say what is left to the user**: announce it in TALA Central > Versions, with that file (the page says whether downloads are
+   on); or copy the whole folder to a USB stick. Do not announce it for them.
+6. Remind them that v1.1.0 and older do not accept updates: those hospitals install this version by hand.
 
 If it says that hospitals would refuse it, the key is not the right one: do not make another one, and do not change
 `update_key.txt`. Ask the user where the first one is.

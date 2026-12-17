@@ -21,7 +21,7 @@ from tala.api import hospital_link, hospital_server
 from tala.central import service as central
 from tala.central.models import Link
 from tala.updates import service, store
-from tala.updates.manifest import File, read
+from tala.updates.manifest import read
 from tala.updates.models import Update
 from tests.api.test_hospital_server import ADMINISTRATOR, DOCTOR, Server, create
 from tests.unit.test_update_files import CONTENT, PUBLIC, entry, signed
@@ -130,12 +130,12 @@ def test_a_download_from_the_internet_continues_after_a_cut(here, understands_ra
     threading.Thread(target=server.serve_forever, daemon=True).start()
     manifest = read(signed(), PUBLIC)
     file = manifest.files["windows"]
-    local = File(file.name, file.size, file.sha256, f"http://127.0.0.1:{server.server_port}/Setup.exe")
+    url = f"http://127.0.0.1:{server.server_port}/Setup.exe"
     try:
         with pytest.raises((OSError, ValueError)):
-            store.receive(manifest, local, store.from_url(local))
-        assert 0 < store.received(manifest, local) < file.size
-        assert store.receive(manifest, local, store.from_url(local)).read_bytes() == CONTENT
+            store.receive(manifest, file, store.from_url(url))
+        assert 0 < store.received(manifest, file) < file.size
+        assert store.receive(manifest, file, store.from_url(url)).read_bytes() == CONTENT
     finally:
         server.shutdown()
         server.server_close()
@@ -270,3 +270,29 @@ def test_a_published_version_is_fetched_checked_and_signed(tmp_path, monkeypatch
         sign_release.release(key, "1.2.0", folder, "Mieux", "")
     with pytest.raises(SystemExit, match="The key is not here"):
         sign_release.release(tmp_path / "absent", "1.2.0", folder, "Mieux", "")
+
+
+def test_the_address_comes_from_tala_central(here, monkeypatch):
+    """Asked again after a cut: a link only works for a while."""
+    answers, asked = [], []
+    monkeypatch.setattr(central.client, "call", lambda *a, **k: asked.append((a, k)) or answers.pop(0))
+    monkeypatch.setattr(service, "_find_url", central.update_url, raising=False)
+    cut = {"https://github/1": 3_000_000}
+    monkeypatch.setattr(store, "from_url", lambda url: lambda start: [CONTENT[start:cut.get(url)]])
+    service.announce(signed(files={"windows": entry(url="")}))
+    service.approve("Chef")
+
+    service.receive("windows")  # not connected to TALA Central
+    assert "clé USB" in service.state("windows")["problem"]
+    Link.objects.create(pk=1, address="https://central.tala.cd", key="cle")
+    for answer, problem in (((404, {"message": "Pas proposée."}), "Pas proposée."),
+                            ((500, None), "continuera tout seul"),
+                            ((200, {"url": "https://github/1"}), "continuera tout seul")):
+        answers.append(answer)
+        service.receive("windows")
+        assert problem in service.state("windows")["problem"]
+    answers.append((200, {"url": "https://github/2"}))
+    service.receive("windows")
+    assert service.state("windows")["ready"] is True
+    assert asked[0] == (("https://central.tala.cd", "GET", "/api/v1/updates"),
+                        {"key": "cle", "query": {"version": "9.1.0", "system": "windows"}})

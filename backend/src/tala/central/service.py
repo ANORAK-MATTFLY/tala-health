@@ -20,6 +20,7 @@ from tala.central import client, licence
 from tala.central.models import Link, Outgoing
 from tala.shared.config import version
 from tala.updates import service as updates
+from tala.updates.store import CannotReceive
 
 EVERY_SECONDS = 15 * 60
 BATCH = 100
@@ -106,6 +107,20 @@ def state() -> dict:
         "last_sync": link.last_sync.isoformat() if link.last_sync else None, "problem": link.problem,
         "waiting": Outgoing.objects.count(), "version": version(),
     }
+
+
+def update_url(version: str, system: str) -> str:
+    """A private link to the installer, which stops working within the hour."""
+    link = Link.get()
+    if not link.connected:
+        raise CannotReceive("Cet hôpital n'est pas connecté à TALA Central : il faut la clé USB de l'équipe TALA.")
+    code, body = client.call(link.address, "GET", "/api/v1/updates", key=link.key,
+                             query={"version": version, "system": system})
+    if code == 404:
+        raise CannotReceive((body or {}).get("message") or "TALA Central ne propose pas cette version.")
+    if code != 200:
+        raise ConnectionError(f"TALA Central answered {code}")
+    return body["url"]
 
 
 # --- What is sent
