@@ -53,8 +53,8 @@ requests that change its package). The real model's accuracy is not measured the
 6. **Try the Windows installer on a real PC**: install, create an account, analyse a DICOM. GitHub's check uses a clean
    machine, without a hospital's antivirus or old hardware.
 7. **Sign it** with `make sign-release`, and announce it to hospitals if they should get it: [updates.md](updates.md).
-8. **Add it to the [history](#history)**, in a pull request. Say whether the previous version can read its data, and make it
-   the version that the workflows go back to: `gh release download` in `hospital-server.yml` and `installers.yml`.
+8. **Add it to the [history](#history)**, in a pull request. Say whether the previous version can read its data, and
+   update the version that the workflows go back to: [going-back.md](going-back.md#for-developers).
 
 ## When it fails
 
@@ -89,6 +89,32 @@ Going back to the previous version: [going-back.md](going-back.md).
 
 Newest first. Added after each release is verified. Each says whether the previous version can read its data
 ([going-back.md](going-back.md)).
+
+### v1.2.0 (2026-12-17)
+
+Commit `630c114`, [release page](https://github.com/ANORAK-MATTFLY/tala-health/releases/tag/v1.2.0), built in 20 minutes.
+
+- Updates: an administrator allows them, and the computers receive them from the internet, the hospital server or a USB stick
+  ([updates.md](updates.md)). Nothing is installed without a person.
+- The model has its own versions, and a new one is allowed separately, with its evaluation. Two more files, `TALA-Health-Update.exe`
+  and `.dmg`, do not contain it: 182 and 324 MB instead of 497 and 648. This version brings model 1.0.0, the same as before: the
+  results do not change.
+- Compressed DICOMs can be read: JPEG Lossless and JPEG-LS.
+- New, optional: the connection to TALA Central, for licences, the figures of exams, doctors' opinions, and images when the team, the
+  administrator and the doctor agree.
+- The app says when the hospital server did not answer, and which of the two to update when their versions do not work together.
+- The data is copied just before an update converts it. Libraries with known vulnerabilities were updated.
+
+**v1.1.0 cannot receive it by itself**: install it by hand, with the full installer.
+
+Known limits: not signed, no demo cases. A rare damaged compressed DICOM can stop the analysis engine: the app offers to start it
+again. A computer without the internet or a hospital server cannot receive a new model. The connection to an analysis server is not
+encrypted. Analyses are logged on the computer where they are made.
+
+Tested on a real computer: not yet with these files, nor between two computers on a hospital's network. GitHub's checks passed on
+Windows and macOS. On a Mac, the packaged engine was also tried with a new model, and with one that could not be loaded.
+
+Going back: v1.1.0 can read its data. Checked on Windows, for the app and the hospital server.
 
 ### v1.1.0 (2026-12-16)
 
