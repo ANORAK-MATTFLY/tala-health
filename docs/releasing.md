@@ -50,7 +50,7 @@ requests that change its package). The real model's accuracy is not measured the
 5. **Check** that the release has its three files: `gh release view v1.2.3`.
 6. **Try the Windows installer on a real PC**: install, create an account, analyse a DICOM. GitHub's check uses a clean
    machine, without a hospital's antivirus or old hardware.
-7. **Sign it** and announce it to hospitals, if they should get it: [updates.md](updates.md).
+7. **Sign it** with `make sign-release`, and announce it to hospitals if they should get it: [updates.md](updates.md).
 8. **Add it to the [history](#history)**, in a pull request. Say whether the previous version can read its data, and make it
    the version that the workflows go back to: `gh release download` in `hospital-server.yml` and `installers.yml`.
 

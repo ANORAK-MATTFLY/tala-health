@@ -1,7 +1,7 @@
 ---
 name: release
-description: Get TALA Health's Windows and macOS installers from GitHub, or publish a new version (git tag + GitHub release). Use when the user asks for the installers, the .exe or .dmg, to release, publish, ship or tag a version, or why the "GitHub release" job was skipped.
-argument-hint: "[installers | 1.2.3]"
+description: Get TALA Health's Windows and macOS installers from GitHub, or publish a new version (git tag + GitHub release). Use when the user asks for the installers, the .exe or .dmg, to release, publish, ship or tag a version, to sign an update for the hospitals, or why the "GitHub release" job was skipped.
+argument-hint: "[installers | 1.2.3 | sign 1.2.3]"
 ---
 
 # Installers and releases
@@ -57,9 +57,35 @@ successful run, if its files have expired, or if the user needs newer commits: s
    Then open a pull request with it, from a new branch (see `CLAUDE.md`). It comes after the tag, so it is not part of that
    version; a change to docs alone does not start a build.
 
+8. **Offer to sign it** for the hospitals: next section. It is a separate decision, with its own yes.
+
 **If it fails**: `gh run view <databaseId> --log-failed`. For a passing problem (no machine, network), use
 `gh run rerun <databaseId> --failed`. If the code needs a fix, publish it as the next version. Never move or delete a
 pushed tag without asking.
+
+## Sign it for the hospitals
+
+`docs/updates.md` explains it. Signing is what makes every hospital accept a version: a mistake cannot be taken back once it is
+announced. Only a version already published on GitHub.
+
+1. **Check**:
+   - the key is on this computer: `ls ~/tala-update.key`. If not, only the person who keeps it can do this: stop and say so.
+     **Never read, print, copy, move or commit that file**, and never run the `key` command: the public key is already in
+     `backend/config/update_key.txt`, and hospitals would refuse another one;
+   - the version was tried on a real Windows PC ("History" in `docs/releasing.md`). If not, say it plainly before asking.
+2. **Write the notes**: one or two sentences in French, plain words, on what changes for a clinician. No jargon.
+3. **Ask for the address** where hospitals download the installers, or whether it is for a USB stick. It must start with `https://`
+   and not be public: the installers contain Mammo-CLIP.
+4. **Ask for confirmation**, showing the version, the notes and the address. Wait for the answer, even if the version was given:
+   the yes to publish on GitHub does not count for this.
+5. **Sign**: `make sign-release VERSION=X.Y.Z NOTES="..." URL=https://...` (without `URL` for a USB stick). It downloads about 1 GB,
+   checks it against GitHub and writes `client/build/releases/X.Y.Z/tala-X.Y.Z.talaupdate`.
+6. **Say what is left to the user**, in this order: put the installers at the address; check that one of them downloads from there;
+   then TALA Central > Versions, with the `.talaupdate` file. For a USB stick: copy the whole folder. Do not announce it for them.
+7. Remind them that v1.1.0 and older do not accept updates: those hospitals install this version by hand.
+
+If it says that hospitals would refuse it, the key is not the right one: do not make another one, and do not change
+`update_key.txt`. Ask the user where the first one is.
 
 ## Always remind the user, in a line or two
 

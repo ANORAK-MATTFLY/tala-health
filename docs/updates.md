@@ -21,25 +21,29 @@ cd backend
 uv run python ../packaging/sign_release.py key ~/tala-update.key
 ```
 
-- Commit `backend/config/update_key.txt`, the public part. **Only the versions built after that accept updates.**
+- Commit `backend/config/update_key.txt`, the public part. **Only the versions built after that accept
+  updates**: v1.1.0 and older must be updated by hand.
 - **Keep `~/tala-update.key` off GitHub, off servers, and away from hospitals**, with a copy on a USB stick in a safe. If it is lost,
   hospitals must be updated by hand once, with a version that knows a new key. If it is stolen, someone else can send them updates.
 - Decide who keeps it, and who may say yes to a release.
 
 ## For each release
 
-1. Publish it ([releasing.md](releasing.md)), then download its three installers into one folder.
-2. Put the installers where hospitals can download them over HTTPS. **They contain Mammo-CLIP**: not a public address, and not before
-   its authors agree ([licences.md](licences.md)). The place must let a download continue after a cut (HTTP `Range`), as most storage
-   services do. GitHub's releases do not work: the repository is private.
-3. Sign:
+The quickest way is to ask Claude Code to publish the version (`/release`): it does this, and asks before signing.
+
+1. Publish it ([releasing.md](releasing.md)).
+2. On the computer that has the key:
    ```bash
-   cd backend
-   uv run python ../packaging/sign_release.py sign ~/tala-update.key 1.2.0 ../installers "What changes" --url https://files.example.org/1.2.0
+   make sign-release VERSION=1.2.0 NOTES="Ce qui change, en français : les hôpitaux le lisent" URL=https://files.example.org/1.2.0
    ```
+   It downloads the three installers from GitHub, checks that they are the ones GitHub built, and writes `tala-1.2.0.talaupdate` next
+   to them, in `client/build/releases/1.2.0`.
+3. Put the installers at that address. **They contain Mammo-CLIP**: not a public address, and not before its authors agree
+   ([licences.md](licences.md)). The place must use HTTPS and let a download continue after a cut (HTTP `Range`), as most storage
+   services do. GitHub's releases do not work: the repository is private.
 4. In TALA Central, Versions: announce it, with the `.talaupdate` file. Without the file, hospitals only learn that the version exists.
 
-**Without internet**: copy the installers and the `.talaupdate` file to the same folder of a USB stick (`--url` is then optional).
+**Without internet**: leave `URL` out, skip 3 and 4, and copy that whole folder to a USB stick.
 
 ## At the hospital
 

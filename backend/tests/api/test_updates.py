@@ -1,12 +1,17 @@
 """Updates: on a computer alone, and on one connected to a hospital server, which is real."""
+import base64
+import hashlib
+import json
 import os
 import re
+import sys
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import pytest
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from django.core.cache import cache
 from django.test import Client
 
@@ -20,6 +25,9 @@ from tala.updates.manifest import File, read
 from tala.updates.models import Update
 from tests.api.test_hospital_server import ADMINISTRATOR, DOCTOR, Server, create
 from tests.unit.test_update_files import CONTENT, PUBLIC, entry, signed
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "packaging"))
+import sign_release  # noqa: E402
 
 FILES = {"windows": entry(), "server": entry(b"serveur" * 1000, "Server.exe")}
 
@@ -204,11 +212,6 @@ def test_a_computer_does_not_trust_its_hospital_server(here, monkeypatch, settin
 
 
 def test_the_signing_tool_makes_what_hospitals_accept(tmp_path, monkeypatch, settings_override):
-    import sys
-
-    sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "packaging"))
-    import sign_release
-
     public = tmp_path / "update_key.txt"
     public.touch()
     monkeypatch.setattr(sign_release, "PUBLIC_KEY", public)
@@ -219,7 +222,51 @@ def test_the_signing_tool_makes_what_hospitals_accept(tmp_path, monkeypatch, set
     assert key.read_text().strip() not in public.read_text()
     with pytest.raises(SystemExit, match="do not replace"):
         sign_release.make_key(tmp_path / "other.key")
+
+    other = tmp_path / "other.key"
+    other.write_text(base64.b64encode(Ed25519PrivateKey.generate().private_bytes_raw()).decode())
+    with pytest.raises(SystemExit, match="Hospitals would refuse"):
+        sign_release.sign(other, "1.2.0", folder, "", "")
     made = sign_release.sign(key, "1.2.0", folder, "Plus rapide", "https://files.example.org/1.2.0/")
     manifest = read(made.read_text(), public.read_text().strip())
     assert list(manifest.files) == ["windows"]
     assert manifest.files["windows"].url == "https://files.example.org/1.2.0/TALA-Health-Setup.exe"
+
+
+def test_a_published_version_is_fetched_checked_and_signed(tmp_path, monkeypatch, capsys):
+    public, key, folder = tmp_path / "update_key.txt", tmp_path / "tala.key", tmp_path / "1.2.0"
+    public.touch()
+    monkeypatch.setattr(sign_release, "PUBLIC_KEY", public)
+    sign_release.make_key(key)
+    built = {name: name.encode() * 100 for name in sign_release.INSTALLERS.values()}
+    published, served, downloads = dict(built), dict(built), []
+
+    def github(*args):
+        if args[1] == "view":
+            return json.dumps({"isDraft": False, "assets": [
+                {"name": n, "size": len(c), "digest": f"sha256:{hashlib.sha256(c).hexdigest()}"}
+                for n, c in published.items()]})
+        name = args[args.index("--pattern") + 1]
+        downloads.append(name)
+        (folder / name).write_bytes(served[name])
+        return ""
+
+    monkeypatch.setattr(sign_release, "github", github)
+    served["TALA-Health.dmg"] = b"cut"
+    with pytest.raises(SystemExit, match="not the file that GitHub built"):
+        sign_release.release(key, "1.2.0", folder, "Mieux", "")
+    assert not list(folder.glob("*.talaupdate"))
+
+    served["TALA-Health.dmg"] = built["TALA-Health.dmg"]
+    downloads.clear()
+    sign_release.release(key, "1.2.0", folder, "Mieux", "")
+    assert downloads == ["TALA-Health.dmg", "TALA-Health-Server-Setup.exe"]  # not again what is already right
+    manifest = read((folder / "tala-1.2.0.talaupdate").read_text(), public.read_text().strip())
+    assert set(manifest.files) == {"windows", "macos", "server"}
+    assert "USB stick" in capsys.readouterr().out
+
+    del published["TALA-Health.dmg"]
+    with pytest.raises(SystemExit, match="missing TALA-Health.dmg"):
+        sign_release.release(key, "1.2.0", folder, "Mieux", "")
+    with pytest.raises(SystemExit, match="The key is not here"):
+        sign_release.release(tmp_path / "absent", "1.2.0", folder, "Mieux", "")
