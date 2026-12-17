@@ -122,7 +122,7 @@ def run(folder: Path, port: int) -> None:
         threading.Thread(target=_watch, args=(folder, postgres_port), daemon=True).start()
         central.start(status=lambda: _status(folder))
         updates.need("server")
-        updates.start()
+        updates.start(central.update_url)
         threading.Thread(target=_back_up_daily, args=(folder, postgres_port), daemon=True).start()
         certificate = folder / CERTIFICATE
         uvicorn.run(get_asgi_application(), host="0.0.0.0", port=port, lifespan="off", ssl_certfile=certificate,

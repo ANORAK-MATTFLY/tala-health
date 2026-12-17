@@ -223,7 +223,7 @@ test("images need an agreement, are encrypted, reviewed, and can be withdrawn", 
 
 test("a signed release reaches the hospitals as it is", async () => {
   const { caller } = await connected();
-  const signed = `TALAU1.${Buffer.from(JSON.stringify({ version: "1.2.0" })).toString("base64url")}.c2lnbmF0dXJl`;
+  const signed = `TALAU1.${Buffer.from(JSON.stringify({ version: "1.2.0", files: {} })).toString("base64url")}.c2lnbmF0dXJl`;
   await assert.rejects(announceRelease("1.2", "", "", "Chef"), refused(/1\.2\.3/));
   for (const wrong of ["TALA1.a.b", "x", signed.replace("TALAU1", "TALAU2")]) {
     await assert.rejects(announceRelease("1.2.0", "", wrong, "Chef"), refused(/signée/));

@@ -220,7 +220,7 @@ def _serve(ready_file: Path, programs: list[subprocess.Popen]) -> None:
         central.start(relay=hospital_link.relay)
     else:
         central.start(status=lambda: {"accounts": Account.objects.filter(is_active=True).count()})
-        updates.start()
+        updates.start(central.update_url)
     _stop_if_one_stops(programs)
     setup_needed = not settings.HOSPITAL_SERVER and not Account.objects.exists()
     with socket.socket() as sock:

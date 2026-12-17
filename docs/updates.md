@@ -34,16 +34,20 @@ The quickest way is to ask Claude Code to publish the version (`/release`): it d
 1. Publish it ([releasing.md](releasing.md)).
 2. On the computer that has the key:
    ```bash
-   make sign-release VERSION=1.2.0 NOTES="Ce qui change, en français : les hôpitaux le lisent" URL=https://files.example.org/1.2.0
+   make sign-release VERSION=1.2.0 NOTES="Ce qui change, en français : les hôpitaux le lisent"
    ```
    It downloads the three installers from GitHub, checks that they are the ones GitHub built, and writes `tala-1.2.0.talaupdate` next
    to them, in `client/build/releases/1.2.0`.
-3. Put the installers at that address. **They contain Mammo-CLIP**: not a public address, and not before its authors agree
-   ([licences.md](licences.md)). The place must use HTTPS and let a download continue after a cut (HTTP `Range`), as most storage
-   services do. GitHub's releases do not work: the repository is private.
-4. In TALA Central, Versions: announce it, with the `.talaupdate` file. Without the file, hospitals only learn that the version exists.
+3. In TALA Central, Versions: announce it, with that file. TALA Central checks that GitHub has the files that were signed. Without
+   the file, hospitals only learn that the version exists. **The installers contain Mammo-CLIP**: not before its authors agree
+   ([licences.md](licences.md)).
 
-**Without internet**: leave `URL` out, skip 3 and 4, and copy that whole folder to a USB stick.
+**Without internet**: copy that whole folder to a USB stick instead of 3.
+
+**Where hospitals download from.** The private GitHub release. The hospital server asks TALA Central, which only answers a connected
+hospital, for an announced version. It gives a link made by GitHub that stops working within the hour; after a long cut, the
+server asks for another one and continues. Nothing is public, and nothing is copied. TALA Central needs a key that can read that
+repository: [central/README.md](../central/README.md).
 
 ## At the hospital
 

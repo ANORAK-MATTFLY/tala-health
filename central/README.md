@@ -39,6 +39,11 @@ The first login asks to add the account to an authenticator app, then to choose 
 
 **New versions** are announced in Versions, with their signed file: [docs/updates.md](../docs/updates.md).
 
+To let hospitals download them, give TALA Central a key to the private GitHub releases. On GitHub: Settings > Developer settings >
+Fine-grained tokens, with access to **only this repository** and the permission **Contents: Read-only**. Put it in `GITHUB_TOKEN`
+and restart. It ends after a year at most: make a new one before, or hospitals can no longer download. The same key can read the
+source code, so treat it as a password. (`GITHUB_REPOSITORY` names another repository, if the releases move.)
+
 **Licences** are signed here and checked there without internet. An expired one shows a warning and never stops an analysis.
 Without internet, download the file here and load it in the app (same screen). That works once the hospital has connected, or if
 its package knows the key: `TALA_LICENCE_PUBLIC_KEY`, shown by `pnpm licence-key`.

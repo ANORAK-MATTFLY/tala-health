@@ -5,6 +5,7 @@ import { MongoMemoryServer } from "mongodb-memory-server";
 const server = await MongoMemoryServer.create();
 process.env.MONGODB_URL = server.getUri("test");
 delete process.env.SMTP_URL; // a test never writes to anyone
+delete process.env.GITHUB_TOKEN;
 process.env.SECRET_KEY = randomBytes(32).toString("base64");
 process.env.LICENCE_PRIVATE_KEY = generateKeyPairSync("ed25519").privateKey.export({ format: "der", type: "pkcs8" }).toString("base64");
 

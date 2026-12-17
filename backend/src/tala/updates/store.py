@@ -77,13 +77,13 @@ def receive(manifest: Manifest, file: File, source: Source) -> Path:
     return target
 
 
-def from_url(file: File) -> Source:
+def from_url(url: str) -> Source:
     def read(start: int) -> Iterator[bytes]:
         import certifi  # the packaged server finds no certificates on macOS
 
         context = ssl.create_default_context(cafile=certifi.where())
         context.load_default_certs()
-        request = urllib.request.Request(file.url, headers={"Range": f"bytes={start}-"} if start else {})
+        request = urllib.request.Request(url, headers={"Range": f"bytes={start}-"} if start else {})
         with urllib.request.urlopen(request, timeout=60, context=context) as response:
             if start and response.status != 206:  # this server always starts from the beginning: leave out what we have
                 while start > 0:
