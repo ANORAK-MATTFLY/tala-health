@@ -22,18 +22,22 @@ releases.
 
 | You | It builds and checks the installers, then |
 |---|---|
-| Push to `master` a change to the app, the server, `packaging/`, `scripts/` or the workflow | keeps them 30 days on the run's page. **"GitHub release" is skipped: this is normal** |
-| Start it by hand (Actions > Installers > Run workflow) | same |
-| Push a tag `vX.Y.Z` | attaches them to a GitHub release, kept until someone deletes it |
+| Start it by hand (Actions > Installers > Run workflow), for Windows, and macOS if asked | keeps them 30 days on the run's page. **"GitHub release" is skipped: this is normal** |
+| Push a tag `vX.Y.Z` | attaches them all to a GitHub release, kept until someone deletes it |
+
+**A merge to `master` builds nothing**, to save money: GitHub bills a Windows minute as 2 and a macOS minute as 10, so a full
+build costs about 100 minutes of the monthly allowance. So a problem that only exists on Windows is found later: start a Windows
+build by hand after a risky change, such as new libraries or a change to `packaging/`. On a Mac, `make client-dmg` is free.
 
 The checks: the automated tests pass; the packaged server analyses a test image, on each system; the installed app starts its
 server, which stops with it; the hospital server installs, restarts, updates and uninstalls (this check also runs in pull
-requests). The real model's accuracy is not measured there (`make test-model` and
+requests that change its package). The real model's accuracy is not measured there (`make test-model` and
 [research/README.md](../research/README.md), on a computer that has the data).
 
 ## Publish a version
 
-1. **`master` is ready**: everything is committed and pushed, and the latest Installers run succeeded.
+1. **`master` is ready**: everything is committed and pushed, and a Windows build succeeded since the last risky change
+   (above): a problem found after the tag uses up the version number.
 2. **Choose the number** `X.Y.Z`: raise Z for fixes, Y for new features, X when hospitals must do something to update. The
    tag sets the installers' version; `client/pubspec.yaml` only sets the version of those built without a tag.
    If a computer and a hospital server of the previous version would not understand each other, change the link's number:
