@@ -25,6 +25,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
   List<ExamSummary> _exams = [];
   int? _next = 0;
   String? _problem;
+  String? _onlyHere;
   bool _loading = false;
   int _asked = 0; // only the answer to the last search counts
 
@@ -49,6 +50,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
     setState(() {
       _loading = true;
       _problem = null;
+      _onlyHere = null;
       if (again) {
         _exams = [];
         _next = 0;
@@ -60,6 +62,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
       setState(() {
         _exams = [..._exams, ...page.exams];
         _next = page.next;
+        _onlyHere = page.onlyHere;
       });
     } on TalaApiException catch (e) {
       if (mounted && asked == _asked) setState(() => _problem = e.message);
@@ -92,7 +95,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
       builder: (context) => AlertDialog(
         title: Text('Supprimer les examens faits avant le ${frenchDate(day.toIso8601String())} ?'),
         content: const Text(
-          'Ils sont supprimés de cet ordinateur et de ses copies. Ce ne peut pas être annulé. '
+          "Ils sont supprimés partout : sur les ordinateurs, le serveur de l'hôpital et leurs sauvegardes. Ce ne peut pas être annulé. "
           "Les images restent dans l'archive de l'hôpital.",
         ),
         actions: [
@@ -144,10 +147,11 @@ class _HistoryScreenState extends State<HistoryScreen> {
               ),
               const SizedBox(height: 6),
               Text(
-                "Les examens faits sur cet ordinateur. Les images restent dans l'archive de l'hôpital.",
+                "Les images ne sont pas gardées : elles restent dans l'archive de l'hôpital.",
                 style: TextStyle(fontSize: 13, color: c.text2),
               ),
               const SizedBox(height: 12),
+              if (_onlyHere != null) Text(_onlyHere!, style: TextStyle(color: c.warnInk)),
               if (_problem != null) Text(_problem!, style: TextStyle(color: c.errInk)),
               if (!_loading && _problem == null && _exams.isEmpty)
                 Text(_words.text.trim().isEmpty ? 'Aucun examen pour le moment.' : 'Aucun examen ne correspond.'),

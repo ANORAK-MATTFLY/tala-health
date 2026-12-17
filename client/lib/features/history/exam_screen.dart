@@ -59,7 +59,9 @@ class _ExamScreenState extends State<ExamScreen> {
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Supprimer cet examen ?'),
-        content: const Text('Il est supprimé de cet ordinateur et de ses copies. Ce ne peut pas être annulé.'),
+        content: const Text(
+          "Il est supprimé partout : sur les ordinateurs, le serveur de l'hôpital et leurs sauvegardes. Ce ne peut pas être annulé.",
+        ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context), child: const Text('Annuler')),
           FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Supprimer')),

@@ -10,6 +10,7 @@ from tala.api.container import UseCases
 from tala.breast.application.analyze import AnalyzeMammograms, RunDemoCase
 from tala.central.models import Link, Outgoing
 from tala.exams import protection
+from tala.exams import service as exams
 from tala.exams.models import Exam, ResultsNeverChange
 from tests.fakes import FakeCatalog, FakeDecoder, FakeDetector, policy
 
@@ -122,3 +123,15 @@ def test_without_its_key_the_history_says_so_and_analyses_still_work(clients, se
     refused = doctor.get("/api/breast/exams")
     assert refused.status_code == 503 and "Rien n'a été effacé" in refused.json()["detail"]["message"]
     assert Exam.objects.count() == 1
+
+
+def test_an_exam_deleted_for_good_is_not_taken_back_from_a_computer(clients, settings_override):
+    doctor, chef = clients
+    exam = analyse(doctor, "L1#12.dcm")["exam"]
+    sent = exams.as_sent(Exam.objects.get(), exams._box())
+    assert chef.delete(f"/api/breast/exams/{exam}").status_code == 204
+    settings_override(IS_HOSPITAL_SERVER=True)
+    exams.received([sent], "192.168.1.20")  # a computer that had not heard of the deletion yet
+    assert not Exam.objects.exists()
+    assert exams.forgotten_after(0) == [{"id": exams.forgotten_after(0)[0]["id"], "exam": exam}]
+

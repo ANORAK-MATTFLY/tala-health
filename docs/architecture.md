@@ -13,7 +13,7 @@ tala-health/
 │   │   │   ├── application/     Use cases: AnalyzeMammograms, RunDemoCase
 │   │   │   └── infrastructure/  Adapters: Mammo-CLIP detector, DICOM/PNG decoder, demo cases, model card
 │   │   ├── accounts/        Accounts, roles, login sessions and access log: a plain Django app; its rules are in service.py
-│   │   ├── exams/           The history of exams on a computer, with the patient's details encrypted (protection.py)
+│   │   ├── exams/           The history of exams, with the patient's details encrypted (protection.py), shared through the hospital server
 │   │   ├── central/         The hospital's side of TALA Central: what waits to be sent, licences
 │   │   ├── updates/         New versions: signature, download in pieces, sharing with the hospital's computers
 │   │   ├── hospital_link/   From a computer to its hospital server: logins, and whether their versions agree
@@ -116,7 +116,7 @@ administrators answer 403 to the others.
 | `GET /api/breast/demo-cases` | List the confirmed demo cases |
 | `GET /api/breast/exams` | The history, newest first, 50 at a time: `q` (words of the patient's name or number), `from` (the `next` of the page before) |
 | `GET`, `PATCH /api/breast/exams/{id}` | Open an exam as it was given; complete or correct `patient` (`name`, `number`, `birth_date`). Both are logged. The result never changes |
-| `DELETE /api/breast/exams/{id}`, `POST /api/breast/exams/deletion` | Administrators: delete one exam, or all analysed `before` a day, also from the copies made before updates. Logged |
+| `DELETE /api/breast/exams/{id}`, `POST /api/breast/exams/deletion` | Administrators: delete one exam, or all analysed `before` a day, also from the copies made before updates. Logged. On a computer connected to a hospital server, it needs the server |
 | `POST /api/breast/demo-cases/{id}/analyses` | Analyse one demo case; the response includes the biopsy result |
 | `GET /api/health` | Liveness. The hospital server adds `"server": "hospital"` |
 
@@ -136,6 +136,7 @@ other, login carries a `warning` that says which one to update. It also has one 
 | `POST /api/updates/preparation`, `/installer` | On a computer: bring the installer from the hospital server; then where it is, checked |
 | `GET /api/updates/piece` | Hospital server only: a part of an installer, for a computer |
 | `POST /api/central/items` | Hospital server only: what its computers have for TALA Central |
+| `POST /api/breast/exams/incoming`, `GET /api/breast/exams/deleted?after=` | Hospital server only: a computer gives its exams, and follows the deletions (`hospital_link/exams.py`) |
 
 **TALA Central** ([central/README.md](../central/README.md)) is optional. Once connected, the figures of each analysis and the
 doctors' opinions wait in the database until they can be sent, then are deleted (`tala/central/service.py`). A computer gives

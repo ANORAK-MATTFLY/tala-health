@@ -1,7 +1,7 @@
-"""What the hospital server answers: accounts only, no analysis."""
+"""What the hospital server answers: accounts, and the history of the hospital's exams. No analysis."""
 from django.urls import path
 
-from tala.api import central_views, errors, update_views, views
+from tala.api import central_views, errors, exam_views, update_views, views
 
 urlpatterns = [
     path("api/health", views.Health.as_view()),
@@ -16,6 +16,11 @@ urlpatterns = [
     path("api/updates/approval", update_views.Approval.as_view()),
     path("api/updates/piece", update_views.UpdatePiece.as_view()),
     path("api/central/items", central_views.CentralItems.as_view()),
+    path("api/breast/exams", exam_views.Exams.as_view()),
+    path("api/breast/exams/deletion", exam_views.Deletion.as_view()),
+    path("api/breast/exams/incoming", exam_views.Incoming.as_view()),
+    path("api/breast/exams/deleted", exam_views.Deleted.as_view()),
+    path("api/breast/exams/<str:exam_id>", exam_views.ExamDetail.as_view()),
 ]
 
 handler400 = errors.bad_request

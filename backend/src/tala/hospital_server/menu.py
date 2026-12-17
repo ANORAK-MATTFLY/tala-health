@@ -171,6 +171,9 @@ def show_backups(folder: Path) -> None:
         print("ATTENTION : aucune copie sur un autre disque. Si cet ordinateur tombe en panne, tout est perdu.")
     if state.get("problem"):
         print(f"ATTENTION : {state['problem']}")
+    if state.get("to_clean"):
+        print(f"ATTENTION : {state['to_clean']} sauvegardes ou dossiers contiennent encore des examens supprimés. "
+              "Branchez le disque des copies : ils seront nettoyés à la prochaine sauvegarde.")
 
 
 def backup_settings(folder: Path, postgres_port: int) -> None:

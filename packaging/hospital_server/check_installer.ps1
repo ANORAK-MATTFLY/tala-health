@@ -40,6 +40,24 @@ function Use-Menu([string[]]$Answers) {
     $shown
 }
 
+# A request to the server, as a computer makes it.
+function Invoke-Server([string]$Method, [string]$Path, $Body, [string]$Token) {
+    $headers = if ($Token) { @{ Authorization = "Bearer $Token" } } else { @{} }
+    $json = if ($null -ne $Body) { ConvertTo-Json -InputObject $Body -Depth 8 } else { $null }
+    Invoke-RestMethod "https://127.0.0.1:8443$Path" -Method $Method -Body $json -ContentType "application/json; charset=utf-8" `
+        -Headers $headers -SkipCertificateCheck -TimeoutSec 60
+}
+
+# The exam given by a computer is found again, with its patient: the history's key works on this Windows.
+function Assert-History([string]$When) {
+    $token = (Invoke-Server POST /api/auth/login @{ name = "Chef"; password = "4826" }).token
+    $found = Invoke-Server GET "/api/breast/exams?q=WIN-4242" $null $token
+    if ($found.exams.Count -ne 1 -or $found.exams[0].patient.name -ne "Essai Windows") {
+        throw "${When}: the history does not have the exam: $($found | ConvertTo-Json -Depth 6)"
+    }
+    Write-Host "${When}: the history has the exam"
+}
+
 function Find-In([string]$Shown, [string]$Pattern) {
     if ($Shown -notmatch $Pattern) { throw "No '$Pattern' in: $Shown" }
     $Matches[1]
@@ -93,6 +111,17 @@ $shown = Use-Menu "2", "Chef", "4826", "4826", "2"
 $code = Find-In $shown "Code +: (\S{19})"
 Write-Host "Account created"
 
+$token = (Invoke-Server POST /api/auth/login @{ name = "Chef"; password = "4826" }).token
+$exam = @{
+    id = "a1" * 16; at = (Get-Date).ToString("o"); analysed_by = "Chef"; model = "test"; model_version = "1.0.0"
+    threshold = 0.42; app_version = "1.0.0"; summary = @(@{ side = "L"; outcome = "no_sign" })
+    result = @{ breasts = @(); views = @(); problems = @(); evaluation = @{ threshold = 0.42 } }
+    patient = @{ name = "Essai Windows"; number = "WIN-4242"; birth_date = ""; study_date = ""; accession_number = ""; study_uid = "" }
+}
+Invoke-Server POST /api/breast/exams/incoming @(, $exam) $token | Out-Null
+Assert-History "Given by a computer"
+if (-not ((Get-Content "$data\exams.key" -Raw) -like "DPAPI1:*")) { throw "The history's key is not protected by Windows" }
+
 Stop-Process -Id $process.ProcessId -Force
 Start-Sleep -Seconds 2
 Wait-Server 180
@@ -110,6 +139,7 @@ Find-In (Use-Menu "8", $copy.FullName, $backupCode, "OUI") "(Sauvegarde restaur)
 Start-Sleep -Seconds 10  # it stops by itself to use what was restored
 Wait-Server 180
 Write-Host "Backup restored, and started again"
+Assert-History "After the restore"
 
 # Without a backup, the update must stop and leave everything as it was.
 Disable-ScheduledTask $name | Out-Null

@@ -19,6 +19,7 @@ from django.core.management import call_command
 import tala.api.hospital_server_urls  # noqa: F401  (Django would load it during the first login: too slow)
 from tala.accounts.models import Account
 from tala.central import service as central
+from tala.exams import service as exams
 from tala.hospital_server import backup, database
 from tala.hospital_server.identity import CERTIFICATE
 from tala.shared.background import Background
@@ -37,6 +38,7 @@ def serve(folder: Path, port: int, postgres_port: int) -> None:
     central.start(status=lambda: _status(folder))
     updates.need("server")
     updates.start(central.update_url)
+    exams.after_deletion.append(lambda ids: threading.Thread(target=backup.forget, args=(folder, ids)).start())
     Background(BACKUP_CHECK_SECONDS, "The backup failed").start(lambda: _back_up_when_due(folder, postgres_port))
     certificate = folder / CERTIFICATE
     uvicorn.run(get_asgi_application(), host="0.0.0.0", port=port, lifespan="off", ssl_certfile=certificate,
@@ -54,6 +56,8 @@ def _back_up_before_update(folder: Path, postgres_port: int) -> None:
 def _back_up_when_due(folder: Path, postgres_port: int) -> None:
     if backup.due(folder):
         log.info("Backed up to %s", backup.create(folder, postgres_port).name)
+    if backup.state(folder).get("to_clean"):
+        backup.clean(folder)  # a copy folder that could not be reached
 
 
 def _status(folder: Path) -> dict:

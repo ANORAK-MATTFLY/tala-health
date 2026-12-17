@@ -2,6 +2,9 @@
 
 They can be read only with the backup code, which the administrator writes down: without it, a lost server cannot be
 restored. Copies on another disk are made when the administrator has chosen a folder for them.
+
+The history of exams (tala.exams) is in its own part of each backup, with its key: an exam deleted for good is removed
+from every backup that can be reached (`forget`), and again from any backup that is restored.
 """
 from __future__ import annotations
 
@@ -10,6 +13,7 @@ import contextlib
 import hashlib
 import io
 import json
+import os
 import re
 import secrets
 import shutil
@@ -22,7 +26,13 @@ from tala.hospital_server.database import DATABASE, USER, execute, write_private
 from tala.hospital_server.identity import CERTIFICATE
 
 CODE_FILE = "backup.code"
-STATE_FILE = "backup.json"  # {"copy_to": folder, "problem": the last one}
+# {"copy_to": folder, "problem": the last one, "to_clean": copies still holding deleted exams}
+STATE_FILE = "backup.json"
+EXAMS_KEY = "exams.key"  # of the history, protected for this computer
+FORGOTTEN_FILE = "deleted-exams.txt"  # references of the exams deleted for good; a restore never replaces it
+EXAMS = "exams.jsonl"  # the history, in a backup
+COLUMNS = ("id", "at", "analysed_by", "computer", "model", "model_version", "threshold", "app_version", "summary",
+           "sealed_result", "sealed_patient", "on_server")
 SUFFIX = ".talabackup"
 EVERY = timedelta(days=1)
 KEPT = 30
@@ -91,15 +101,21 @@ def late(folder: Path) -> bool:
 
 
 def create(folder: Path, port: int, label: str = "") -> Path:
-    dump = execute("pg_dump", "--format", "custom", "--no-owner", "--host", "127.0.0.1", "--port", str(port),
-                   "--username", USER, DATABASE, env={"PGPASSWORD": database.password(folder)},
-                   capture_output=True)
+    # The exams apart, so that one can be removed later without restoring the whole database.
+    dump = execute("pg_dump", "--format", "custom", "--no-owner", "--exclude-table-data", "exams_exam", "--host",
+                   "127.0.0.1", "--port", str(port), "--username", USER, DATABASE,
+                   env={"PGPASSWORD": database.password(folder)}, capture_output=True)
     if dump.returncode != 0:
         raise BackupProblem(f"La sauvegarde a échoué : {dump.stderr.decode(errors='replace').strip()}")
     content = io.BytesIO()
     with zipfile.ZipFile(content, "w") as archive:
         archive.writestr("database", dump.stdout)
         archive.writestr(CERTIFICATE, (folder / CERTIFICATE).read_bytes())
+        archive.writestr(EXAMS, _exams(folder, port))
+        if (folder / EXAMS_KEY).exists():
+            from tala.exams import protection
+
+            archive.writestr(EXAMS_KEY, protection.read_key(folder / EXAMS_KEY))
     backups = folder / "backups"
     backups.mkdir(exist_ok=True, mode=0o700)
     file = backups / f"tala-{datetime.now():%Y-%m-%d-%H%M%S}{f'-{label}' if label else ''}{SUFFIX}"
@@ -134,6 +150,9 @@ def restore(folder: Path, port: int, file: Path, backup_code: str) -> None:
     try:
         with zipfile.ZipFile(io.BytesIO(_cipher(backup_code).decrypt(file.read_bytes()))) as archive:
             dump, certificate = archive.read("database"), archive.read(CERTIFICATE).decode("ascii")
+            names = archive.namelist()  # older backups have no history
+            history = archive.read(EXAMS) if EXAMS in names else b""
+            key = archive.read(EXAMS_KEY) if EXAMS_KEY in names else None
     except OSError as exc:
         raise BackupProblem(f"Ce fichier ne peut pas être lu : {exc.strerror or exc}") from exc
     except (InvalidToken, zipfile.BadZipFile, KeyError) as exc:
@@ -152,10 +171,110 @@ def restore(folder: Path, port: int, file: Path, backup_code: str) -> None:
             if done.returncode != 0:
                 connection.execute(f"DROP DATABASE {incoming}")
                 raise BackupProblem(f"La restauration a échoué : {done.stderr.decode(errors='replace').strip()}")
+            _put_back(folder, port, incoming, history)
             connection.execute(f"DROP DATABASE {DATABASE} WITH (FORCE)")
             connection.execute(f"ALTER DATABASE {incoming} RENAME TO {DATABASE}")
     finally:
         dump_file.unlink(missing_ok=True)
+    if key is not None:
+        from tala.exams import protection
+
+        protection.write_key(folder / EXAMS_KEY, key, machine=True)
     write_private(folder / CODE_FILE, re.sub(r"[^A-Z0-9]", "", backup_code.upper()))
     # Last: the server sees that it was written, even if it is the same, and starts again to convert an older database.
     write_private(folder / CERTIFICATE, certificate)
+
+
+# --- The history of exams
+
+def _exams(folder: Path, port: int) -> bytes:
+    """One exam per line. b"" before the history existed."""
+    with database.connect(folder, port) as connection:
+        if connection.execute("SELECT to_regclass('exams_exam')").fetchone()[0] is None:
+            return b""
+        rows = connection.execute(f"SELECT {', '.join(COLUMNS)} FROM exams_exam").fetchall()
+    lines = []
+    for row in rows:
+        values = dict(zip(COLUMNS, row, strict=True))
+        values["at"] = values["at"].isoformat()
+        for name in ("sealed_result", "sealed_patient"):
+            values[name] = base64.b64encode(bytes(values[name])).decode()
+        lines.append(json.dumps(values))
+    return "\n".join(lines).encode()
+
+
+def _put_back(folder: Path, port: int, restored: str, history: bytes) -> None:
+    """Into the database being restored: its exams, without those deleted since."""
+    forgotten = _forgotten(folder)
+    with database.connect(folder, port, restored) as connection:
+        if connection.execute("SELECT to_regclass('exams_exam')").fetchone()[0] is None:
+            return
+        for line in filter(None, history.decode().split("\n")):
+            values = json.loads(line)
+            if values["id"] in forgotten:
+                continue
+            for name in ("sealed_result", "sealed_patient"):
+                values[name] = base64.b64decode(values[name])
+            values["summary"] = json.dumps(values["summary"])
+            connection.execute(f"INSERT INTO exams_exam ({', '.join(COLUMNS)}) VALUES "
+                               f"({', '.join(['%s'] * len(COLUMNS))})", [values[c] for c in COLUMNS])
+        connection.execute("INSERT INTO exams_forgotten (exam, at) SELECT unnest(%s::text[]), now() "
+                           "ON CONFLICT (exam) DO NOTHING", [sorted(forgotten)])
+        # Computers follow deletions by number: a restored list must go on after the numbers they have seen.
+        connection.execute("SELECT setval('exams_forgotten_id_seq', "
+                           "(SELECT COALESCE(MAX(id), 0) FROM exams_forgotten) + 1000000)")
+
+
+def _forgotten(folder: Path) -> set[str]:
+    with contextlib.suppress(OSError):
+        return set(filter(None, (folder / FORGOTTEN_FILE).read_text(encoding="ascii").split()))
+    return set()
+
+
+def forget(folder: Path, ids: list[str]) -> None:
+    """Exams deleted for good: never restored again, and removed from the backups."""
+    with open(folder / FORGOTTEN_FILE, "a", encoding="ascii") as file:
+        file.write("".join(f"{i}\n" for i in ids))
+    clean(folder)
+
+
+def clean(folder: Path) -> None:
+    """Removes the deleted exams from every backup, here and in the copy folder. What cannot be reached now is tried
+    again with the next daily backup, and the menu says so."""
+    forgotten, cipher, left = _forgotten(folder), _cipher(code(folder)), []
+    target = state(folder).get("copy_to")
+    copies = sorted(Path(target).glob(f"*{SUFFIX}")) if target and Path(target).is_dir() else []
+    for file in [*existing(folder), *copies]:
+        try:
+            _without(file, forgotten, cipher)
+        except (OSError, zipfile.BadZipFile) as exc:
+            left.append(f"{file.name}: {exc}")
+    if target and not Path(target).is_dir():
+        left.append(target)
+    _set_state(folder, to_clean=len(left))
+
+
+def _without(file: Path, forgotten: set[str], cipher) -> None:
+    from cryptography.fernet import InvalidToken
+
+    try:
+        content = cipher.decrypt(file.read_bytes())
+    except InvalidToken:
+        return  # made with another backup code: it cannot be read here either
+    with zipfile.ZipFile(io.BytesIO(content)) as archive:
+        if EXAMS not in archive.namelist():
+            return
+        lines = archive.read(EXAMS).decode().split("\n")
+        kept = [line for line in lines if line and json.loads(line)["id"] not in forgotten]
+        if len(kept) == len([line for line in lines if line]):
+            return
+        rewritten = io.BytesIO()
+        with zipfile.ZipFile(rewritten, "w") as output:
+            for name in archive.namelist():
+                output.writestr(name, "\n".join(kept).encode() if name == EXAMS else archive.read(name))
+    before = file.stat()
+    partial = file.with_name(file.name + ".partial")
+    partial.write_bytes(cipher.encrypt(rewritten.getvalue()))
+    os.utime(partial, (before.st_atime, before.st_mtime))  # its date says when it was made
+    partial.replace(file)
+

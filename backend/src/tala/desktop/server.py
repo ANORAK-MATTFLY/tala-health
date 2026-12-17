@@ -19,6 +19,7 @@ from tala.api import queue
 from tala.api.asgi import application
 from tala.central import service as central
 from tala.desktop import programs, worker
+from tala.hospital_link import exams as shared_history
 from tala.hospital_link import service as hospital_link
 from tala.updates import before_update
 from tala.updates import service as updates
@@ -40,6 +41,7 @@ def serve(ready_file: Path, running: list[subprocess.Popen]) -> None:
         models.loaded(settings.MODEL_VERSION)
     if settings.HOSPITAL_SERVER:
         central.start(relay=hospital_link.relay)
+        shared_history.start()
     else:
         central.start(status=lambda: {"accounts": Account.objects.filter(is_active=True).count()})
         updates.start(central.update_url)

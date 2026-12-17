@@ -23,6 +23,7 @@ from tala.breast.domain.errors import NothingToAnalyse
 from tala.central import service as central
 from tala.exams import service as exams
 from tala.exams.protection import HistoryUnavailable
+from tala.hospital_link import exams as shared_history
 from tala.hospital_link import service as hospital_link
 from tala.shared.config import Settings
 
@@ -198,6 +199,8 @@ class Analyses(APIView):
             service.record(Event.Action.ANALYSED, request.user.name, f"{images}, examen {exams.reference(exam)}",
                            _computer(request))
             body["saved"] = _keep(exam, body, request)
+            if settings.HOSPITAL_SERVER:
+                shared_history.sharing.soon()  # the other computers see it at once
             body["exam"] = central.add_exam(body, len(uploads), time.monotonic() - started, exam)
         return Response(body, status=status)
 

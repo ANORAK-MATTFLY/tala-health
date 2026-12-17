@@ -24,6 +24,8 @@ class Exam(models.Model):
     sealed_result = models.BinaryField()
     # Encrypted: the patient's details, which a doctor may complete or correct.
     sealed_patient = models.BinaryField()
+    # On a computer connected to a hospital server: the server has it as it is here.
+    on_server = models.BooleanField(default=False)
 
     class Meta:
         ordering = ["-at", "-id"]
@@ -32,3 +34,12 @@ class Exam(models.Model):
         if not self._state.adding:
             raise ResultsNeverChange("A result is never changed: analyse again to make another exam.")
         super().save(*args, **kwargs)
+
+
+class Forgotten(models.Model):
+    """An exam deleted for good. On the hospital server, the computers follow this list, by `id`, to delete their copy.
+    Only its reference: nothing about it."""
+
+    exam = models.CharField(max_length=32, unique=True)
+    at = models.DateTimeField(default=timezone.now)
+    server_id = models.BigIntegerField(null=True)  # on a computer: its `id` on the hospital server, which it follows

@@ -30,6 +30,7 @@ void main() {
   Future<void> start(
     WidgetTester tester, {
     String role = 'doctor',
+    bool onlyHere = false,
     Map<String, dynamic>? analysis,
     Size size = const Size(1200, 900),
   }) async {
@@ -57,6 +58,7 @@ void main() {
                 e,
           ],
           'next': null,
+          if (onlyHere) 'only_here': "Le serveur de l'hôpital ne répond pas : seuls les examens faits sur cet ordinateur sont affichés.",
         }),
         ('GET', final p) when p.startsWith('/api/breast/exams/') => json({
           ...listed('a' * 32, 'Espérance Mbuyi', '12'),
@@ -149,6 +151,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(jsonDecode(requests.lastWhere((r) => r.url.path.endsWith('/deletion')).body), contains('before'));
     expect(find.text('3 examens supprimés.'), findsOneWidget);
+  });
+
+  testWidgets('says when the hospital server does not answer, and shows the exams of this computer', (tester) async {
+    await start(tester, onlyHere: true);
+    await openHistory(tester);
+    expect(find.textContaining('seuls les examens faits sur cet ordinateur'), findsOneWidget);
+    expect(find.textContaining('Espérance Mbuyi'), findsOneWidget);
   });
 
   testWidgets('a past exam fits a narrow window', (tester) async {

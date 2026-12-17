@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import logging
 import unicodedata
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date, datetime
 from pathlib import Path
@@ -18,11 +19,14 @@ from django.utils import timezone
 from tala.accounts import service as accounts
 from tala.accounts.models import Event
 from tala.exams import protection
-from tala.exams.models import Exam
+from tala.exams.models import Exam, Forgotten
 from tala.exams.protection import Box
 from tala.shared.config import version
 
 PAGE = 50
+SENT_AT_ONCE = 20
+# Called with the references of the exams deleted, once they are: the hospital server also rewrites its backups.
+after_deletion: list[Callable[[list[str]], None]] = []
 PATIENT_FIELDS = ("name", "number", "birth_date", "study_date", "accession_number", "study_uid")
 log = logging.getLogger("tala")
 
@@ -43,7 +47,8 @@ def reference(exam_id: str) -> str:
 
 
 def _box() -> Box:
-    return protection.box(Path(settings.EXAMS_KEY), may_create=not Exam.objects.exists())
+    return protection.box(Path(settings.EXAMS_KEY), may_create=not Exam.objects.exists(),
+                          machine=settings.IS_HOSPITAL_SERVER)
 
 
 def _patient(given: dict | None) -> dict:
@@ -83,11 +88,13 @@ def _plain(text: str) -> str:
     return "".join(c for c in unicodedata.normalize("NFD", text.casefold()) if not unicodedata.combining(c))
 
 
-def search(text: str = "", start: int = 0) -> Found:
-    """Newest first. Every patient is decrypted to compare: nothing about her is kept in clear for an index."""
+def search(text: str = "", start: int = 0, waiting_only: bool = False) -> Found:
+    """Newest first. Every patient is decrypted to compare: nothing about her is kept in clear for an index.
+    `waiting_only`: those that the hospital server does not have yet."""
     box, words = _box(), _plain(text).split()
     found, position = [], start
-    exams = list(Exam.objects.only("id", "at", "analysed_by", "summary", "sealed_patient")[start:])
+    chosen = Exam.objects.filter(on_server=False) if waiting_only else Exam.objects.all()
+    exams = list(chosen.only("id", "at", "analysed_by", "summary", "sealed_patient")[start:])
     for position, exam in enumerate(exams, start):
         patient = box.open(exam.sealed_patient)
         if all(word in _plain(f"{patient['name']} {patient['number']}") for word in words):
@@ -129,8 +136,7 @@ def delete(exam_id: str, by: str, computer: str = "") -> None:
 
 def delete_before(day: date, by: str, computer: str = "") -> int:
     """Those analysed before that day."""
-    start = timezone.make_aware(datetime.combine(day, datetime.min.time()))
-    ids = list(Exam.objects.filter(at__lt=start).values_list("id", flat=True))
+    ids = before(day)
     _delete(ids)
     accounts.record(Event.Action.EXAMS_DELETED, by, f"{len(ids)} examens avant le {day:%d/%m/%Y}", computer)
     return len(ids)
@@ -142,8 +148,103 @@ def _delete(ids: list[str]) -> None:
         return
     with transaction.atomic():
         Exam.objects.filter(pk__in=ids).delete()
+        known = set(Forgotten.objects.filter(exam__in=ids).values_list("exam", flat=True))
+        Forgotten.objects.bulk_create([Forgotten(exam=i) for i in ids if i not in known])
+    for then in after_deletion:
+        then(ids)
     from tala.updates import before_update
 
     database = settings.DATABASES["default"]
     if database["ENGINE"].endswith("sqlite3"):
         before_update.forget(Path(database["NAME"]), Exam._meta.db_table, ids)
+
+
+def has(exam_id: str) -> bool:
+    return Exam.objects.filter(pk=exam_id).exists()
+
+
+def has_waiting(exam_id: str) -> bool:
+    return Exam.objects.filter(pk=exam_id, on_server=False).exists()
+
+
+def before(day: date) -> list[str]:
+    start = timezone.make_aware(datetime.combine(day, datetime.min.time()))
+    return list(Exam.objects.filter(at__lt=start).values_list("id", flat=True))
+
+
+def delete_here(ids: list[str]) -> None:
+    """On a computer: what its hospital server has deleted, or what an administrator deleted there through this one."""
+    _delete([i for i in ids if Exam.objects.filter(pk=i).exists()])
+
+
+# --- Between a computer and its hospital server
+
+def as_sent(exam: Exam, box: Box) -> dict:
+    """In clear: they travel inside the connection to the hospital server, which is encrypted and checked by its
+    code."""
+    return {"id": exam.id, "at": exam.at.isoformat(), "analysed_by": exam.analysed_by, "model": exam.model,
+            "model_version": exam.model_version, "threshold": exam.threshold, "app_version": exam.app_version,
+            "summary": exam.summary, "result": box.open(exam.sealed_result), "patient": box.open(exam.sealed_patient)}
+
+
+def waiting() -> list[dict]:
+    """On a computer: what its hospital server does not have yet, oldest first."""
+    box = _box()
+    return [as_sent(e, box) for e in Exam.objects.filter(on_server=False).order_by("at")[:SENT_AT_ONCE]]
+
+
+def mark_sent(sent: list[dict]) -> None:
+    """Only if they did not change meanwhile: a patient named during the sending goes again."""
+    box = _box()
+    for item in sent:
+        exam = Exam.objects.filter(pk=item["id"], on_server=False).first()
+        if exam is not None and box.open(exam.sealed_patient) == item["patient"]:
+            Exam.objects.filter(pk=exam.pk).update(on_server=True)
+
+
+def set_patient_here(exam_id: str, patient: dict, by: str) -> None:
+    """On a computer, when its hospital server does not answer: sent again later."""
+    set_patient(exam_id, patient, by)
+    Exam.objects.filter(pk=exam_id).update(on_server=False)
+
+
+def received(items: list[dict], computer: str) -> None:
+    """On the hospital server: the exams of a computer, new or with their patient changed. Each new one is in its log
+    (#25). One deleted for good is not taken back."""
+    box = _box()
+    forgotten = set(Forgotten.objects.filter(exam__in=[i["id"] for i in items]).values_list("exam", flat=True))
+    for item in items:
+        if item["id"] in forgotten:
+            continue
+        patient = _patient(item["patient"])
+        exam = Exam.objects.filter(pk=item["id"]).first()
+        if exam is None:
+            Exam.objects.create(
+                id=item["id"], at=item["at"], analysed_by=item["analysed_by"][:200], computer=_computer(computer),
+                model=item["model"][:200], model_version=item["model_version"][:20], threshold=item["threshold"],
+                app_version=item["app_version"][:20], summary=item["summary"], sealed_result=box.seal(item["result"]),
+                sealed_patient=box.seal(patient), on_server=True)
+            accounts.record(Event.Action.ANALYSED, item["analysed_by"], f"Examen {reference(item['id'])}", computer)
+        elif box.open(exam.sealed_patient) != patient:
+            Exam.objects.filter(pk=exam.pk).update(sealed_patient=box.seal(patient))
+            accounts.record(Event.Action.PATIENT_CHANGED, item["analysed_by"], f"Examen {reference(item['id'])}",
+                            computer)
+
+
+def forgotten_after(after: int) -> list[dict]:
+    """On the hospital server: the exams deleted since, for the computers to delete their copy."""
+    return [{"id": f.id, "exam": f.exam} for f in Forgotten.objects.filter(id__gt=after).order_by("id")[:500]]
+
+
+def last_followed() -> int:
+    """On a computer: where it is in the list of its hospital server."""
+    return Forgotten.objects.filter(server_id__isnull=False).order_by("-server_id").values_list(
+        "server_id", flat=True).first() or 0
+
+
+def follow(deleted: list[dict]) -> None:
+    """On a computer: deletes its copy of what its hospital server deleted."""
+    delete_here([d["exam"] for d in deleted])
+    for d in deleted:
+        Forgotten.objects.update_or_create(exam=d["exam"], defaults={"server_id": d["id"]})
+
