@@ -8,7 +8,7 @@ MAY_USE = {
     "shared": set(),
     "breast": {"shared"},
     "accounts": {"shared"},
-    "exams": {"shared", "accounts", "updates"},
+    "exams": {"shared", "accounts", "updates", "central"},
     "updates": {"shared", "accounts"},
     "central": {"shared", "updates"},
     "hospital_link": {"shared", "accounts", "updates", "central", "exams"},

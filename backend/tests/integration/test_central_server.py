@@ -72,3 +72,13 @@ def test_both_sides_agree(central, db, monkeypatch):
     assert (image["side"], image["view"], image["state"]) == ("L", "CC", "pending")
     assert image["size"] == len(base64.b64decode(images[0]["png"]))
     assert "MARIE" not in json.dumps(now)
+
+    # Deleted at the hospital: deleted there too, with its opinion and its images.
+    service.forget([exam])
+    service.send_all({"accounts": 3})
+    now = held(central)
+    assert (now["exams"], now["images"]) == ([], [])
+    deleted_again = []
+    monkeypatch.setattr(service, "deleted_elsewhere", [deleted_again.extend])
+    service.send_all({"accounts": 3})  # as a server restored from an old backup
+    assert deleted_again == [exam]

@@ -104,6 +104,14 @@ export interface Exam {
   feedback?: Partial<Record<Side, Feedback>>;
 }
 
+/** An exam that its hospital deleted for good: only its reference, so that nothing of it is ever taken back. */
+export interface DeletedExam {
+  _id: string; // hospital:exam
+  hospitalId: string;
+  exam: string;
+  at: Date;
+}
+
 export interface TrainingImage {
   _id: string; // hospital:image
   hospitalId: string;
@@ -163,6 +171,8 @@ async function connect() {
     db.collection("exams").createIndex({ day: 1, hospitalId: 1 }),
     db.collection("images").createIndex({ state: 1, receivedAt: 1 }),
     db.collection("images").createIndex({ hospitalId: 1 }),
+    db.collection("images").createIndex({ examId: 1 }),
+    db.collection("deletedExams").createIndex({ hospitalId: 1, at: -1 }),
     db.collection("audit").createIndex({ at: -1 }),
     db.collection("mails").createIndex({ createdAt: 1 }, { expireAfterSeconds: 30 * 86_400 }),
     db.collection("mails").createIndex({ sentAt: 1, nextTry: 1 }),
@@ -194,6 +204,7 @@ export const enrolments = collection<Enrolment>("enrolments");
 export const licences = collection<Licence>("licences");
 export const exams = collection<Exam>("exams");
 export const images = collection<TrainingImage>("images");
+export const deletedExams = collection<DeletedExam>("deletedExams");
 export const releases = collection<Release>("releases");
 export const mails = collection<Mail>("mails");
 export const alerts = collection<Alert>("alerts");

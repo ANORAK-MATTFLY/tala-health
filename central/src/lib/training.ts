@@ -19,12 +19,18 @@ export async function review(id: string, approved: boolean, by: Operator) {
 
 /** When a hospital or a patient changes their mind. */
 export async function withdraw(filter: { hospitalId: string } | { examId: string }, by: Operator, about: string): Promise<number> {
+  const count = await removeImages(filter);
+  await record(by.name, `Images retirées : ${count}`, about);
+  return count;
+}
+
+/** The images and their files. Returns how many. */
+export async function removeImages(filter: { hospitalId: string } | { examId: string }): Promise<number> {
   const found = await (await images()).find(filter).toArray();
   for (const image of found) {
     if (image.state !== "rejected") await deleteFile(image.file);
     await (await images()).deleteOne({ _id: image._id });
   }
-  await record(by.name, `Images retirées : ${found.length}`, about);
   return found.length;
 }
 

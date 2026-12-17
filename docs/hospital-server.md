@@ -63,7 +63,8 @@ update; on that computer, accounts already used there can still sign in and anal
 - **Deleting** (administrators, in the app) needs the server: the exam is deleted on it, on every computer the next
   time it is in contact, in its backups, and in the copy folder. A copy folder that cannot be reached is cleaned at the
   next daily backup, and the menu says how many still hold deleted exams. A backup restored later never brings a deleted
-  exam back: their references stay in `deleted-exams.txt`.
+  exam back: their references stay in `deleted-exams.txt`, and at [TALA Central](../central/README.md) when the hospital is
+  connected, which also deletes what it had of them.
 
 ## Data folder
 

@@ -18,6 +18,7 @@ from django.utils import timezone
 
 from tala.accounts import service as accounts
 from tala.accounts.models import Event
+from tala.central import service as central
 from tala.exams import protection
 from tala.exams.models import Exam, Forgotten
 from tala.exams.protection import Box
@@ -142,14 +143,16 @@ def delete_before(day: date, by: str, computer: str = "") -> int:
     return len(ids)
 
 
-def _delete(ids: list[str]) -> None:
-    """Here, and in the copies made before updates: everywhere this computer kept them."""
+def _delete(ids: list[str], tell: bool = True) -> None:
+    """Here, and in the copies made before updates: everywhere this computer kept them. `tell`: TALA Central does not
+    know yet."""
     if not ids:
         return
     with transaction.atomic():
         Exam.objects.filter(pk__in=ids).delete()
         known = set(Forgotten.objects.filter(exam__in=ids).values_list("exam", flat=True))
         Forgotten.objects.bulk_create([Forgotten(exam=i) for i in ids if i not in known])
+    central.forget(ids, tell)
     for then in after_deletion:
         then(ids)
     from tala.updates import before_update
@@ -173,8 +176,9 @@ def before(day: date) -> list[str]:
 
 
 def delete_here(ids: list[str]) -> None:
-    """On a computer: what its hospital server has deleted, or what an administrator deleted there through this one."""
-    _delete([i for i in ids if Exam.objects.filter(pk=i).exists()])
+    """What was deleted elsewhere: by the hospital server, by an administrator there through this computer, or, for a
+    server restored from an old backup, what TALA Central knows was deleted."""
+    _delete([i for i in ids if Exam.objects.filter(pk=i).exists()], tell=False)
 
 
 # --- Between a computer and its hospital server
@@ -248,3 +252,5 @@ def follow(deleted: list[dict]) -> None:
     for d in deleted:
         Forgotten.objects.update_or_create(exam=d["exam"], defaults={"server_id": d["id"]})
 
+
+central.deleted_elsewhere.append(delete_here)

@@ -204,6 +204,33 @@ test("images need an agreement, are encrypted, reviewed, and can be withdrawn", 
   assert.equal(newCode(16).length, 16);
 });
 
+test("an exam deleted at the hospital is deleted here, with its opinions and images, and never comes back", async () => {
+  const { id, by, caller } = await connected();
+  await hospitals.setImagesAllowed(id, true, "ACC-2026-02", by);
+  const [kept, deleted] = [exam(1), exam(2)];
+  const image = async (n: number, e: { exam: string }) =>
+    intake.receiveImage((await caller()).hospital, n.toString(16).padStart(32, "0"), { exam: e.exam, side: "R", view: "CC" }, png());
+  const opinion = (e: { exam: string }) => ({ kind: "feedback", exam: e.exam, side: "R", agrees: true, conclusion: "cancer", basis: "biopsy" });
+  await intake.sync(await caller(), sync([kept, deleted, opinion(deleted)]));
+  await image(1, deleted);
+  await image(2, kept);
+
+  const answer = await intake.sync(await caller(), sync([{ kind: "deletion", exam: deleted.exam }, { kind: "deletion", exam: deleted.exam }]));
+  assert.deepEqual(answer.deleted_exams, [deleted.exam]);
+  assert.deepEqual((await (await db.exams()).find().toArray()).map((e) => e._id), [`${id}:${kept.exam}`]);
+  assert.deepEqual((await (await db.images()).find().toArray()).map((i) => i.examId), [`${id}:${kept.exam}`]);
+  assert.equal(await (await db.database()).collection("imageFiles.files").countDocuments(), 1);
+  assert.ok(await (await db.audit()).findOne({ action: "Examen supprimé par l'hôpital", about: `${deleted.exam.slice(0, 8).toUpperCase()}, 1 images` }));
+
+  // Sent again by a computer that had not heard of it: nothing is taken back.
+  await intake.sync(await caller(), sync([deleted, opinion(deleted)]));
+  await image(3, deleted);
+  assert.equal(await (await db.exams()).countDocuments({ _id: `${id}:${deleted.exam}` }), 0);
+  assert.equal(await (await db.images()).countDocuments({ examId: `${id}:${deleted.exam}` }), 0);
+  // Another hospital does not hear of it.
+  assert.deepEqual((await intake.sync(await (await connected("HGR Bukavu")).caller(), sync([]))).deleted_exams, []);
+});
+
 test("a signed release reaches the hospitals as it is", async () => {
   const { caller } = await connected();
   const signed = `TALAU1.${Buffer.from(JSON.stringify({ version: "1.2.0", files: {} })).toString("base64url")}.c2lnbmF0dXJl`;

@@ -38,6 +38,7 @@ class Outgoing(models.Model):
         EXAM = "exam"
         FEEDBACK = "feedback"
         IMAGE = "image"
+        DELETION = "deletion"  # an exam deleted for good: TALA Central deletes what it has of it
 
     uid = models.CharField(max_length=100, unique=True)  # the same exam or opinion replaces the one that waits
     kind = models.CharField(max_length=10, choices=Kind)

@@ -19,6 +19,7 @@ from tala.breast.application.analyze import AnalyzeMammograms, RunDemoCase
 from tala.central import client as calls
 from tala.central import service
 from tala.central.models import Link, Outgoing
+from tala.exams.models import Exam
 from tala.hospital_link import connection
 from tala.hospital_link import service as hospital_link
 from tests.fakes import FakeCatalog, FakeDecoder, FakeDetector, policy
@@ -147,6 +148,27 @@ def test_the_figures_of_an_exam_are_sent_without_anything_about_the_patient(chef
     assert "L1.dcm" not in json.dumps(central.syncs)
     state = chef.get("/api/central").json()
     assert (state["waiting"], state["problem"]) == (0, "")
+
+
+def test_a_deleted_exam_is_deleted_at_tala_central_and_nothing_more_of_it_is_sent(chef, central):
+    connect(chef, central)
+    service.send_all({})
+    exam = analyse(chef)
+    give_opinion(chef, exam)
+    assert chef.delete(f"/api/breast/exams/{exam}").status_code == 204
+    assert [o.kind for o in Outgoing.objects.all()] == ["deletion"]  # the figures and the opinion never leave
+    service.send_all({})
+    assert central.syncs[-1]["items"] == [{"kind": "deletion", "exam": exam}]
+    assert not any(i.get("kind") in ("exam", "feedback") and i["exam"] == exam for i in central.items)
+
+
+def test_a_server_restored_from_an_old_backup_deletes_again_what_tala_central_knows_was_deleted(chef, central):
+    connect(chef, central)
+    deleted, kept = analyse(chef), analyse(chef)
+    central.state["deleted_exams"] = [deleted, "f" * 32]
+    service.send_all({})
+    assert list(Exam.objects.values_list("id", flat=True)) == [kept]
+    assert not Outgoing.objects.filter(kind="deletion").exists()  # TALA Central already knows
 
 
 def test_everything_waits_while_there_is_no_internet(chef, central):

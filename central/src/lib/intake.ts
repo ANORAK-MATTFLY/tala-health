@@ -4,11 +4,12 @@ import { finished } from "node:stream/promises";
 import * as z from "zod";
 import { encrypt, hash, newToken, normalise } from "./crypto.ts";
 import {
-  enrolments, exams, hospitals, imageFiles, images, installations, record, releases,
+  deletedExams, enrolments, exams, hospitals, imageFiles, images, installations, record, releases,
   type Exam, type Hospital, type Installation,
 } from "./db.ts";
 import { currentLicence, licencePublicKey } from "./licence.ts";
 import { isPlainPng } from "./png.ts";
+import { removeImages } from "./training.ts";
 
 /** The answer is an HTTP error; the message is for the log of the hospital's server, or its administrator. */
 export class Unacceptable extends Error {
@@ -49,10 +50,11 @@ export async function authenticate(authorization: string | null): Promise<{ inst
 }
 
 async function stateFor(hospital: Hospital) {
-  const [licence, release, model] = await Promise.all([
+  const [licence, release, model, deleted] = await Promise.all([
     currentLicence(hospital._id),
     (await releases()).findOne({ kind: { $exists: false } }, { sort: { createdAt: -1 } }),
     (await releases()).findOne({ kind: "model" }, { sort: { createdAt: -1 } }),
+    (await deletedExams()).find({ hospitalId: hospital._id }, { sort: { at: -1 }, limit: SHOWN_DELETIONS }).toArray(),
   ]);
   return {
     hospital: hospital.name,
@@ -60,6 +62,8 @@ async function stateFor(hospital: Hospital) {
     images_allowed: hospital.imagesAllowed,
     release: release && { version: release._id, notes: release.notes, manifest: release.manifest ?? "" },
     // Versions of the app from before models were separate leave it out.
+    // For a hospital server restored from an old backup, which would not know them.
+    deleted_exams: deleted.map((d) => d.exam),
     model: model && { version: model._id.replace("model-", ""), notes: model.notes, manifest: model.manifest ?? "" },
   };
 }
@@ -86,7 +90,10 @@ const FeedbackItem = z.object({
   kind: z.literal("feedback"), exam: id, side, agrees: z.boolean(),
   conclusion: z.enum(["cancer", "no_cancer", "unknown"]), basis: z.enum(["biopsy", "radiologist", "none"]),
 });
-const Item = z.discriminatedUnion("kind", [ExamItem, FeedbackItem]);
+/** Deleted for good at the hospital: its figures, the doctors' opinions and its images go too. */
+const DeletionItem = z.object({ kind: z.literal("deletion"), exam: id });
+const Item = z.discriminatedUnion("kind", [ExamItem, FeedbackItem, DeletionItem]);
+const SHOWN_DELETIONS = 5000;
 
 const Sync = z.object({
   version,
@@ -104,13 +111,13 @@ export async function sync({ installation, hospital }: Awaited<ReturnType<typeof
   await (await installations()).updateOne({ _id: installation._id }, { $set: { version, kind, status, lastSeenAt: new Date() } });
   let refused = 0;
   const writes = [];
-  for (const raw of items) {
-    const read = Item.safeParse(raw);
-    if (!read.success) {
-      refused++; // one bad item must not block the others forever
-      continue;
-    }
-    const item = read.data;
+  const read = items.map((raw) => Item.safeParse(raw));
+  refused += read.filter((r) => !r.success).length; // one bad item must not block the others forever
+  const valid = read.flatMap((r) => (r.success ? [r.data] : []));
+  for (const item of valid) if (item.kind === "deletion") await forget(hospital, item.exam);
+  const forgotten = await deletedAmong(hospital, valid.map((i) => i.exam));
+  for (const item of valid) {
+    if (item.kind === "deletion" || forgotten.has(item.exam)) continue; // what comes after its deletion is not taken
     const filter = { _id: `${hospital._id}:${item.exam}` };
     const owner = { hospitalId: hospital._id };
     let set: Partial<Exam> | Record<string, unknown>;
@@ -127,6 +134,21 @@ export async function sync({ installation, hospital }: Awaited<ReturnType<typeof
   return { refused, ...(await stateFor(hospital)) };
 }
 
+async function forget(hospital: Hospital, exam: string) {
+  const _id = `${hospital._id}:${exam}`;
+  const known = await (await deletedExams()).findOne({ _id });
+  if (known) return;
+  await (await deletedExams()).insertOne({ _id, hospitalId: hospital._id, exam, at: new Date() });
+  await (await exams()).deleteOne({ _id });
+  const removed = await removeImages({ examId: _id });
+  await record(hospital.name, "Examen supprimé par l'hôpital", `${exam.slice(0, 8).toUpperCase()}${removed ? `, ${removed} images` : ""}`);
+}
+
+async function deletedAmong(hospital: Hospital, exams: string[]): Promise<Set<string>> {
+  const found = await (await deletedExams()).find({ _id: { $in: exams.map((e) => `${hospital._id}:${e}`) } }).toArray();
+  return new Set(found.map((d) => d.exam));
+}
+
 const ImageQuery = z.object({ exam: id, side, view: z.enum(["CC", "MLO"]) });
 export const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 
@@ -137,6 +159,7 @@ export async function receiveImage(hospital: Hospital, imageId: string, query: u
   if (content.length > MAX_IMAGE_BYTES || !isPlainPng(content)) throw new Unacceptable(422, "Ce n'est pas une image préparée par TALA Health.");
   const _id = `${hospital._id}:${imageId}`;
   if (await (await images()).findOne({ _id })) return;
+  if ((await deletedAmong(hospital, [exam])).size) return; // its exam was deleted meanwhile: the hospital drops it
   const file = `${_id}:${randomUUID()}`; // a try that was cut leaves a file that nothing refers to
   const upload = (await imageFiles()).openUploadStream(file);
   upload.end(encrypt(content, "images"));

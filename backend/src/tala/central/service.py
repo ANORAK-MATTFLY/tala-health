@@ -29,6 +29,9 @@ log = logging.getLogger("tala")
 sending = Background(EVERY_SECONDS, "Nothing could be sent")
 
 Relay = Callable[[list[dict]], bool]
+# Called with the exams that TALA Central knows were deleted: a hospital server restored from an old backup deletes them
+# again. Set by tala.exams, which this package cannot import.
+deleted_elsewhere: list[Callable[[list[str]], None]] = []
 
 
 class CentralProblem(Exception):
@@ -173,12 +176,27 @@ def add_images(exam: str, images: list[dict]) -> None:
     send_soon()
 
 
+def forget(exams: list[str], tell: bool = True) -> None:
+    """Exams deleted for good here: nothing more of them is sent, and TALA Central deletes what it has. A computer
+    connected to a hospital server leaves that to the server, which deleted them first. `tell`: False when the deletion
+    came from elsewhere, which knows it already."""
+    for exam in exams:
+        Outgoing.objects.filter(uid=f"exam:{exam}").delete()
+        Outgoing.objects.filter(uid__startswith=f"feedback:{exam}:").delete()
+        Outgoing.objects.filter(uid__startswith=f"image:{exam}:").delete()
+        if tell and not settings.HOSPITAL_SERVER and Link.get().connected:
+            Outgoing.put(f"deletion:{exam}", Outgoing.Kind.DELETION, {"exam": exam})
+    send_soon()
+
+
 def receive(items: list[dict]) -> None:
     """On the hospital server: from a computer. TALA Central checks every field."""
     link = Link.get()
     if not link.connected:
         return
     for item in items:
+        if item["kind"] == Outgoing.Kind.DELETION:
+            continue  # the server sends its own
         content = item.get("content")
         if item["kind"] == Outgoing.Kind.IMAGE and not (link.images_allowed and link.images_accepted):
             continue
@@ -277,6 +295,9 @@ def take_answer(link: Link, body: dict) -> None:
     release = body["release"] or {"version": "", "notes": ""}
     link.release_version, link.release_notes = release["version"][:40], release["notes"]
     link.save()
+    deleted = [e for e in body.get("deleted_exams") or [] if isinstance(e, str)]  # an older TALA Central has none
+    for then in deleted_elsewhere if deleted else []:
+        then(deleted)
     for announced in (release, body.get("model") or {}):  # no `model`: an older TALA Central
         if announced.get("manifest"):
             try:

@@ -12,6 +12,7 @@ computers ──▶ hospital server ──HTTPS, always started by the hospital�
 |---|---|
 | The team's accounts, hospitals, licences, versions announced | Doctors' accounts and PINs |
 | Figures of each exam: day, scores, duration, model, and its reference, the same as in the hospital's history | Name, number, date of birth, file names, time of the exam |
+| The references of the exams a hospital deleted for good, and nothing else of them | |
 | The doctors' opinions: agree or not, cancer or not, biopsy or radiologist | |
 | Anonymised images that a doctor chose to share, encrypted | DICOM files |
 
@@ -59,6 +60,9 @@ each image here (Images) before it can be used; a refused one is deleted at once
 
 - **To withdraw** an exam's images, use the reference shown to the doctor; or all of a hospital's, on its page. Copies already
   exported must be deleted by hand.
+- **When a hospital deletes an exam** from its history, TALA Central deletes its figures, the doctors' opinions and its images,
+  and refuses them if they come again. It keeps only the reference, to give it back to a hospital server restored from an old
+  backup. Copies already exported must be deleted by hand: the audit log ("Examen supprimé par l'hôpital") names them.
 - **To train:** `pnpm export-images <empty folder>` writes the accepted images, no longer encrypted, and `labels.csv`. Put that
   folder in `data/sites/<site>` and follow [research/README.md](../research/README.md). Only confirmed diagnoses are used: cancers by
   a biopsy, normal breasts by a radiologist or a biopsy. **If images are withdrawn, export and train again.**
