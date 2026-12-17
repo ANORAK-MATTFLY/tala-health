@@ -4,6 +4,7 @@ import '../../../../core/hospital_server.dart';
 import '../../../../core/settings.dart';
 import '../../../../core/theme.dart';
 import '../../../../core/wording.dart';
+import '../../../release_notes/release_notes_dialog.dart';
 import '../../data/tala_api.dart';
 import '../../domain/models.dart';
 
@@ -53,7 +54,10 @@ Future<void> showHelpDialog(BuildContext context, {Evaluation? evaluation}) {
           ]),
         ),
       ),
-      actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Fermer'))],
+      actions: [
+        TextButton(onPressed: () => showReleaseNotes(context), child: const Text('Notes de version')),
+        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Fermer')),
+      ],
     ),
   );
 }
