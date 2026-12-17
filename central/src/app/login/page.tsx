@@ -10,7 +10,7 @@ async function enter(_: Answer, form: FormData) {
   "use server";
   return answer(async () => {
     await setSession(await signIn(text(form, "email"), text(form, "password")));
-    redirect("/login/code");
+    redirect("/"); // or to the choice of a password, the first time
   });
 }
 
@@ -19,7 +19,7 @@ export default function Page() {
     <main className="narrow">
       <h1>TALA Central</h1>
       <Card title="Connexion">
-        <ActionForm action={enter} submit="Continuer">
+        <ActionForm action={enter} submit="Se connecter">
           <Field label="Adresse e-mail" name="email" type="email" autoComplete="username" required autoFocus />
           <PasswordField label="Mot de passe" name="password" autoComplete="current-password" />
         </ActionForm>

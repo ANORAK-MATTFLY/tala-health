@@ -1,6 +1,6 @@
-/** The team's accounts and logins: a long password, then the 6 digits of an authenticator app, always. */
+/** The team's accounts and logins: a password of 12 characters at least, and a lock after a few wrong ones. */
 import { randomUUID } from "node:crypto";
-import { decrypt, encrypt, hash, hashPassword, isPassword, newCode, newToken, totpStep } from "./crypto.ts";
+import { hash, hashPassword, isPassword, newCode, newToken } from "./crypto.ts";
 import { writeTo, writeToAdmins } from "./mail.ts";
 import { operators, record, Refused, sessions, type Operator, type OperatorRole } from "./db.ts";
 
@@ -23,7 +23,7 @@ export async function createOperator(email: string, name: string, role: Operator
   try {
     await (await operators()).insertOne({
       _id: randomUUID(), email: address, name: name.trim(), role, active: true, password: await hashPassword(password),
-      mustChangePassword: true, secondFactor: null, secondFactorConfirmed: false, lastStep: 0, failures: 0,
+      mustChangePassword: true, failures: 0,
       lockedUntil: null, createdAt: new Date(),
     });
   } catch (error) {
@@ -33,7 +33,7 @@ export async function createOperator(email: string, name: string, role: Operator
   await record(by, "Compte créé", `${name.trim()} (${ROLES[role]})`);
   await writeToAdmins("compte créé", `${by} a créé un compte pour ${name.trim()} (${address}), ${ROLES[role]}.`, "/team");
   await writeTo([address], "votre compte", `Bonjour ${name.trim()},\n\nUn compte a été créé pour vous. ${by} vous donnera votre mot de `
-    + "passe provisoire. À la première connexion, il faudra une application d'authentification sur votre téléphone.");
+    + "passe provisoire. Vous choisirez le vôtre à la première connexion.");
   return password;
 }
 
@@ -59,7 +59,6 @@ function refuseLocked(operator: Operator) {
 
 const NOBODY = hashPassword("nobody");
 
-/** The first step. The session it opens gives access to nothing but the second one. */
 export async function signIn(email: string, password: string): Promise<string> {
   const operator = await (await operators()).findOne({ email: email.trim().toLowerCase() });
   if (!operator) {
@@ -68,50 +67,23 @@ export async function signIn(email: string, password: string): Promise<string> {
   }
   refuseLocked(operator);
   if (!(await isPassword(password, operator.password)) || !operator.active) return fail(operator, WRONG);
-  return openSession(operator, false);
+  await (await operators()).updateOne({ _id: operator._id }, { $set: { failures: 0, lockedUntil: null } });
+  await record(operator.name, "Connexion");
+  return openSession(operator);
 }
 
-async function openSession(operator: Operator, complete: boolean): Promise<string> {
+async function openSession(operator: Operator): Promise<string> {
   const token = newToken();
-  const minutes = complete ? SESSION_HOURS * 60 : 10;
   await (await sessions()).insertOne({
-    _id: hash(token), operatorId: operator._id, complete, expiresAt: new Date(Date.now() + minutes * 60_000),
+    _id: hash(token), operatorId: operator._id, expiresAt: new Date(Date.now() + SESSION_HOURS * 3_600_000),
   });
   return token;
 }
 
-export async function findSession(token: string | undefined): Promise<{ operator: Operator; complete: boolean } | null> {
+export async function findSession(token: string | undefined): Promise<Operator | null> {
   if (!token) return null;
   const session = await (await sessions()).findOne({ _id: hash(token), expiresAt: { $gt: new Date() } });
-  const operator = session && (await (await operators()).findOne({ _id: session.operatorId, active: true }));
-  return operator ? { operator, complete: session.complete } : null;
-}
-
-/** The secret to add to the authenticator app; null once that is done: it is never shown again. */
-export async function secondFactorToSetUp(operator: Operator): Promise<string | null> {
-  if (operator.secondFactorConfirmed) return null;
-  if (operator.secondFactor) return decrypt(Buffer.from(operator.secondFactor, "base64"), "second-factor").toString();
-  const secret = newCode(32);
-  await (await operators()).updateOne({ _id: operator._id },
-    { $set: { secondFactor: encrypt(Buffer.from(secret), "second-factor").toString("base64") } });
-  return secret;
-}
-
-/** The second step: a new, complete session replaces the first one. */
-export async function confirmSecondFactor(token: string, digits: string): Promise<string> {
-  const found = await findSession(token);
-  if (!found?.operator.secondFactor) throw new Refused("Recommencez la connexion.");
-  const { operator } = found;
-  refuseLocked(operator);
-  const secret = decrypt(Buffer.from(operator.secondFactor!, "base64"), "second-factor").toString();
-  const step = totpStep(secret, digits.replace(/\s/g, ""));
-  if (step === null) return fail(operator, "Ce code est incorrect ou n'est plus valable. Attendez le suivant.");
-  const used = await (await operators()).updateOne({ _id: operator._id, lastStep: { $lt: step } },
-    { $set: { lastStep: step, secondFactorConfirmed: true, failures: 0, lockedUntil: null } });
-  if (!used.modifiedCount) throw new Refused("Ce code a déjà servi. Attendez le suivant.");
-  await signOut(token);
-  await record(operator.name, "Connexion");
-  return openSession(operator, true);
+  return session && (await (await operators()).findOne({ _id: session.operatorId, active: true }));
 }
 
 export async function signOut(token: string) {
@@ -132,15 +104,14 @@ export async function changePassword(operator: Operator, current: string | null,
     { $set: { password: await hashPassword(password), mustChangePassword: false, failures: 0 } });
   await (await sessions()).deleteMany({ operatorId: operator._id });
   await record(operator.name, "Mot de passe changé");
-  return openSession(operator, true);
+  return openSession(operator);
 }
 
-/** For someone who lost their password or phone: a temporary password, and the second factor to set up again. */
+/** For someone who lost their password: a temporary one. */
 export async function resetAccess(id: string, by: string): Promise<string> {
   const password = newCode(16);
   const operator = await (await operators()).findOneAndUpdate({ _id: id }, {
-    $set: { password: await hashPassword(password), mustChangePassword: true, secondFactor: null,
-      secondFactorConfirmed: false, failures: 0, lockedUntil: null },
+    $set: { password: await hashPassword(password), mustChangePassword: true, failures: 0, lockedUntil: null },
   });
   if (!operator) throw new Refused("Ce compte n'existe pas.");
   await (await sessions()).deleteMany({ operatorId: id });

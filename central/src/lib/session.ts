@@ -18,12 +18,11 @@ export async function clearSession() {
   (await cookies()).delete(NAME);
 }
 
-/** Sends to the missing step of the login, or away from what this role may not see. */
+/** Sends to the login, to the choice of a password, or away from what this role may not see. */
 export async function operator(...roles: OperatorRole[]): Promise<Operator> {
-  const session = await findSession(await sessionToken());
-  if (!session) redirect("/login");
-  if (!session.complete) redirect("/login/code");
-  if (session.operator.mustChangePassword) redirect("/login/password");
-  if (roles.length && !roles.includes(session.operator.role)) redirect("/");
-  return session.operator;
+  const operator = await findSession(await sessionToken());
+  if (!operator) redirect("/login");
+  if (operator.mustChangePassword) redirect("/login/password");
+  if (roles.length && !roles.includes(operator.role)) redirect("/");
+  return operator;
 }
