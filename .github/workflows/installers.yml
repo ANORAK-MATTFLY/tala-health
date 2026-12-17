@@ -134,6 +134,7 @@ jobs:
           if (Get-Process tala-server, redis-server -ErrorAction Ignore) { throw "The server did not stop with the app" }
 
       - name: Check that a hospital can go back to the published version
+        timeout-minutes: 30 # passes in about 10; stopping here keeps the log
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
