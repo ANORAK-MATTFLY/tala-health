@@ -62,6 +62,19 @@ def sign_in(address: str, code: str) -> None:
     assert (status, body["account"]) == (200, {"name": "Dr d'essai", "role": "administrator"}), (status, body)
     assert login("0000")[0] == 401
 
+    # The history of exams: a computer gives one, and finds it again with its patient.
+    patient = {"name": "Essai Paquet", "number": "PKG-4242", "birth_date": "", "study_date": "", "accession_number": "",
+               "study_uid": ""}
+    exam = {"id": "b2" * 16, "at": "2026-12-18T10:00:00+01:00", "analysed_by": "Dr d'essai", "model": "test",
+            "model_version": "1.0.0", "threshold": 0.42, "app_version": "1.0.0",
+            "summary": [{"side": "L", "outcome": "no_sign"}],
+            "result": {"breasts": [], "views": [], "problems": [], "evaluation": {"threshold": 0.42}}, "patient": patient}
+    token = body["token"]
+    status, answer = connection.ask("POST", "/api/breast/exams/incoming", [exam], token)
+    assert status == 204, (status, answer)
+    status, found = connection.ask("GET", "/api/breast/exams?q=PKG-4242", token=token)
+    assert status == 200 and [e["patient"]["name"] for e in found["exams"]] == ["Essai Paquet"], (status, found)
+
 
 if __name__ == "__main__":
     if len(sys.argv) != 2:
