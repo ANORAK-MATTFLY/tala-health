@@ -17,8 +17,9 @@ import zipfile
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from tala.api import hospital_database
-from tala.api.hospital_database import DATABASE, USER, execute, write_private
+from tala.hospital_server import database
+from tala.hospital_server.database import DATABASE, USER, execute, write_private
+from tala.hospital_server.identity import CERTIFICATE
 
 CODE_FILE = "backup.code"
 STATE_FILE = "backup.json"  # {"copy_to": folder, "problem": the last one}
@@ -91,14 +92,14 @@ def late(folder: Path) -> bool:
 
 def create(folder: Path, port: int, label: str = "") -> Path:
     dump = execute("pg_dump", "--format", "custom", "--no-owner", "--host", "127.0.0.1", "--port", str(port),
-                   "--username", USER, DATABASE, env={"PGPASSWORD": hospital_database.password(folder)},
+                   "--username", USER, DATABASE, env={"PGPASSWORD": database.password(folder)},
                    capture_output=True)
     if dump.returncode != 0:
         raise BackupProblem(f"La sauvegarde a échoué : {dump.stderr.decode(errors='replace').strip()}")
     content = io.BytesIO()
     with zipfile.ZipFile(content, "w") as archive:
         archive.writestr("database", dump.stdout)
-        archive.writestr("certificate.pem", (folder / "certificate.pem").read_bytes())
+        archive.writestr(CERTIFICATE, (folder / CERTIFICATE).read_bytes())
     backups = folder / "backups"
     backups.mkdir(exist_ok=True, mode=0o700)
     file = backups / f"tala-{datetime.now():%Y-%m-%d-%H%M%S}{f'-{label}' if label else ''}{SUFFIX}"
@@ -107,11 +108,12 @@ def create(folder: Path, port: int, label: str = "") -> Path:
     partial.replace(file)
     for old in existing(folder)[KEPT:]:
         old.unlink()
-    _copy(folder, file)
+    copy(folder, file)
     return file
 
 
-def _copy(folder: Path, file: Path) -> None:
+def copy(folder: Path, file: Path) -> None:
+    """On the other disk, if there is one. When it fails, the backup itself is still good: the menu says so."""
     target = state(folder).get("copy_to")
     if not target:
         return
@@ -131,7 +133,7 @@ def restore(folder: Path, port: int, file: Path, backup_code: str) -> None:
 
     try:
         with zipfile.ZipFile(io.BytesIO(_cipher(backup_code).decrypt(file.read_bytes()))) as archive:
-            dump, certificate = archive.read("database"), archive.read("certificate.pem").decode("ascii")
+            dump, certificate = archive.read("database"), archive.read(CERTIFICATE).decode("ascii")
     except OSError as exc:
         raise BackupProblem(f"Ce fichier ne peut pas être lu : {exc.strerror or exc}") from exc
     except (InvalidToken, zipfile.BadZipFile, KeyError) as exc:
@@ -141,12 +143,12 @@ def restore(folder: Path, port: int, file: Path, backup_code: str) -> None:
     incoming, dump_file = "tala_restored", folder / "restored.dump"
     try:
         dump_file.write_bytes(dump)
-        with hospital_database.connect(folder, port, "postgres") as connection:
+        with database.connect(folder, port, "postgres") as connection:
             connection.execute(f"DROP DATABASE IF EXISTS {incoming}")
             connection.execute(f"CREATE DATABASE {incoming}")
             done = execute("pg_restore", "--exit-on-error", "--no-owner", "--host", "127.0.0.1", "--port", str(port),
                            "--username", USER, "--dbname", incoming, dump_file,
-                           env={"PGPASSWORD": hospital_database.password(folder)}, capture_output=True)
+                           env={"PGPASSWORD": database.password(folder)}, capture_output=True)
             if done.returncode != 0:
                 connection.execute(f"DROP DATABASE {incoming}")
                 raise BackupProblem(f"La restauration a échoué : {done.stderr.decode(errors='replace').strip()}")
@@ -156,4 +158,4 @@ def restore(folder: Path, port: int, file: Path, backup_code: str) -> None:
         dump_file.unlink(missing_ok=True)
     write_private(folder / CODE_FILE, re.sub(r"[^A-Z0-9]", "", backup_code.upper()))
     # Last: the server sees that it was written, even if it is the same, and starts again to convert an older database.
-    write_private(folder / "certificate.pem", certificate)
+    write_private(folder / CERTIFICATE, certificate)

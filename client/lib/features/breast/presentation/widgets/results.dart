@@ -70,7 +70,7 @@ class StudyRate extends StatelessWidget {
 
   final double rate;
   final double? prevalence;
-  final String unit; // "des seins ayant un résultat semblable avaient un cancer" / "des vues ..."
+  final String unit; // similarBreasts or similarViews
   final bool compact;
 
   @override
@@ -149,8 +149,8 @@ class BreastVerdict extends StatelessWidget {
               rate: breast.cancerRateInStudy!,
               prevalence: ev.studyPrevalence,
               unit: breast.views > 1
-                  ? 'des seins ayant un résultat semblable avaient un cancer'
-                  : 'des vues ayant un résultat semblable montraient un sein atteint de cancer',
+                  ? similarBreasts
+                  : similarViews,
             ),
           AlertGauge(score: breast.score, threshold: ev.threshold, flagged: breast.flagged),
           const SizedBox(height: 10),
@@ -356,7 +356,7 @@ class _ViewCardState extends State<ViewCard> {
         StudyRate(
           rate: v.cancerRateInStudy!,
           prevalence: ev.studyPrevalence,
-          unit: 'des vues ayant un résultat semblable montraient un sein atteint de cancer',
+          unit: similarViews,
           compact: true,
         ),
       Text(flagged ? "Signal au-dessus du seuil d'alerte" : "Signal en dessous du seuil d'alerte",

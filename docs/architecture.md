@@ -15,8 +15,11 @@ tala-health/
 │   │   ├── accounts/        Accounts, roles, login sessions and access log: a plain Django app; its rules are in service.py
 │   │   ├── central/         The hospital's side of TALA Central: what waits to be sent, licences
 │   │   ├── updates/         New versions: signature, download in pieces, sharing with the hospital's computers
-│   │   ├── api/             HTTP: Django settings, URLs, views, errors, response shapes; composition root
-│   │   └── shared/          Settings (TALA_* environment variables)
+│   │   ├── hospital_link/   From a computer to its hospital server: logins, and whether their versions agree
+│   │   ├── api/             HTTP: Django settings, URLs, views, errors, response shapes, queue; composition root
+│   │   ├── hospital_server/ The hospital server's program: its menu, PostgreSQL, backups, certificate
+│   │   ├── desktop/         The program inside the desktop app: web server, Redis and worker
+│   │   └── shared/          Configuration (TALA_* environment variables, read only here), log file, background work
 │   └── tests/               unit/ (domain, use cases), api/ (HTTP with fakes), integration/ (real model)
 ├── client/                  Flutter desktop app (Windows, macOS) that clinicians install; talks to the API
 ├── central/                 TALA Central: the team's server for all hospitals (Next.js, MongoDB)
@@ -31,12 +34,19 @@ tala-health/
 └── .venvs/        (ignored) Extra environments for research smoke tests (TensorFlow, MedGemma)
 ```
 
+A package only uses those below it: `shared`, then `breast` and `accounts`, `updates`, `central`, `hospital_link`, `api`, and at
+the top the two programs, `hospital_server` and `desktop`. `backend/tests/unit/test_architecture.py` has the exact list and
+fails when a package uses another one: change the list only on purpose.
+
+The programs choose their settings with `config.export` before Django starts, so their modules that use Django
+(`server.py`, `menu.py`, `worker.py`) are imported by `main.py` only afterwards.
+
 ## Where the server runs
 
 | | Server | Account |
 |---|---|---|
-| **Installed app** (default) | Inside the app with its own Redis and worker, started and stopped by it (`api/standalone.py`, client `core/local_server.dart`). Listens on 127.0.0.1 on a free port: nothing leaves the computer | The first in the app at its first start (`POST /api/auth/setup`), the others by an administrator in the app |
-| **Installed app with a hospital server** | Same, for the analysis. Logins are checked by the hospital server (`api/hospital_server.py`), another program on the hospital's network, without a model: [hospital-server.md](hospital-server.md) | Created on the hospital server, in its menu, or by an administrator in any connected app |
+| **Installed app** (default) | Inside the app with its own Redis and worker, started and stopped by it (`desktop/`, client `core/local_server.dart`). Listens on 127.0.0.1 on a free port: nothing leaves the computer | The first in the app at its first start (`POST /api/auth/setup`), the others by an administrator in the app |
+| **Installed app with a hospital server** | Same, for the analysis. Logins are checked by the hospital server (`hospital_server/`), another program on the hospital's network, without a model: [hospital-server.md](hospital-server.md) | Created on the hospital server, in its menu, or by an administrator in any connected app |
 | **Analysis server** (its address is set under Réglages) | `make run` on one computer, used by several apps | Created by an administrator (`make account`) |
 
 All run the same code. The packaged server keeps the repository's layout, so `shared/config.py` finds its files the same
@@ -107,9 +117,9 @@ administrators answer 403 to the others.
 | `GET /api/health` | Liveness. The hospital server adds `"server": "hospital"` |
 
 The hospital server answers all of these except setup and the analyses. On a computer connected to one
-(`api/hospital_link.py`), login asks it, keeps a copy of the account for when it cannot be reached, and opens a session on
+(`hospital_link/`), login asks it, keeps a copy of the account for when it cannot be reached, and opens a session on
 the computer; requests about accounts and the log are passed on to it, with the login of the person. They answer 503 when it
-cannot be used. Both say in their headers which link they speak (`api/link_versions.py`): when they no longer understand each
+cannot be used. Both say in their headers which link they speak (`hospital_link/versions.py`): when they no longer understand each
 other, login carries a `warning` that says which one to update. It also has one when the hospital server did not answer.
 
 | Method and path | Purpose |
@@ -132,8 +142,8 @@ rebuilt from their pixels, with everything beside the breast painted black.
 connected hospitals (`GET /api/v1/updates` there), or from a USB stick.
 
 **Databases.** The server on each computer uses SQLite: one file, nothing to run. The hospital server runs its own PostgreSQL
-(`api/hospital_database.py`), ready for several computers writing exams at once. Both use the same models and migrations. A
-copy is made just before a migration changes a database in use (`api/before_update.py`).
+(`hospital_server/database.py`), ready for several computers writing exams at once. Both use the same models and migrations. A
+copy is made just before a migration changes a database in use (`updates/before_update.py`).
 
 An analysis answers 503 when the queue is stopped or the result takes almost 3 minutes, when the app would give up.
 
@@ -143,6 +153,6 @@ An analysis answers 503 when the queue is stopped or the result takes almost 3 m
 2. `src/tala/cervix/application`: its use case.
 3. `src/tala/cervix/infrastructure`: the model adapter.
 4. Wire it in `api/container.py`, add its views under `/api/cervix/...` in `api/urls.py`, and enable its tab in the client (`ExamKind` in
-   `client/lib/features/breast/presentation/home_screen.dart`).
+   `client/lib/features/breast/presentation/widgets/exam_card.dart`).
 
 Contexts don't import each other. Anything truly shared goes in `shared/`.

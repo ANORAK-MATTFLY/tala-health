@@ -23,6 +23,7 @@ from tala.accounts.service import Locked, Refused, WrongPin
 from tala.api import presenters
 from tala.breast.domain.errors import LabelsNeeded, NothingToAnalyse, TooManyImages, UnknownDemoCase
 from tala.central.service import CentralProblem
+from tala.hospital_link.errors import HospitalServerProblem
 from tala.updates.service import UpdateProblem
 
 
@@ -32,10 +33,6 @@ class TooLarge(Exception):
 
 class Unavailable(Exception):
     """The analysis queue gave no result."""
-
-
-class HospitalServerProblem(Exception):
-    """The hospital server is needed and cannot be used."""
 
 
 STATUS = {LabelsNeeded: 422, TooManyImages: 422, NothingToAnalyse: 422, UnknownDemoCase: 404, TooLarge: 413,

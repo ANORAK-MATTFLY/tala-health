@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import os
 import sys
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 # The installed app (packaging/tala_server.spec) carries the files it needs in the same layout as the repository.
@@ -25,18 +25,10 @@ def version() -> str:
     return file.read_text(encoding="ascii").strip() if _FROZEN and file.is_file() else "0.0.0"
 
 
-def database_path() -> Path:
-    return _path("TALA_DATABASE", REPO_ROOT / "backend" / "tala.sqlite3")
-
-
 def update_public_key() -> str:
     """Of the TALA team (packaging/sign_release.py). Empty until it is made: no update is then accepted."""
     file = REPO_ROOT / "backend" / "config" / "update_key.txt"
     return file.read_text(encoding="ascii").strip() if file.is_file() else ""
-
-
-def updates_dir() -> Path:
-    return _path("TALA_UPDATES_DIR", database_path().parent / "updates")
 
 
 def redis_server_path() -> Path:
@@ -44,8 +36,76 @@ def redis_server_path() -> Path:
     return REPO_ROOT / "artifacts" / "redis" / ("redis-server.exe" if sys.platform == "win32" else "redis-server")
 
 
+def postgres_bin() -> Path | None:
+    """Where PostgreSQL's programs are, when they are not where we look for them."""
+    folder = os.environ.get("TALA_POSTGRES_BIN")
+    return Path(folder) if folder else None
+
+
+@dataclass(frozen=True)
+class ServerConfig:
+    """What kind of server this process is. Each field is an environment variable: `debug` is TALA_DEBUG.
+
+    `make run` takes them from the shell. The installed programs choose them with `export` before Django starts; their
+    worker, another process, then finds the same ones. Django reads them in tala.api.settings, and the rest of the code
+    asks Django.
+    """
+
+    database: Path  # of a computer; the hospital server has PostgreSQL
+    updates_dir: Path  # where the installers of a new version wait
+    update_public_key: str  # who may sign them
+    licence_public_key: str
+    secret_key: str
+    debug: bool
+    allowed_hosts: tuple[str, ...]
+    time_zone: str
+    standalone: bool  # inside the desktop app
+    redis_url: str | None
+    hospital_server: str | None  # its address, on a computer connected to one
+    hospital_server_code: str
+    is_hospital_server: bool
+    postgres_port: int | None
+    postgres_password: str
+
+    @classmethod
+    def from_env(cls) -> ServerConfig:
+        env = os.environ.get
+        database = _path("TALA_DATABASE", REPO_ROOT / "backend" / "tala.sqlite3")
+        postgres_port = env("TALA_POSTGRES_PORT")
+        return cls(
+            database=database,
+            updates_dir=_path("TALA_UPDATES_DIR", database.parent / "updates"),
+            update_public_key=env("TALA_UPDATE_PUBLIC_KEY") or update_public_key(),
+            licence_public_key=env("TALA_LICENCE_PUBLIC_KEY", ""),
+            secret_key=env("TALA_SECRET_KEY", ""),
+            debug=env("TALA_DEBUG") == "1",
+            allowed_hosts=tuple(filter(None, env("TALA_ALLOWED_HOSTS", "").split(","))),
+            time_zone=env("TALA_TIME_ZONE", "Africa/Kinshasa"),
+            standalone=env("TALA_STANDALONE") == "1",
+            redis_url=env("TALA_REDIS_URL") or None,
+            hospital_server=env("TALA_HOSPITAL_SERVER") or None,
+            hospital_server_code=env("TALA_HOSPITAL_SERVER_CODE", ""),
+            is_hospital_server=env("TALA_IS_HOSPITAL_SERVER") == "1",
+            postgres_port=int(postgres_port) if postgres_port else None,
+            postgres_password=env("TALA_POSTGRES_PASSWORD", ""),
+        )
+
+
+def export(**changes: object) -> None:
+    """Changes these fields of ServerConfig, for this process and those it starts. Before Django starts: it reads them
+    only once."""
+    replace(ServerConfig.from_env(), **changes)  # refuses a name that does not exist
+    for name, value in changes.items():
+        if isinstance(value, tuple):
+            value = ",".join(value)
+        os.environ[f"TALA_{name.upper()}"] = "1" if value is True else str(value or "")
+    os.environ["DJANGO_SETTINGS_MODULE"] = "tala.api.settings"
+
+
 @dataclass(frozen=True)
 class Settings:
+    """Where the model and its files are."""
+
     artifacts_dir: Path
     third_party_dir: Path
     model_card: Path

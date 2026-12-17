@@ -5,28 +5,26 @@ hospital server gets them from it. This only prepares files: a person starts the
 """
 from __future__ import annotations
 
-import logging
 import sys
-import threading
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from pathlib import Path
 
 from django.conf import settings
 
 from tala.accounts import service as accounts
 from tala.accounts.models import Event
+from tala.shared.background import Background
 from tala.shared.config import version
 from tala.updates import store
 from tala.updates.manifest import SYSTEMS, File, Manifest, NotAnUpdate, numbers, read
 from tala.updates.models import Update
-from tala.updates.store import CannotReceive
+from tala.updates.receiver import Receiver
+from tala.updates.store import CannotReceive, Source
 
 RETRY_SECONDS = 5 * 60
-log = logging.getLogger("tala")
-_wake = threading.Event()
-_receiving = threading.Lock()
-_find_url: Callable[[str, str], str]  # set by `start`
-_problems: dict[str, str] = {}  # by system: why it is not here yet
+FindUrl = Callable[[str, str], str]  # the address of the installer of a version for a system, or CannotReceive
+receiver = Receiver()
+downloads = Background(RETRY_SECONDS, "Updates")
 
 
 class UpdateProblem(Exception):
@@ -66,7 +64,7 @@ def announce(text: str) -> Manifest:
         update.manifest, update.approved_by = text.strip(), ""
         update.save()
         store.keep_only(new)
-        _problems.clear()
+        receiver.forget_problems()
     return new
 
 
@@ -78,7 +76,7 @@ def approve(by: str, computer: str = "") -> None:
         update.approved_by = by
         update.save()
         accounts.record(Event.Action.UPDATE_ALLOWED, by, f"Version {manifest.version}", computer)
-    _wake.set()
+    downloads.soon()
 
 
 def accept_approval() -> None:
@@ -105,7 +103,7 @@ def need(system: str) -> None:
     if manifest is not None and system in SYSTEMS and system not in update.systems:
         update.systems = [*update.systems, system]
         update.save()
-        _wake.set()
+        downloads.soon()
 
 
 def state(system: str) -> dict:
@@ -120,33 +118,24 @@ def state(system: str) -> dict:
         "approved": bool(update.approved_by),
         "ready": complete,
         "progress": 1 if complete else min(store.received(manifest, file) / file.size, 0.99),
-        "problem": "" if complete else _problems.get(system, ""),
+        "problem": "" if complete else receiver.problem(system),
         "manifest": update.manifest,
     }
 
 
-def receive(system: str, source: store.Source | None = None) -> None:
-    """From the internet by default. What was received stays after a cut: calling it again continues."""
-    fetch(system, *file_for(system), source)
+def receive(system: str, source: Source) -> None:
+    receiver.fetch(system, *file_for(system), source)
 
 
-def fetch(system: str, manifest: Manifest, file: File, source: store.Source | None = None) -> None:
-    """The long part of `receive`, which does not use the database."""
-    if not _receiving.acquire(blocking=False):
-        return  # already on it
-    try:
-        # The link is asked for each time: it only works for a while.
-        store.receive(manifest, file, source or store.from_url(file.url or _find_url(manifest.version, system)))
-        _problems.pop(system, None)
-        log.info("Update %s received for %s", manifest.version, system)
-    except CannotReceive as exc:
-        log.error("Update: %s", exc)
-        _problems[system] = str(exc)
-    except (OSError, ValueError) as exc:  # no internet, cut connection
-        log.warning("Update not received yet: %r", exc)
-        _problems[system] = "La connexion a été coupée. Le téléchargement continuera tout seul."
-    finally:
-        _receiving.release()
+def download(system: str, find_url: FindUrl) -> None:
+    """From the internet."""
+    manifest, file = file_for(system)
+
+    def read(start: int) -> Iterator[bytes]:
+        # The address is asked for each time: it only works for a while.
+        yield from store.from_url(file.url or find_url(manifest.version, system))(start)
+
+    receiver.fetch(system, manifest, file, read)
 
 
 def installer(system: str) -> Path:
@@ -180,24 +169,16 @@ def import_from(folder: Path) -> tuple[Manifest, list[str]]:
     return manifest, copied
 
 
-def start(find_url: Callable[[str, str], str]) -> None:
-    """In the background, where updates come from the internet. `find_url` gives the address of the installer of a
-    version for a system; it raises CannotReceive when there is none."""
-    global _find_url
-    _find_url = find_url
+def start(find_url: FindUrl) -> None:
+    """In the background, where updates come from the internet."""
+    downloads.start(lambda: _download_what_is_missing(find_url))
 
-    def loop() -> None:
-        while True:
-            _wake.clear()
-            try:
-                update, manifest = known()
-                store.keep_only(manifest)
-                if manifest is not None and update.approved_by:
-                    for system in update.systems:
-                        if system in manifest.files and not store.is_complete(manifest, manifest.files[system]):
-                            receive(system)
-            except Exception:
-                log.exception("Updates")
-            _wake.wait(RETRY_SECONDS)
 
-    threading.Thread(target=loop, daemon=True).start()
+def _download_what_is_missing(find_url: FindUrl) -> None:
+    update, manifest = known()
+    store.keep_only(manifest)
+    if manifest is None or not update.approved_by:
+        return
+    for system in update.systems:
+        if system in manifest.files and not store.is_complete(manifest, manifest.files[system]):
+            download(system, find_url)

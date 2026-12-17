@@ -3,7 +3,9 @@ import 'dart:io';
 
 import 'package:crypto/crypto.dart';
 
-/// The server that holds the hospital's accounts (backend/src/tala/api/hospital_server.py). Each computer still analyses
+import 'wording.dart';
+
+/// The server that holds the hospital's accounts (backend/src/tala/hospital_server/). Each computer still analyses
 /// its own images, which are not sent there.
 class HospitalServer {
   const HospitalServer(this.address, this.code);
@@ -20,9 +22,9 @@ class HospitalServer {
   /// What the administrator typed; throws FormatException, with a message for the user.
   factory HospitalServer.parse(String address, String code) {
     final text = address.trim().replaceFirst(RegExp('^https?://'), '');
-    if (text.isEmpty) throw const FormatException("Indiquez l'adresse du serveur.");
+    if (text.isEmpty) throw const FormatException(addressMissing);
     final uri = Uri.tryParse('https://$text');
-    if (uri == null || !RegExp(r'^[A-Za-z0-9.-]+$').hasMatch(uri.host)) throw const FormatException('Adresse invalide.');
+    if (uri == null || !RegExp(r'^[A-Za-z0-9.-]+$').hasMatch(uri.host)) throw const FormatException(addressInvalid);
     final letters = code.toUpperCase().replaceAll(RegExp('[^A-Z0-9]'), '');
     if (letters.length != 16) throw const FormatException('Le code du serveur a 16 lettres et chiffres.');
     return HospitalServer('${uri.host}:${uri.hasPort ? uri.port : defaultPort}', letters);

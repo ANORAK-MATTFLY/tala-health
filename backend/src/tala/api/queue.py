@@ -1,5 +1,5 @@
 """The analysis queue: the server puts each exam in Redis and a worker (Celery) analyses them in turn. Used by the
-server inside the desktop app, which starts both (standalone.py).
+server inside the desktop app, which starts both (tala.desktop).
 
 The app sees no difference: its request waits for the result. Redis only passes things on. An exam is deleted once
 analysed or when its request gives up, a result once read, and both expire by themselves if a program crashes. Celery's

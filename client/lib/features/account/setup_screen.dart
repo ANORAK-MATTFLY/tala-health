@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/settings.dart';
 import '../../core/theme.dart';
+import '../../core/wording.dart';
 import '../breast/data/tala_api.dart';
 import '../breast/presentation/widgets/dialogs.dart';
 import 'account_page.dart';
@@ -42,7 +43,7 @@ class _SetupScreenState extends State<SetupScreen> {
     final problem = _name.text.trim().isEmpty || _pin.text.length != 4
         ? 'Indiquez votre nom et un code PIN de 4 chiffres.'
         : _pin.text != _pinAgain.text
-            ? 'Les deux codes PIN sont différents.'
+            ? pinsDiffer
             : null;
     setState(() {
       _message = problem;
@@ -80,7 +81,7 @@ class _SetupScreenState extends State<SetupScreen> {
           onSubmitted: _pinAgainFocus.requestFocus),
       const SizedBox(height: 14),
       PinField(
-          controller: _pinAgain, focusNode: _pinAgainFocus, label: 'Le même code PIN, encore une fois', onSubmitted: _create),
+          controller: _pinAgain, focusNode: _pinAgainFocus, label: pinAgain, onSubmitted: _create),
       if (_message != null) ...[
         const SizedBox(height: 14),
         Text(_message!, style: TextStyle(color: c.errInk)),

@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:http/http.dart' as http;
 
+import '../../../core/wording.dart';
 import '../../account/account.dart';
 import '../../central/central.dart';
 import '../../updates/update_card.dart';
@@ -83,7 +84,7 @@ class TalaApi {
       _token = token;
       return Account.fromJson(account);
     }
-    throw TalaApiException("Ce serveur n'a pas répondu comme un serveur TALA.");
+    throw TalaApiException(notATalaServer);
   }
 
   /// Signs out at once here; the server is told if it can be reached, otherwise the login expires by itself.
@@ -130,7 +131,7 @@ class TalaApi {
   Future<CentralState> _central(String method, [Object? data]) async {
     final body = await _sendJson(method, '/api/central', data);
     if (body is Map<String, dynamic>) return CentralState.fromJson(body);
-    throw TalaApiException("Ce serveur n'a pas répondu comme un serveur TALA.");
+    throw TalaApiException(notATalaServer);
   }
 
   /// The doctor's opinions, by side. With [files], anonymised copies of the images too; returns how many.
@@ -162,7 +163,7 @@ class TalaApi {
   Future<UpdateState> _update(String method, String what) async {
     final body = await _sendJson(method, '/api/updates$what', method == 'GET' ? null : const {});
     if (body is Map<String, dynamic>) return UpdateState.fromJson(body);
-    throw TalaApiException("Ce serveur n'a pas répondu comme un serveur TALA.");
+    throw TalaApiException(notATalaServer);
   }
 
   http.MultipartRequest _upload(String path, List<UploadFile> files, Map<int, ViewLabel> labels) {

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/theme.dart';
+import '../../core/wording.dart';
 import '../breast/data/tala_api.dart';
 import 'account.dart';
 import 'account_page.dart';
@@ -119,7 +120,7 @@ class _PinDialogState extends State<_PinDialog> {
           PinField(
               controller: _pin, focusNode: _pinFocus, label: 'Nouveau code PIN (4 chiffres)', onSubmitted: _againFocus.requestFocus),
           PinField(
-              controller: _again, focusNode: _againFocus, label: 'Le même code PIN, encore une fois', onSubmitted: () {}),
+              controller: _again, focusNode: _againFocus, label: pinAgain, onSubmitted: () {}),
         ],
         problem: () => _pinProblem(_pin, _again) ??
             (widget.askCurrent && _current.text.length != 4 ? 'Indiquez votre code PIN actuel.' : null),
@@ -130,7 +131,7 @@ class _PinDialogState extends State<_PinDialog> {
 String? _pinProblem(TextEditingController pin, TextEditingController again) => pin.text.length != 4
     ? 'Le code PIN doit avoir 4 chiffres.'
     : pin.text != again.text
-        ? 'Les deux codes PIN sont différents.'
+        ? pinsDiffer
         : null;
 
 class _NewAccountDialog extends StatefulWidget {
@@ -164,7 +165,7 @@ class _NewAccountDialogState extends State<_NewAccountDialog> {
           NameField(controller: _name, next: _pinFocus, label: 'Nom de la personne'),
           PinField(controller: _pin, focusNode: _pinFocus, label: 'Code PIN (4 chiffres)', onSubmitted: _againFocus.requestFocus),
           PinField(
-              controller: _again, focusNode: _againFocus, label: 'Le même code PIN, encore une fois', onSubmitted: () {}),
+              controller: _again, focusNode: _againFocus, label: pinAgain, onSubmitted: () {}),
           RadioGroup<Role>(
             groupValue: _role,
             onChanged: (role) => setState(() => _role = role!),

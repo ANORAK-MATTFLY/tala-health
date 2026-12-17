@@ -54,3 +54,14 @@ String abnormalityName(String a) => switch (a) {
 
 /// French thousands separator: 2601 -> "2 601" (non-breaking space).
 String thousands(int n) => n.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+$)'), (_) => '\u00A0');
+
+// Sentences said in several places.
+const addressMissing = "Indiquez l'adresse du serveur.";
+const addressInvalid = 'Adresse invalide.';
+const notATalaServer = "Ce serveur n'a pas répondu comme un serveur TALA.";
+const pinAgain = 'Le même code PIN, encore une fois';
+const pinsDiffer = 'Les deux codes PIN sont différents.';
+
+/// After a rate of the study: "85 % des seins...".
+const similarBreasts = 'des seins ayant un résultat semblable avaient un cancer';
+const similarViews = 'des vues ayant un résultat semblable montraient un sein atteint de cancer';

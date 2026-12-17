@@ -92,8 +92,8 @@ be running for the menu to work.
 
 ```bash
 cd backend
-uv run python -m tala.api.hospital_server run --data-dir /tmp/hospital    # serve
-uv run python -m tala.api.hospital_server --data-dir /tmp/hospital        # the menu, in another terminal
+uv run python -m tala.hospital_server.main run --data-dir /tmp/hospital    # serve
+uv run python -m tala.hospital_server.main --data-dir /tmp/hospital        # the menu, in another terminal
 # From the root, a computer connected to it, with its own database of copied accounts:
 TALA_DATABASE=/tmp/computer.sqlite3 TALA_HOSPITAL_SERVER=127.0.0.1:8443 TALA_HOSPITAL_SERVER_CODE=<code> make run
 make hospital-server-bundle                                               # from the root: the package, checked
@@ -101,8 +101,7 @@ make hospital-server-bundle                                               # from
 
 With `make client-run`, the choice made under Réglages does not reach `make run`: use these variables instead.
 
-The code: `backend/src/tala/api/hospital_server.py` (the server), `hospital_database.py`,
-`hospital_backup.py`, `hospital_link.py` (the computer's side), `link_versions.py` (when to change the link's number),
-`packaging/hospital_server/` (Windows). It also runs on Linux and macOS, but only Windows has an installer.
-`.github/workflows/hospital-server.yml` builds it and checks that it installs, restarts, restores a backup, updates and
-uninstalls.
+The code: `backend/src/tala/hospital_server/` (the server, its menu, PostgreSQL, backups), `backend/src/tala/hospital_link/`
+(the computer's side; `versions.py` says when to change the link's number), `packaging/hospital_server/` (Windows). It also
+runs on Linux and macOS, but only Windows has an installer. `.github/workflows/hospital-server.yml` builds it and checks that
+it installs, restarts, restores a backup, updates and uninstalls.

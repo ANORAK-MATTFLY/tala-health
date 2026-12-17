@@ -10,9 +10,9 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from tala.api import hospital_link
 from tala.api.authentication import IsAdministrator
-from tala.api.errors import HospitalServerProblem
+from tala.hospital_link import service as hospital_link
+from tala.hospital_link.errors import HospitalServerProblem
 from tala.updates import service, store
 
 PIECE = 2 * 1024 * 1024
@@ -80,7 +80,7 @@ class Preparation(APIView):
         if state.get("ready") and not state["installable"]:
             manifest, file = service.file_for(system)
             source = hospital_link.update_source(system, manifest.version, file.size)
-            threading.Thread(target=service.fetch, args=(system, manifest, file, source), daemon=True).start()
+            threading.Thread(target=service.receiver.fetch, args=(system, manifest, file, source), daemon=True).start()
         return _for_app(state)
 
 
