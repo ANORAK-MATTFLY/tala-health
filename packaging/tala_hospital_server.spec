@@ -14,6 +14,7 @@ hiddenimports = [
     *collect_submodules("tala.central"),
     *collect_submodules("tala.updates"),
     *collect_submodules("tala.accounts"),  # Django finds its migrations and commands by name
+    *collect_submodules("tala.exams"),
     "tala.hospital_link.versions",  # Django middleware
     "tala.api.authentication",
     "tala.api.hospital_server_urls",
