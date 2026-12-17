@@ -2,26 +2,19 @@
 # a hospital needs nothing else (they have no demo case: not in git); and the hospital server for Windows, optional, which
 # shares accounts between computers and has no model.
 # The model may not be given to anyone outside the project yet: see docs/licences.md.
-#   - app or server changed on master, or started by hand (Actions > Installers > Run workflow): downloadable from the run
-#     page for 30 days
-#   - version tag (git tag v1.2.0 && git push origin v1.2.0): also attached to a GitHub release
+#   - started by hand (Actions > Installers > Run workflow): Windows, and macOS when asked; downloadable for 30 days
+#   - version tag (git tag v1.2.0 && git push origin v1.2.0): all of them, also attached to a GitHub release
+# Not after each merge: GitHub bills a Windows minute as 2 and a macOS minute as 10, so a full build costs about 100.
 # The installers are not signed yet: see client/README.md.
 name: Installers
 
 on:
   push:
-    branches: [master]
     tags: ["v*"]
-    paths: # does not apply to tags
-      - "client/**"
-      - "backend/**"
-      - "packaging/**"
-      - "scripts/**"
-      - ".github/workflows/installers.yml"
   workflow_dispatch:
     inputs:
-      windows_only:
-        description: "Only Windows: quicker, to try a change"
+      macos:
+        description: "Also macOS: expensive. On a Mac, make client-dmg builds it for free"
         type: boolean
         default: false
 
@@ -43,7 +36,7 @@ jobs:
     name: Windows installer
     needs: tests
     runs-on: windows-latest
-    timeout-minutes: 60
+    timeout-minutes: 40 # takes about 15: a build that is stuck costs money too
     defaults:
       run:
         shell: pwsh
@@ -150,10 +143,10 @@ jobs:
 
   macos:
     name: macOS installer
-    if: ${{ !inputs.windows_only }}
+    if: ${{ inputs.macos || startsWith(github.ref, 'refs/tags/v') }}
     needs: tests
     runs-on: macos-latest
-    timeout-minutes: 60
+    timeout-minutes: 30
     env:
       TALA_DEVICE: cpu # the GPU of GitHub's virtual Macs has too little memory for the model
     steps:

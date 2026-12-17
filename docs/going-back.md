@@ -53,6 +53,6 @@ Images and results are not concerned: they are never stored.
 
 - A change that the previous version cannot read (a table or a column renamed or removed) makes step 4 necessary. Avoid it: add first,
   and remove in a later version. Say it in the history of `releasing.md`.
-- The workflows do all of this on Windows, from the published version: `packaging/hospital_server/check_installer.ps1` at each pull
-  request, `client/installer/check_going_back.ps1` when the installers are built. **When a version is published, change `v1.1.0` in
+- The workflows do all of this on Windows, from the published version: `packaging/hospital_server/check_installer.ps1` in pull
+  requests that change its package, `client/installer/check_going_back.ps1` when the installers are built. **When a version is published, change `v1.1.0` in
   both workflows to it.**

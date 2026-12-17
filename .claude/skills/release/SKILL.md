@@ -10,9 +10,12 @@ argument-hint: "[installers | 1.2.3]"
 
 `.github/workflows/installers.yml` builds the installers (the app for Windows and macOS, the hospital server for Windows):
 
-- **Push to `master`** (when the app or the server changed), or a run started by hand: installers kept 30 days on the
-  run's page. The "GitHub release" job is **skipped: this is normal**, not a failure.
-- **Push of a tag `vX.Y.Z`**: the same, then that job attaches them to a permanent GitHub release.
+- **Started by hand**: `gh workflow run installers.yml --ref master`, for Windows only; add `-f macos=true` for macOS too.
+  Installers kept 30 days on the run's page. The "GitHub release" job is **skipped: this is normal**, not a failure.
+- **Push of a tag `vX.Y.Z`**: all of them, then that job attaches them to a permanent GitHub release.
+
+A merge builds nothing. **Builds cost money**: about 50 billed minutes for Windows, 50 more for macOS, out of a monthly
+allowance. Do not start one without a reason, and never two for the same commit. On a Mac, `make client-dmg` is free.
 
 Decide from the request which one is wanted. If it is unclear, give the latest installers: that changes nothing.
 
@@ -24,15 +27,16 @@ gh run download <databaseId> --dir client/build/installers/<first 7 characters o
 ```
 
 Say which commit they come from, whether `origin/master` has newer commits, and where the files are. If there is no
-successful run, or its files have expired: `gh workflow run installers.yml --ref master`, then follow it as below.
+successful run, if its files have expired, or if the user needs newer commits: start one by hand, then follow it as below.
 
 ## Publish a version
 
 1. **Check**, after `git fetch --tags origin`. Stop and explain if one of these is not true:
    - on `master`, nothing uncommitted, and the same commit as `origin/master`. Do not commit or push the user's work
      unless they ask;
-   - the latest Installers run for that commit succeeded (`gh run list --workflow installers.yml --commit <sha>`). There
-     is none when only docs changed: then look at the last commit that has one.
+   - an Installers run succeeded on Windows since the last change to the libraries (`backend/uv.lock`,
+     `client/pubspec.lock`), `packaging/` or `client/windows/` (`gh run list --workflow installers.yml --branch master`). If
+     not, propose to start one by hand first: a problem found after the tag uses up the version number.
 2. **Choose the version**: the one given, otherwise propose the next after the latest `v*` tag (`v1.0.0` if there is none):
    last number for fixes, middle one for new features. It must be `X.Y.Z`, and the tag must not exist. The tag sets the
    installers' version: `client/pubspec.yaml` does not need to change.

@@ -21,7 +21,7 @@ make hospital-server-bundle   # optional server sharing accounts between a hospi
 
 Changes go through a pull request: the git hook refuses a push to `master`.
 
-CI (`.github/workflows/ci.yml`) runs the tests on every push and pull request. `installers.yml` builds the
+CI (`.github/workflows/ci.yml`) runs the tests on each pull request and on `master`. `installers.yml` builds the
 Windows and macOS installers, which contain the server and the model and work without internet (see
 [client/README.md](client/README.md)). The tests that need the real model
 weights (`make test-model`) run locally only, because the weights are not in git.

@@ -1,13 +1,20 @@
 # Build the Windows installer of the hospital server, and check it on a real Windows. It has no model, so it is quick: it
-# runs in pull requests too, unlike installers.yml, which calls it for releases.
+# runs in pull requests too, unlike installers.yml, which calls it for releases. Only those that touch what is special to
+# Windows or to the package: its other code is tested on Linux by ci.yml, for much less.
 name: Hospital server
 
 on:
   pull_request:
     paths:
-      - "backend/**"
-      - "packaging/**"
+      - "packaging/hospital_server/**"
+      - "packaging/*hospital_server*"
+      - "packaging/version.py"
       - "scripts/fetch_postgres.sh"
+      - "backend/uv.lock"
+      - "backend/src/tala/api/before_update.py"
+      - "backend/src/tala/api/hospital_backup.py"
+      - "backend/src/tala/api/hospital_database.py"
+      - "backend/src/tala/api/hospital_server.py"
       - ".github/workflows/hospital-server.yml"
   workflow_dispatch:
   workflow_call: # installers.yml
@@ -24,7 +31,7 @@ jobs:
   hospital-server:
     name: Hospital server installer
     runs-on: windows-latest
-    timeout-minutes: 40
+    timeout-minutes: 25
     defaults:
       run:
         shell: pwsh

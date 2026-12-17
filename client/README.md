@@ -38,7 +38,7 @@ connection is slow. GitHub's have no demonstration cases, which are not in git; 
 
 **Do not give them to a hospital before Mammo-CLIP's authors agree**: see [docs/licences.md](../docs/licences.md).
 
-It runs when the app or the server changes on `master`, or by hand from the Actions page. Publishing a version, which also
+It runs for each version published, or by hand from the Actions page: not after a merge, to save money. Publishing a version, which also
 creates a GitHub release: [docs/releasing.md](../docs/releasing.md).
 
 `make client-dmg` builds the macOS one locally (about 3 minutes).

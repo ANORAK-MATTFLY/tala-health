@@ -1,10 +1,11 @@
-# CI: run the test suite on every push and pull request.
+# CI: run the test suite on each pull request, and on master after a merge. Not on other pushes: a branch with a pull request
+# would run it twice.
 # Real-model tests need the weights, which are not in git, so only the fast tests (fake models) run here.
 name: CI
 
 on:
   push:
-    branches: ["**"] # tags are tested by installers.yml
+    branches: [master] # tags are tested by installers.yml
   pull_request:
   workflow_dispatch:
   workflow_call: # installers.yml runs these tests before building
