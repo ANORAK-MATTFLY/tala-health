@@ -3,41 +3,41 @@
 The database holds only accounts, their open sessions, the access log (tala.accounts), and what waits to be sent to TALA
 Central (tala.central): figures of exams without the patient, and anonymised images that the doctor chose to share.
 """
-import os
-
 from django.core.management.utils import get_random_secret_key
 
-from tala.shared.config import database_path, update_public_key, updates_dir
+from tala.shared.config import ServerConfig
+
+config = ServerConfig.from_env()
 
 # Signs nothing (login tokens are random and kept in the database), so a new key at each start is harmless.
-SECRET_KEY = os.environ.get("TALA_SECRET_KEY") or get_random_secret_key()
-DEBUG = os.environ.get("TALA_DEBUG") == "1"
+SECRET_KEY = config.secret_key or get_random_secret_key()
+DEBUG = config.debug
 # The names or addresses clients may use for this server, e.g. TALA_ALLOWED_HOSTS=192.168.1.20,tala.hopital.cd
-ALLOWED_HOSTS = ["127.0.0.1", "localhost", *filter(None, os.environ.get("TALA_ALLOWED_HOSTS", "").split(","))]
+ALLOWED_HOSTS = ["127.0.0.1", "localhost", *config.allowed_hosts]
 
-# Set by tala.api.standalone: the server runs inside the desktop app, for this computer only. Its user may then create
+# Set by tala.desktop: the server runs inside the desktop app, for this computer only. Its user may then create
 # the first account from the app; elsewhere only an administrator can (create_account).
-STANDALONE = os.environ.get("TALA_STANDALONE") == "1"
+STANDALONE = config.standalone
 
-# This process is the hospital server: accounts only, for the computers of a hospital (tala.api.hospital_server).
-IS_HOSPITAL_SERVER = os.environ.get("TALA_IS_HOSPITAL_SERVER") == "1"
+# This process is the hospital server: accounts only, for the computers of a hospital (tala.hospital_server).
+IS_HOSPITAL_SERVER = config.is_hospital_server
 
 # On a computer connected to a hospital server: its address ("192.168.1.20:8443") and code. Logins are checked there
-# (tala.api.hospital_link); images are still analysed here.
-HOSPITAL_SERVER = os.environ.get("TALA_HOSPITAL_SERVER")
-HOSPITAL_SERVER_CODE = os.environ.get("TALA_HOSPITAL_SERVER_CODE", "")
+# (tala.hospital_link); images are still analysed here.
+HOSPITAL_SERVER = config.hospital_server
+HOSPITAL_SERVER_CODE = config.hospital_server_code
 
 # Checks the licences of hospitals that never connected to TALA Central (tala.central): the key shown by its
 # `pnpm licence-key`, base64. The others receive it when they connect.
-LICENCE_PUBLIC_KEY = os.environ.get("TALA_LICENCE_PUBLIC_KEY", "")
+LICENCE_PUBLIC_KEY = config.licence_public_key
 
 # Updates (tala.updates): who may sign them, and where the installers wait.
-UPDATE_PUBLIC_KEY = os.environ.get("TALA_UPDATE_PUBLIC_KEY") or update_public_key()
-UPDATES_DIR = updates_dir()
+UPDATE_PUBLIC_KEY = config.update_public_key
+UPDATES_DIR = config.updates_dir
 
-# Analyses go through this queue to a worker (tala.api.queue). Set by tala.api.standalone; without it (`make run`), the
+# Analyses go through this queue to a worker (tala.api.queue). Set by tala.desktop; without it (`make run`), the
 # server analyses the images itself.
-REDIS_URL = os.environ.get("TALA_REDIS_URL")
+REDIS_URL = config.redis_url
 
 ROOT_URLCONF = "tala.api.hospital_server_urls" if IS_HOSPITAL_SERVER else "tala.api.urls"
 ASGI_APPLICATION = "tala.api.asgi.application"
@@ -46,19 +46,19 @@ INSTALLED_APPS = ["django.contrib.contenttypes", "django.contrib.auth", "rest_fr
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     "django.middleware.common.CommonMiddleware",  # this is what enforces ALLOWED_HOSTS
-    *(["tala.api.link_versions.refuse_old_computers"] if IS_HOSPITAL_SERVER else []),
+    *(["tala.hospital_link.versions.refuse_old_computers"] if IS_HOSPITAL_SERVER else []),
 ]
 APPEND_SLASH = False
 USE_TZ = True
-TIME_ZONE = os.environ.get("TALA_TIME_ZONE", "Africa/Kinshasa")  # for the logs
+TIME_ZONE = config.time_zone  # for the logs
 
-# The hospital server starts its own PostgreSQL (tala.api.hospital_database). A computer needs no more than a file.
-if "TALA_POSTGRES_PORT" in os.environ:
+# The hospital server starts its own PostgreSQL (tala.hospital_server.database). A computer needs no more than a file.
+if config.postgres_port:
     DATABASES = {"default": {"ENGINE": "django.db.backends.postgresql", "HOST": "127.0.0.1",
-                             "PORT": os.environ["TALA_POSTGRES_PORT"], "NAME": "tala", "USER": "tala",
-                             "PASSWORD": os.environ["TALA_POSTGRES_PASSWORD"]}}
+                             "PORT": config.postgres_port, "NAME": "tala", "USER": "tala",
+                             "PASSWORD": config.postgres_password}}
 else:
-    DATABASES = {"default": {"ENGINE": "django.db.backends.sqlite3", "NAME": database_path()}}
+    DATABASES = {"default": {"ENGINE": "django.db.backends.sqlite3", "NAME": config.database}}
 AUTH_USER_MODEL = "accounts.Account"
 AUTH_PASSWORD_VALIDATORS = [{"NAME": "tala.accounts.validators.PinValidator"}]
 

@@ -13,16 +13,12 @@ from collections.abc import Mapping
 
 from django.http import HttpRequest, HttpResponse, JsonResponse
 
-from tala.api.errors import HospitalServerProblem
+from tala.hospital_link.errors import IncompatibleVersions
 from tala.shared.config import version
 
 LINK = 1
 OLDEST = 1
 UNSAID = "1"  # what version 1.1.0 speaks: the first one with a hospital server, which does not say it
-
-
-class IncompatibleVersions(HospitalServerProblem):
-    pass
 
 
 def headers() -> dict[str, str]:

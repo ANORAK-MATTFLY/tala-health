@@ -17,7 +17,7 @@ TIMEOUT = 180
 
 
 def check(server: Path, folder: Path) -> None:
-    from tala.api import hospital_database
+    from tala.hospital_server import database
 
     sys.stdout.reconfigure(errors="replace")  # Windows: not every character can be printed when there is no console
     started = time.time()
@@ -43,7 +43,7 @@ def check(server: Path, folder: Path) -> None:
     finally:
         process.kill()
         process.wait()
-        hospital_database.stop(folder)  # killed, the server could not do it
+        database.stop(folder)  # killed, the server could not do it
 
 
 def sign_in(address: str, code: str) -> None:
@@ -53,10 +53,10 @@ def sign_in(address: str, code: str) -> None:
     import django
 
     django.setup()
-    from tala.api import hospital_link
+    from tala.hospital_link import connection
 
     def login(pin: str) -> tuple[int, dict]:
-        return hospital_link._ask("POST", "/api/auth/login", {"name": "dr d'essai", "password": pin})
+        return connection.ask("POST", "/api/auth/login", {"name": "dr d'essai", "password": pin})
 
     status, body = login("4826")
     assert (status, body["account"]) == (200, {"name": "Dr d'essai", "role": "administrator"}), (status, body)

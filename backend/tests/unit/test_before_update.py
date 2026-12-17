@@ -1,7 +1,7 @@
 import sqlite3
 import sys
 
-from tala.api import before_update
+from tala.updates import before_update
 
 
 def accounts(file):

@@ -14,7 +14,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from tala.shared.config import REPO_ROOT
+from tala.shared.config import REPO_ROOT, postgres_bin
 from tala.shared.log_file import shorten
 
 USER = DATABASE = "tala"
@@ -24,8 +24,7 @@ READY_FILE = "postgres.json"  # its port, once it can be used
 
 def program(name: str) -> str:
     """From the package; otherwise (development) PostgreSQL as installed on this computer."""
-    folders = [Path(os.environ["TALA_POSTGRES_BIN"])] if "TALA_POSTGRES_BIN" in os.environ else []
-    folders.append(REPO_ROOT / "artifacts" / "postgres" / "bin")
+    folders = [*filter(None, [postgres_bin()]), REPO_ROOT / "artifacts" / "postgres" / "bin"]
     for pattern in ("/opt/homebrew/opt/postgresql@*/bin", "/usr/lib/postgresql/*/bin"):
         folders += sorted(Path("/").glob(pattern[1:]), reverse=True)
     file = f"{name}.exe" if sys.platform == "win32" else name

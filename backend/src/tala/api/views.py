@@ -15,11 +15,12 @@ from rest_framework.views import APIView
 
 from tala.accounts import service
 from tala.accounts.models import Account, Event, Role, Session
-from tala.api import container, hospital_link, presenters
+from tala.api import container, presenters
 from tala.api.authentication import IsAdministrator, LoginThrottle
 from tala.api.uploads import read_labels, read_uploads, refuse_too_large
 from tala.breast.domain.errors import NothingToAnalyse
 from tala.central import service as central
+from tala.hospital_link import service as hospital_link
 from tala.shared.config import Settings
 
 

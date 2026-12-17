@@ -8,6 +8,7 @@ import logging
 import threading
 import time
 from dataclasses import dataclass
+from functools import cache
 
 from tala.breast.application.analyze import AnalyzeMammograms, RunDemoCase
 from tala.breast.domain.model import ViewLabel
@@ -49,14 +50,15 @@ def demo_cases(settings: Settings) -> FileSystemDemoCaseCatalog:
     return FileSystemDemoCaseCatalog(settings.demo_cases_dir)
 
 
-_lock = threading.Lock()
-_use_cases: UseCases | None = None
+_loading = threading.Lock()
 
 
 def use_cases() -> UseCases:
     """Loaded once per process: by asgi.py at start, or on the first request under `manage.py runserver`."""
-    global _use_cases
-    with _lock:
-        if _use_cases is None:
-            _use_cases = build_use_cases(Settings.from_env())
-        return _use_cases
+    with _loading:  # two first requests at once must not load the model twice
+        return _load()
+
+
+@cache
+def _load() -> UseCases:
+    return build_use_cases(Settings.from_env())

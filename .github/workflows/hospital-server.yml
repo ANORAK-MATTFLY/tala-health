@@ -11,10 +11,8 @@ on:
       - "packaging/version.py"
       - "scripts/fetch_postgres.sh"
       - "backend/uv.lock"
-      - "backend/src/tala/api/before_update.py"
-      - "backend/src/tala/api/hospital_backup.py"
-      - "backend/src/tala/api/hospital_database.py"
-      - "backend/src/tala/api/hospital_server.py"
+      - "backend/src/tala/hospital_server/**"
+      - "backend/src/tala/updates/before_update.py"
       - ".github/workflows/hospital-server.yml"
   workflow_dispatch:
   workflow_call: # installers.yml

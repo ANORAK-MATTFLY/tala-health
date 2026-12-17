@@ -8,7 +8,6 @@ from __future__ import annotations
 import base64
 import logging
 import platform
-import threading
 import uuid
 from collections.abc import Callable
 from datetime import date
@@ -18,6 +17,7 @@ from django.utils import timezone
 
 from tala.central import client, licence
 from tala.central.models import Link, Outgoing
+from tala.shared.background import Background
 from tala.shared.config import version
 from tala.updates import service as updates
 from tala.updates.store import CannotReceive
@@ -26,8 +26,7 @@ EVERY_SECONDS = 15 * 60
 BATCH = 100
 MAX_WAITING_IMAGES = 200  # a hospital without internet for long must not fill its disk
 log = logging.getLogger("tala")
-_wake = threading.Event()
-_sending = threading.Lock()
+sending = Background(EVERY_SECONDS, "Nothing could be sent")
 
 Relay = Callable[[list[dict]], bool]
 
@@ -55,7 +54,7 @@ def connect(address: str, code: str) -> None:
     link = Link.get()
     link.address, link.key, link.licence_public_key = address, body["key"], body["licence_public_key"]
     link.images_accepted, link.problem, link.last_sync = False, "", timezone.now()
-    _update(link, body)
+    take_answer(link, body)
     send_soon()
 
 
@@ -184,21 +183,12 @@ def receive(items: list[dict]) -> None:
 # --- Sending
 
 def send_soon() -> None:
-    _wake.set()
+    sending.soon()
 
 
 def start(status: Callable[[], dict] = dict, relay: Relay | None = None) -> None:
     """In the background, for as long as the server runs. `status`: more about this installation for TALA Central."""
-    def loop() -> None:
-        while True:
-            _wake.clear()
-            try:
-                relay_all(relay) if relay else send_all(status())
-            except Exception:
-                log.exception("Nothing could be sent")
-            _wake.wait(EVERY_SECONDS)
-
-    threading.Thread(target=loop, daemon=True).start()
+    sending.start(lambda: relay_all(relay) if relay else send_all(status()))
 
 
 def relay_all(relay: Relay) -> None:
@@ -217,16 +207,15 @@ def _next_to_relay() -> list[Outgoing]:
 
 
 def send_all(status: dict) -> None:
-    with _sending:
-        link = Link.get()
-        if not link.connected:
-            return
-        try:
-            problem = _send_figures(link, status) or _send_images(link)
-        except client.UNREACHABLE as exc:
-            log.warning("TALA Central does not answer: %r", exc)
-            problem = "TALA Central ne répond pas. Les données seront envoyées plus tard."
-        Link.objects.filter(pk=link.pk).update(problem=problem)
+    link = Link.get()
+    if not link.connected:
+        return
+    try:
+        problem = _send_figures(link, status) or _send_images(link)
+    except client.UNREACHABLE as exc:
+        log.warning("TALA Central does not answer: %r", exc)
+        problem = "TALA Central ne répond pas. Les données seront envoyées plus tard."
+    Link.objects.filter(pk=link.pk).update(problem=problem)
 
 
 def _send_figures(link: Link, status: dict) -> str:
@@ -249,7 +238,7 @@ def _send_figures(link: Link, status: dict) -> str:
         if not link.connected:  # disconnected meanwhile
             return ""
         link.last_sync = timezone.now()
-        _update(link, body)
+        take_answer(link, body)
         if len(batch) < BATCH:
             return ""
 
@@ -274,7 +263,8 @@ def _send_images(link: Link) -> str:
         image.delete()  # received, or never acceptable
 
 
-def _update(link: Link, body: dict) -> None:
+def take_answer(link: Link, body: dict) -> None:
+    """What TALA Central says about this hospital: its licence, what it may send, and the latest version."""
     link.hospital = body["hospital"][:200]
     link.licence = body["licence"] or link.licence
     link.images_allowed = body["images_allowed"]

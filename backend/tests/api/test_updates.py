@@ -17,12 +17,15 @@ from django.test import Client
 
 from tala.accounts import service as accounts
 from tala.accounts.models import Event, Role, Session
-from tala.api import hospital_link, hospital_server
 from tala.central import service as central
 from tala.central.models import Link
+from tala.hospital_link import connection
+from tala.hospital_link import service as hospital_link
+from tala.hospital_server.identity import server_code
 from tala.updates import service, store
 from tala.updates.manifest import read
 from tala.updates.models import Update
+from tala.updates.receiver import Receiver
 from tests.api.test_hospital_server import ADMINISTRATOR, DOCTOR, Server, create
 from tests.unit.test_update_files import CONTENT, PUBLIC, entry, signed
 
@@ -35,7 +38,7 @@ FILES = {"windows": entry(), "server": entry(b"serveur" * 1000, "Server.exe")}
 @pytest.fixture
 def here(db, settings_override, tmp_path, monkeypatch):
     cache.clear()
-    service._problems.clear()
+    monkeypatch.setattr(service, "receiver", Receiver())
     settings_override(STANDALONE=True, UPDATE_PUBLIC_KEY=PUBLIC, UPDATES_DIR=tmp_path / "updates")
     monkeypatch.setattr(service, "this_system", lambda: "windows")
 
@@ -102,10 +105,10 @@ def test_a_newer_update_must_be_allowed_again_and_an_older_one_is_ignored(here, 
 def test_tala_central_announces_it_but_cannot_make_one(here):
     body = {"hospital": "HGR Goma", "licence": "", "images_allowed": False}
     changed = signed()[:-8] + "AAAAAAAA"
-    central._update(Link.get(), {**body, "release": {"version": "9.1.0", "notes": "", "manifest": changed}})
+    central.take_answer(Link.get(), {**body, "release": {"version": "9.1.0", "notes": "", "manifest": changed}})
     assert Update.objects.count() == 0
-    central._update(Link.get(), {**body, "release": {"version": "9.1.0", "notes": ""}})  # an older TALA Central
-    central._update(Link.get(), {**body, "release": {"version": "9.1.0", "notes": "", "manifest": signed()}})
+    central.take_answer(Link.get(), {**body, "release": {"version": "9.1.0", "notes": ""}})  # an older TALA Central
+    central.take_answer(Link.get(), {**body, "release": {"version": "9.1.0", "notes": "", "manifest": signed()}})
     assert service.state("windows")["available"]["version"] == "9.1.0"
 
 
@@ -164,9 +167,9 @@ def server(tmp_path_factory):
         del os.environ["TALA_UPDATE_PUBLIC_KEY"]
 
 
-def test_computers_get_it_from_their_hospital_server(here, server, stick, settings_override, tmp_path):
-    settings_override(HOSPITAL_SERVER=server.address, HOSPITAL_SERVER_CODE=hospital_server.server_code(server.folder))
-    hospital_link._tokens.clear()
+def test_computers_get_it_from_their_hospital_server(here, server, stick, settings_override, monkeypatch, tmp_path):
+    settings_override(HOSPITAL_SERVER=server.address, HOSPITAL_SERVER_CODE=server_code(server.folder))
+    monkeypatch.setattr(hospital_link, "logins", hospital_link.Logins())
 
     def signed_in(name):
         token = Client(headers={"host": "127.0.0.1"}).post(
@@ -181,8 +184,8 @@ def test_computers_get_it_from_their_hospital_server(here, server, stick, settin
     assert "Version 9.1.0 copiée pour : windows, server" in shown
     state = doctor.get("/api/updates").json()
     assert (state["available"]["version"], state["approved"], state["ready"]) == ("9.1.0", False, True)
-    assert hospital_link._call("GET", "/api/updates/piece?system=windows&version=9.1.0&from=0", None,
-                               next(iter(hospital_link._tokens.values())))[0] == 400
+    assert connection.call("GET", "/api/updates/piece?system=windows&version=9.1.0&from=0",
+                           token=hospital_link.logins.all()[0][1])[0] == 400
     assert post(doctor, "approval").status_code == 403
     assert post(chef, "approval").json()["approved"] is True
     assert "Mise à jour autorisée (Version 9.1.0" in server.menu("6")
@@ -276,23 +279,22 @@ def test_the_address_comes_from_tala_central(here, monkeypatch):
     """Asked again after a cut: a link only works for a while."""
     answers, asked = [], []
     monkeypatch.setattr(central.client, "call", lambda *a, **k: asked.append((a, k)) or answers.pop(0))
-    monkeypatch.setattr(service, "_find_url", central.update_url, raising=False)
     cut = {"https://github/1": 3_000_000}
     monkeypatch.setattr(store, "from_url", lambda url: lambda start: [CONTENT[start:cut.get(url)]])
     service.announce(signed(files={"windows": entry(url="")}))
     service.approve("Chef")
 
-    service.receive("windows")  # not connected to TALA Central
+    service.download("windows", central.update_url)  # not connected to TALA Central
     assert "clé USB" in service.state("windows")["problem"]
     Link.objects.create(pk=1, address="https://central.tala.cd", key="cle")
     for answer, problem in (((404, {"message": "Pas proposée."}), "Pas proposée."),
                             ((500, None), "continuera tout seul"),
                             ((200, {"url": "https://github/1"}), "continuera tout seul")):
         answers.append(answer)
-        service.receive("windows")
+        service.download("windows", central.update_url)
         assert problem in service.state("windows")["problem"]
     answers.append((200, {"url": "https://github/2"}))
-    service.receive("windows")
+    service.download("windows", central.update_url)
     assert service.state("windows")["ready"] is True
     assert asked[0] == (("https://central.tala.cd", "GET", "/api/v1/updates"),
                         {"key": "cle", "query": {"version": "9.1.0", "system": "windows"}})

@@ -41,7 +41,7 @@ requests that change its package). The real model's accuracy is not measured the
 2. **Choose the number** `X.Y.Z`: raise Z for fixes, Y for new features, X when hospitals must do something to update. The
    tag sets the installers' version; `client/pubspec.yaml` only sets the version of those built without a tag.
    If a computer and a hospital server of the previous version would not understand each other, change the link's number:
-   `backend/src/tala/api/link_versions.py`.
+   `backend/src/tala/hospital_link/versions.py`.
 3. **Tag**, pushing only this tag:
    ```bash
    git tag v1.2.3 && git push origin v1.2.3

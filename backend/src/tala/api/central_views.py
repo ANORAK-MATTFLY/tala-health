@@ -12,10 +12,11 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from tala.api import container, hospital_link
+from tala.api import container
 from tala.api.authentication import IsAdministrator
 from tala.api.uploads import read_labels, read_uploads, refuse_too_large
 from tala.central import service
+from tala.hospital_link import service as hospital_link
 
 
 class Connection(serializers.Serializer):

@@ -3,6 +3,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'hospital_server.dart';
 import 'local_server.dart';
+import 'wording.dart';
 
 /// Where the images are analysed: in this app ([local]), with this computer's own account or the hospital's
 /// ([hospitalServer]), or on another computer at [url]. Saved on this computer.
@@ -41,10 +42,10 @@ class ServerSettings extends ChangeNotifier {
   /// Accepts "192.168.1.20:8000" or a full URL; returns the normalised URL, or throws FormatException.
   static String normalise(String input) {
     var text = input.trim();
-    if (text.isEmpty) throw const FormatException("Indiquez l'adresse du serveur.");
+    if (text.isEmpty) throw const FormatException(addressMissing);
     if (!text.startsWith('http://') && !text.startsWith('https://')) text = 'http://$text';
     final uri = Uri.tryParse(text);
-    if (uri == null || uri.host.isEmpty) throw const FormatException('Adresse invalide.');
+    if (uri == null || uri.host.isEmpty) throw const FormatException(addressInvalid);
     return uri.replace(path: '', query: null, fragment: null).toString().replaceAll(RegExp(r'/+$'), '');
   }
 

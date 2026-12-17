@@ -31,7 +31,8 @@ def client(monkeypatch, db, settings_override, redis):
     detector = FakeDetector()
     detector.scores = {"L1.dcm": 0.9, "L2.dcm": 0.7}
     analyze = AnalyzeMammograms(FakeDecoder(), detector, policy(0.5))
-    monkeypatch.setattr(container, "_use_cases", UseCases(analyze, RunDemoCase(FakeCatalog(), analyze)))
+    use_cases = UseCases(analyze, RunDemoCase(FakeCatalog(), analyze))
+    monkeypatch.setattr(container, "use_cases", lambda: use_cases)
     queue.app.conf.task_always_eager = True
     settings_override(REDIS_URL="redis://queue.invalid")
     token = Session.open(service.create("HGR Kinshasa", "4826", Role.DOCTOR, by="test"))

@@ -13,12 +13,14 @@ from django.test import Client
 
 from tala.accounts import service as accounts
 from tala.accounts.models import Role, Session
-from tala.api import container, hospital_link
+from tala.api import container
 from tala.api.container import UseCases
 from tala.breast.application.analyze import AnalyzeMammograms, RunDemoCase
 from tala.central import client as calls
 from tala.central import service
 from tala.central.models import Link, Outgoing
+from tala.hospital_link import connection
+from tala.hospital_link import service as hospital_link
 from tests.fakes import FakeCatalog, FakeDecoder, FakeDetector, policy
 
 KEY = Ed25519PrivateKey.generate()
@@ -95,7 +97,8 @@ def chef(db, monkeypatch):
     detector = FakeDetector()
     detector.scores = {"L1.dcm": 0.9, "L2.dcm": 0.7}
     analyze = AnalyzeMammograms(FakeDecoder(), detector, policy(0.5))
-    monkeypatch.setattr(container, "_use_cases", UseCases(analyze, RunDemoCase(FakeCatalog(), analyze)))
+    use_cases = UseCases(analyze, RunDemoCase(FakeCatalog(), analyze))
+    monkeypatch.setattr(container, "use_cases", lambda: use_cases)
     monkeypatch.setattr(container, "prepare_images", lambda uploads, labels: [
         {"side": "L", "view": "CC", "png": base64.b64encode(b"anonyme").decode()}])
     return signed_in("Chef", Role.ADMINISTRATOR)
@@ -266,16 +269,16 @@ def test_a_computer_passes_everything_to_its_hospital_server(chef, central, sett
 def test_a_computer_keeps_what_its_hospital_server_cannot_take(chef, settings_override, monkeypatch):
     settings_override(HOSPITAL_SERVER="127.0.0.1:1")
     analyse(chef)
-    monkeypatch.setattr(hospital_link, "_tokens", {})
+    monkeypatch.setattr(hospital_link, "logins", hospital_link.Logins())
     service.relay_all(hospital_link.relay)  # nobody is signed in there
-    monkeypatch.setattr(hospital_link, "_tokens", {1: "jeton"})
+    hospital_link.logins.keep(1, "jeton")
     service.relay_all(hospital_link.relay)  # unreachable
     assert Outgoing.objects.count() == 1
     for status, waiting in ((500, 1), (204, 0)):
-        monkeypatch.setattr(hospital_link, "_ask", lambda *args, status=status: (status, None))
+        monkeypatch.setattr(connection, "ask", lambda *args, status=status: (status, None))
         service.relay_all(hospital_link.relay)
         assert Outgoing.objects.count() == waiting
     analyse(chef)
-    monkeypatch.setattr(hospital_link, "_ask", lambda *args: (400, None))
+    monkeypatch.setattr(connection, "ask", lambda *args: (400, None))
     service.relay_all(hospital_link.relay)  # refused for good: must not block what comes next
     assert Outgoing.objects.count() == 0
