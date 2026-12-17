@@ -11,8 +11,8 @@ description: Merge a TALA Health pull request when the user asks for it, then up
 gh pr merge <number> --squash
 ```
 
-If it changes the app, the server, `packaging/` or `scripts/`, merging starts an Installers build on `master`: say so. If it
-has conflicts, merge `origin/master` into its branch, resolve them, run the `check` skill and push.
+Merging does not build the installers (`docs/releasing.md`). If it changes the libraries or `packaging/`, say that a Windows
+build should be started by hand before the next version. If it has conflicts, merge `origin/master` into its branch, resolve them, run the `check` skill and push.
 
 **Update `master`**: `git fetch --prune origin`, then, in the folder where `master` is checked out,
 `git merge --ff-only origin/master`. If it refuses because of uncommitted changes, leave them and tell the user.

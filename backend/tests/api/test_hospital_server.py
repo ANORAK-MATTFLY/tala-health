@@ -86,6 +86,7 @@ def server(tmp_path_factory):
 @pytest.fixture
 def computer(server, db, settings_override):
     cache.clear()  # the login limit counts there
+    hospital_link._tokens.clear()  # each test's database numbers its sessions from 1 again
     settings_override(HOSPITAL_SERVER=server.address, STANDALONE=True,
                       HOSPITAL_SERVER_CODE=hospital_server.server_code(server.folder))
     return Client(headers={"host": "127.0.0.1"})
@@ -114,10 +115,15 @@ def test_the_hospital_server_checks_logins(computer):
     assert Account.objects.count() == 1
 
 
-def test_known_accounts_can_sign_in_while_the_server_is_unreachable(computer, cut_off):
-    assert login(computer).status_code == 200
+def test_known_accounts_can_sign_in_while_the_server_is_unreachable(computer, server, cut_off, settings_override):
+    assert "warning" not in login(computer).json()["account"]
     cut_off()
-    assert login(computer).status_code == 200
+    offline = login(computer)
+    assert offline.status_code == 200
+    assert "vous travaillez sans lui" in offline.json()["account"]["warning"]
+    settings_override(HOSPITAL_SERVER=server.address)  # it answers again
+    assert "warning" not in login(computer).json()["account"]
+    cut_off()
     assert login(computer, pin="0000").status_code == 401
     unknown = login(computer, name="Inconnu")
     assert unknown.status_code == 503

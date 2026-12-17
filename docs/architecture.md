@@ -109,7 +109,7 @@ The hospital server answers all of these except setup and the analyses. On a com
 (`api/hospital_link.py`), login asks it, keeps a copy of the account for when it cannot be reached, and opens a session on
 the computer; requests about accounts and the log are passed on to it, with the login of the person. They answer 503 when it
 cannot be used. Both say in their headers which link they speak (`api/link_versions.py`): when they no longer understand each
-other, login carries a `warning` that says which one to update.
+other, login carries a `warning` that says which one to update. It also has one when the hospital server did not answer.
 
 | Method and path | Purpose |
 |---|---|
