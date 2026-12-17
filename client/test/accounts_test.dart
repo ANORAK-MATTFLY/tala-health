@@ -15,8 +15,17 @@ import 'fixtures.dart';
 void main() {
   late List<http.Request> requests;
   late http.Response? Function(http.Request) refuse;
+  String? warning;
+  setUp(() => warning = null);
 
-  Future<void> signIn(WidgetTester tester, {String role = 'administrator', String? warning, Size size = const Size(1200, 900)}) async {
+  Future<void> enter(WidgetTester tester) async {
+    await tester.enterText(find.byType(TextField).at(0), 'Dr Mbuyi');
+    await tester.enterText(find.byType(TextField).at(1), '4826');
+    await tester.tap(find.text('Se connecter'));
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> signIn(WidgetTester tester, {String role = 'administrator', Size size = const Size(1200, 900)}) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -43,10 +52,7 @@ void main() {
     });
     final settings = await ServerSettings.load();
     await tester.pumpWidget(TalaApp(settings: settings, session: Session(TalaApi(settings.url, client: client))));
-    await tester.enterText(find.byType(TextField).at(0), 'Dr Mbuyi');
-    await tester.enterText(find.byType(TextField).at(1), '4826');
-    await tester.tap(find.text('Se connecter'));
-    await tester.pumpAndSettle();
+    await enter(tester);
   }
 
   Future<void> choose(WidgetTester tester, Finder menu, String item) async {
@@ -131,9 +137,18 @@ void main() {
   });
 
   testWidgets('a warning given at login stays visible, and stops nothing', (tester) async {
-    await signIn(tester, warning: 'Demandez à un administrateur de mettre à jour le serveur.');
+    warning = 'Demandez à un administrateur de mettre à jour le serveur.';
+    await signIn(tester);
     expect(find.textContaining('mettre à jour le serveur'), findsOneWidget);
     expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Importer une mammographie')).onPressed, isNotNull);
+
+    // Gone after the next login that has nothing to say.
+    warning = null;
+    await tester.tap(find.byTooltip('Se déconnecter'));
+    await tester.pumpAndSettle();
+    await enter(tester);
+    expect(find.text('Importer une mammographie'), findsOneWidget);
+    expect(find.textContaining('mettre à jour le serveur'), findsNothing);
   });
 
   testWidgets('the new dialogs fit a small window', (tester) async {

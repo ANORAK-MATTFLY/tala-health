@@ -28,6 +28,11 @@ from tala.shared.server_code import code_of, normalise
 DEFAULT_PORT = 8443
 CONNECT_SECONDS = 5  # then the accounts known here are used
 ANSWER_SECONDS = 20
+# Shown until the next login. An account closed or a PIN changed on the server meanwhile is not known here.
+WITHOUT_SERVER = (
+    "Le serveur de l'hôpital ne répond pas : vous travaillez sans lui. Vous pouvez analyser des images comme "
+    "d'habitude. Les changements récents de comptes et de codes PIN ne sont pas connus sur cet ordinateur. Quand le "
+    "serveur répondra, déconnectez-vous puis reconnectez-vous.")
 UNREACHABLE = (OSError, HTTPException, ValueError)
 log = logging.getLogger("tala")
 
@@ -46,7 +51,7 @@ def sign_in(name: str, pin: str) -> tuple[Account, str, str]:
         log.warning("The hospital server does not answer: %r", exc)
         return *_sign_in_without_it(name, pin, HospitalServerProblem(
             "Le serveur de l'hôpital ne répond pas. En attendant, seul un compte déjà utilisé sur cet ordinateur "
-            "peut se connecter, avec son code PIN habituel.")), ""
+            "peut se connecter, avec son code PIN habituel.")), WITHOUT_SERVER
     except IncompatibleVersions as exc:  # the work goes on, as when the server is down, but someone must act
         log.error("%s", exc)
         return *_sign_in_without_it(name, pin, exc), str(exc)
