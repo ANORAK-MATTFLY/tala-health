@@ -28,6 +28,7 @@ from pathlib import Path
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 from tala.breast.infrastructure.model_card import WrongModelCard, load_alert_policy
+from tala.updates import release_notes
 from tala.updates.installed_model import FORMAT, BadModel, Models
 from tala.updates.manifest import APP, MODEL, Kind, NotAnUpdate, read
 
@@ -37,6 +38,7 @@ UPDATES = {"windows-app": "TALA-Health-Update.exe", "macos-app": "TALA-Health-Up
 REPO = Path(__file__).resolve().parents[1]
 PUBLIC_KEY = REPO / "backend" / "config" / "update_key.txt"
 FOLDER = REPO / "client" / "build" / "releases"  # ignored by git
+NOTES = REPO / "client" / "assets" / "release_notes"
 
 
 def encode(data: bytes) -> str:
@@ -64,8 +66,13 @@ def make_key(file: Path) -> None:
           f"Public key: {PUBLIC_KEY}, to commit: the next version will know it.")
 
 
-def sign(key_file: Path, version: str, folder: Path, notes: str, url: str) -> Path:
-    return _sign(key_file, APP, version, folder, notes, url, INSTALLERS | UPDATES, {"model_format": FORMAT})
+def sign(key_file: Path, version: str, folder: Path, notes: str, url: str, notes_folder: Path = NOTES) -> Path:
+    """With the full release notes of the version, which administrators read before allowing it."""
+    full = release_notes.read(version, notes_folder)
+    if not full:
+        sys.exit(f"No release notes for {version} in {notes_folder}: write them first (release-notes skill).")
+    return _sign(key_file, APP, version, folder, notes, url, INSTALLERS | UPDATES,
+                 {"model_format": FORMAT, "release_notes": full})
 
 
 def _sign(key_file: Path, kind: Kind, version: str, folder: Path, notes: str, url: str, names: dict[str, str],

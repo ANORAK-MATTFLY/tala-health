@@ -26,6 +26,7 @@ APP = Kind("app", "TALAU1", ("windows", "macos", "server", "windows-app", "macos
 MODEL = Kind("model", "TALAM1", ("model",))
 KINDS = (APP, MODEL)
 MAX_BYTES = 4 * 1024**3
+MAX_NOTES = 20_000  # characters of release notes
 
 
 class NotAnUpdate(Exception):
@@ -59,6 +60,7 @@ class Manifest:
     kind: Kind = APP
     model_format: int = 0  # of the model, or of the ones that this app can use; 0 when not said
     evaluation: Evaluation | None = None  # always there for a model
+    release_notes: str = ""  # the full notes of an app, in French: what to read before allowing it
 
     @property
     def folder(self) -> str:
@@ -86,8 +88,11 @@ def read(text: str, public_key: str) -> Manifest:
         files = {system: _file(value) for system, value in fields["files"].items() if system in kind.systems}
         if not re.fullmatch(r"\d+\.\d+\.\d+", fields["version"]) or not files:
             raise NotAnUpdate
+        release_notes = fields.get("release_notes", "")  # versions signed before it was carried have none
+        if not isinstance(release_notes, str) or len(release_notes) > MAX_NOTES:
+            raise NotAnUpdate
         return Manifest(fields["version"], str(fields["notes"]), files, kind, int(fields.get("model_format", 0)),
-                        _evaluation(fields["evaluation"]) if kind is MODEL else None)
+                        _evaluation(fields["evaluation"]) if kind is MODEL else None, release_notes)
     except (ValueError, KeyError, TypeError, AttributeError, InvalidSignature) as exc:
         raise NotAnUpdate from exc
 

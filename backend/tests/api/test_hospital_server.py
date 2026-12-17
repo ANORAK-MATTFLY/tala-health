@@ -289,10 +289,12 @@ def test_it_only_handles_accounts(computer):
 def test_the_menu_manages_the_accounts(server):
     shown = server.menu(*create("Bukavu", ADMINISTRATOR), *create("BUKAVU", DOCTOR), *create("Uvira", "3"),
                         "2", "Uvira", PIN, "1111", "3", "bukavu", "1357", "1357", "4", "bukavu", DOCTOR,
-                        "5", "bukavu", "1", "5", "Personne", "6")
+                        "5", "bukavu", "1", "5", "Personne", "6", "10", "1.0.0", "3.0.0", "")
     for expected in ("Compte créé : Bukavu, Administrateur", "Un compte a déjà ce nom", "Tapez 1 ou 2",
                      "sont différents", "Code PIN changé : Bukavu", "Bukavu : Médecin", "Compte fermé : Bukavu",
-                     "- Bukavu, Médecin (fermé)", "Aucun compte n'a ce nom", "Serveur : Compte fermé (Bukavu)"):
+                     "- Bukavu, Médecin (fermé)", "Aucun compte n'a ce nom", "Serveur : Compte fermé (Bukavu)",
+                     "Ses notes ne sont pas dans ce programme", "Autres versions : 1.2.0, 1.1.0, 1.0.0",
+                     "Première version", "Pas de notes pour cette version"):
         assert expected in shown, expected
     assert readable(server_code(server.folder)) in shown
 

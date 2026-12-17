@@ -16,8 +16,9 @@ void main() {
   http.Response? refusal;
   Object? sent;
 
-  Map<String, Object?> update({bool approved = false, bool ready = false, bool installable = false, double progress = 0}) => {
-        'version': '1.1.0', 'available': {'version': '1.2.0', 'notes': 'Plus rapide.'}, 'approved': approved,
+  Map<String, Object?> update(
+          {bool approved = false, bool ready = false, bool installable = false, double progress = 0, String notes = ''}) => {
+        'version': '1.1.0', 'available': {'version': '1.2.0', 'notes': 'Plus rapide.', 'release_notes': notes}, 'approved': approved,
         'ready': ready, 'installable': installable, 'progress': progress, 'problem': '',
       };
 
@@ -156,5 +157,25 @@ void main() {
     state = {'version': '1.1.0', 'available': null, 'model': {'available': null, 'problem': "Le modèle 1.1.0 n'a pas pu démarrer."}};
     await pump(tester);
     expect(find.textContaining("n'a pas pu démarrer"), findsOneWidget);
+  });
+
+  testWidgets('the full notes of the new version can be read before allowing it, and before installing it', (tester) async {
+    const notes = "# TALA Health 1.2.0\n\n*17 décembre 2026*\n\n## Nouveautés\n\n- **Mises à jour** depuis l'application.";
+    for (state in [update(notes: notes), update(approved: true, ready: true, installable: true, notes: notes)]) {
+      await pump(tester);
+      await tap(tester, 'Lire les notes de version');
+      expect(find.text('Pas encore installée'), findsOneWidget);
+      expect(find.textContaining("depuis l'application", findRichText: true), findsOneWidget);
+      expect(find.text('Version 1.0.0'), findsOneWidget); // the others are there too
+      expect(asked.where((a) => a.startsWith('POST')), isEmpty);
+      await tap(tester, 'Fermer');
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
+  testWidgets('a version signed without its notes only has its sentence', (tester) async {
+    state = update();
+    await pump(tester);
+    expect(find.text('Lire les notes de version'), findsNothing);
   });
 }

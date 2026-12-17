@@ -41,7 +41,8 @@ The quickest way is to ask Claude Code to publish the version (`/release`): it d
    make sign-release VERSION=1.2.0 NOTES="Ce qui change, en français : les hôpitaux le lisent"
    ```
    It downloads the three installers from GitHub, checks that they are the ones GitHub built, and writes `tala-1.2.0.talaupdate` next
-   to them, in `client/build/releases/1.2.0`.
+   to them, in `client/build/releases/1.2.0`. It adds the version's release notes,
+   `client/assets/release_notes/1.2.0.md`, and refuses to sign without them.
 3. In TALA Central, Versions: announce it, with that file. TALA Central checks that GitHub has the files that were signed. Without
    the file, hospitals only learn that the version exists. **The installers contain Mammo-CLIP**: not before its authors agree
    ([licences.md](licences.md)).
@@ -96,7 +97,9 @@ start uses the model from before, and administrators are told. Each exam says wh
 `TALA-Health-Update.exe` and `.dmg` do not: computers that have a model choose it by themselves. Update the hospital server first: one
 from before this only knows the full ones.
 
-A newer version must be allowed again. An older one is refused.
+A newer version must be allowed again. An older one is refused. Before allowing it, an administrator can read its notes, in the app
+(**Lire les notes de version**) or in the menu of the hospital server. They travel in the signed file: versions signed before 1.3.0
+have only their sentence.
 
 ## For developers
 

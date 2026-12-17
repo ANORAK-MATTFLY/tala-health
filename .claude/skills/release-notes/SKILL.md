@@ -11,7 +11,7 @@ Three texts, for three readers. Write the ones that were asked for; if it is unc
 |---|---|---|---|
 | **Signed note** | A clinician or administrator, in the app | French, 1 or 2 sentences, 250 characters at most | `NOTES=` of `make sign-release` or `make sign-model`, and the same text in TALA Central |
 | **Release page** | The TALA team | English | The GitHub release |
-| **Notes de version** | A hospital: administrator, clinicians, IT | French, one page | `client/assets/release_notes/X.Y.Z.md`: in the app, under Aide > Notes de version. Also to send |
+| **Notes de version** | A hospital: administrator, clinicians, IT | French, one page | `client/assets/release_notes/X.Y.Z.md`: in the app (Aide > Notes de version) and the hospital server's menu. Signed with the version, administrators read them before allowing it |
 
 The history in `docs/releasing.md` is the technical record, written by the `release` skill. The notes must not contradict it.
 

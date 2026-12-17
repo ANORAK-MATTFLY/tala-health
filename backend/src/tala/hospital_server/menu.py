@@ -17,6 +17,7 @@ from tala.hospital_server.backup import BackupProblem
 from tala.hospital_server.identity import addresses, server_code
 from tala.shared.config import version
 from tala.shared.server_code import readable
+from tala.updates import release_notes
 from tala.updates import service as updates
 from tala.updates.manifest import MODEL
 from tala.updates.service import UpdateProblem
@@ -34,7 +35,7 @@ def show(folder: Path, port: int, postgres_port: int) -> None:
                "7": ("Sauvegarder, et choisir où copier les sauvegardes",
                      lambda: backup_settings(folder, postgres_port)),
                "8": ("Restaurer une sauvegarde", lambda: restore_backup(folder, postgres_port)),
-               "9": ("Mises à jour", update)}
+               "9": ("Mises à jour", update), "10": ("Notes de version", show_release_notes)}
     while True:
         print()
         for key, (title, _) in actions.items():
@@ -60,6 +61,24 @@ def show_identity(folder: Path, port: int) -> None:
         print("  Adresse : aucune, cet ordinateur n'est connecté à aucun réseau")
     print(f"  Code    : {readable(server_code(folder))}")
     print(f"Version du serveur : {version()}")
+
+
+def show_release_notes() -> None:
+    """Those of the version in use, then of any other: of the server and of the app, as they have the same versions."""
+    known = release_notes.versions()
+    wanted = version() if version() in known else ""
+    if not wanted:
+        print(f"Version du serveur : {version()}. Ses notes ne sont pas dans ce programme.")
+    while True:
+        if wanted:
+            print(f"\n{release_notes.as_text(release_notes.read(wanted))}\n")
+        print(f"Autres versions : {', '.join(v for v in known if v != wanted)}")
+        wanted = input("Version à lire (vide : retour) : ").strip()
+        if not wanted:
+            return
+        if wanted not in known:
+            print("Pas de notes pour cette version.")
+            wanted = ""
 
 
 # --- Questions
@@ -192,6 +211,8 @@ def update() -> bool:
     if available is None:
         return False
     print(f"Version {available['version']} (installée : {version()}). {available['notes']}")
+    if available["release_notes"] and available["version"] != version() and not updates.state("server")["approved"]:
+        print(f"\n{release_notes.as_text(available['release_notes'])}\n")
     if not _update_allowed():
         return False
     if available["version"] == version():

@@ -3,15 +3,25 @@ import 'package:flutter/material.dart';
 import '../../core/theme.dart';
 import 'release_notes.dart';
 
-/// "Notes de version": what each version brought, the newest first. [installed] is empty when it is not known.
-Future<void> showReleaseNotes(BuildContext context, {String installed = installedVersion, AssetBundle? bundle}) =>
-    showDialog<void>(context: context, builder: (_) => _ReleaseNotesDialog(ReleaseNotes.load(bundle), installed));
+/// "Notes de version": what each version brought, the newest first. [installed] is empty when it is not known. [coming]: those
+/// of a version offered as an update, shown first and open.
+Future<void> showReleaseNotes(BuildContext context,
+        {String installed = installedVersion, ReleaseNotes? coming, AssetBundle? bundle}) =>
+    showDialog<void>(
+      context: context,
+      builder: (_) => _ReleaseNotesDialog(
+        ReleaseNotes.load(bundle).then((all) => [?coming, ...all.where((n) => n.version != coming?.version)]),
+        installed,
+        coming?.version,
+      ),
+    );
 
 class _ReleaseNotesDialog extends StatelessWidget {
-  const _ReleaseNotesDialog(this.notes, this.installed);
+  const _ReleaseNotesDialog(this.notes, this.installed, this.coming);
 
   final Future<List<ReleaseNotes>> notes;
   final String installed;
+  final String? coming;
 
   @override
   Widget build(BuildContext context) {
@@ -27,10 +37,10 @@ class _ReleaseNotesDialog extends StatelessWidget {
             final all = loaded.data;
             if (all == null) return const SizedBox(height: 80, child: Center(child: CircularProgressIndicator()));
             final known = all.any((n) => n.version == installed);
-            final open = known ? installed : all.firstOrNull?.version;
+            final open = coming ?? (known ? installed : all.firstOrNull?.version);
             return SingleChildScrollView(
               child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                if (installed.isNotEmpty && !known)
+                if (installed.isNotEmpty && !known && coming == null)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 8),
                     child: Text("Vous utilisez la version $installed, dont les notes manquent ici. Demandez-les à l'équipe TALA.",
@@ -45,9 +55,11 @@ class _ReleaseNotesDialog extends StatelessWidget {
                     childrenPadding: const EdgeInsets.fromLTRB(4, 0, 4, 16),
                     expandedCrossAxisAlignment: CrossAxisAlignment.start,
                     title: Text('Version ${n.version}', style: const TextStyle(fontWeight: FontWeight.w600)),
-                    subtitle: n.version == installed
-                        ? Text('Celle que vous utilisez', style: TextStyle(fontSize: 13, color: c.accent))
-                        : null,
+                    subtitle: switch (n.version) {
+                      final v when v == coming => Text('Pas encore installée', style: TextStyle(fontSize: 13, color: c.accent)),
+                      final v when v == installed => Text('Celle que vous utilisez', style: TextStyle(fontSize: 13, color: c.accent)),
+                      _ => null,
+                    },
                     children: [
                       for (final line in NoteLine.parse(n.text))
                         if (line.kind != LineKind.title) _Line(line), // already the title of the tile
