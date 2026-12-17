@@ -12,7 +12,8 @@
 | MedGemma mammogram LoRA | — | Inherits HAI-DEF | Community fine-tune: one person, 326 contrast-enhanced cases. Treat as a demo | No |
 | CMMD dataset (demo cases, evaluation) | — | CC BY 4.0 | Allowed, with attribution | Yes (demo cases) |
 
-**The app's installers contain the Mammo-CLIP code and weights.** Giving one to a hospital is distributing them, not internal
+**The app's installers contain the Mammo-CLIP code and weights, and so do the model packages (`tala-model-*.zip`).** The `Update` ones have
+its code only. Giving one to a hospital is distributing them, not internal
 evaluation: wait for BatmanLab's written answer, or replace the model first. The licence texts and credits are in the
 installed `tala-server` folder, under `_internal/licences` (from `packaging/NOTICE.txt`).
 

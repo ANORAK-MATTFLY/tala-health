@@ -99,6 +99,8 @@ class Evaluation {
     required this.aucVsNormal,
     required this.aucVsBenign,
     required this.dataset,
+    required this.patients,
+    required this.africanPatients,
     required this.counts,
     required this.studyPrevalence,
     required this.viewsDisagree,
@@ -112,6 +114,8 @@ class Evaluation {
         aucVsNormal: _d(j['auc_malignant_vs_normal']),
         aucVsBenign: _d(j['auc_malignant_vs_benign']),
         dataset: j['dataset'] as String? ?? '',
+        patients: j['patients'] as String? ?? 'base publique CMMD, patientes chinoises',
+        africanPatients: j['african_patients'] as bool? ?? false,
         counts: (j['n'] as Map? ?? const {}).map((k, v) => MapEntry(k as String, (v as num).toInt())),
         studyPrevalence: _dn(j['study_prevalence']),
         viewsDisagree: _dn(j['views_disagree']),
@@ -119,6 +123,10 @@ class Evaluation {
 
   final double threshold, sensitivity, specificity, flaggedBenign, aucVsNormal, aucVsBenign;
   final String dataset;
+
+  /// Who the model was measured on, such as "patientes chinoises", and whether they were African.
+  final String patients;
+  final bool africanPatients;
   final Map<String, int> counts;
   final double? studyPrevalence;
 

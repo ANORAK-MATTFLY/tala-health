@@ -24,7 +24,7 @@ export default async function Page() {
   return (
     <>
       <h1>Versions</h1>
-      <Card title="Annoncer une version" note="Les administrateurs des hôpitaux voient qu'elle existe. Rien n'est installé à leur place.">
+      <Card title="Annoncer une version" note="De l'application ou du modèle : le fichier signé dit lequel. Les administrateurs des hôpitaux doivent l'autoriser ; rien n'est installé à leur place.">
         <p>
           {downloadsConfigured()
             ? <><Badge kind="ok">Téléchargement activé</Badge> Les hôpitaux connectés téléchargent la version depuis GitHub, avec un lien privé.</>
@@ -37,7 +37,7 @@ export default async function Page() {
         </ActionForm>
       </Card>
       <Card title="Annoncées">
-        <Table head={["Version", "Date", "Ce qui change", "Fichier signé"]} empty="Aucune." rows={all.map((r) => ({ key: r._id, cells: [r._id, date(r.createdAt), r.notes, r.manifest ? "Oui" : "Non"] }))} />
+        <Table head={["", "Version", "Date", "Ce qui change", "Fichier signé"]} empty="Aucune." rows={all.map((r) => ({ key: r._id, cells: [r.kind === "model" ? "Modèle" : "Application", r._id.replace("model-", ""), date(r.createdAt), r.notes, r.manifest ? "Oui" : "Non"] }))} />
       </Card>
     </>
   );

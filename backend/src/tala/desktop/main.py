@@ -23,6 +23,7 @@ from tala.desktop import programs
 from tala.shared import config
 from tala.shared.log_file import log_to, shorten
 from tala.shared.server_code import normalise
+from tala.updates.installed_model import BadModel, Models
 
 
 def data_dir() -> Path:
@@ -45,6 +46,12 @@ def _run_server(args: argparse.Namespace, folder: Path) -> None:
     if args.parent_pid:
         programs.stop_with(args.parent_pid, before=lambda: programs.kill(running))
     try:
+        models = Models(folder / "models")
+        try:
+            config.export(model_dir=models.choose(config.REPO_ROOT / "model"))
+        except BadModel as exc:
+            if getattr(sys, "frozen", False):  # otherwise the repository's files are used
+                raise SystemExit(f"No model here: install TALA Health with its full installer ({exc})") from exc
         config.export(standalone=True, database=folder / database, updates_dir=folder / "updates", redis_url=redis_url)
         running.append(programs.start_worker(folder))
         import django

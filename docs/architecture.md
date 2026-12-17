@@ -127,8 +127,8 @@ other, login carries a `warning` that says which one to update. It also has one 
 | `GET /api/central` | The connection to TALA Central: licence, what may be sent, newer version |
 | `POST`, `PATCH`, `DELETE /api/central` | Administrators: connect (`address`, `code`); `images_accepted` or `licence`; disconnect |
 | `POST /api/breast/feedback` | The doctor's opinion on an exam (`exam`, `opinions`). With `files`, anonymised copies are sent too |
-| `GET /api/updates` | The update known here, and how far it is |
-| `POST /api/updates/approval` | Administrators: allow it in the hospital |
+| `GET /api/updates` | The update known here, and how far it is; `model`: the same for the model, with its evaluation |
+| `POST /api/updates/approval` | Administrators: allow it in the hospital. `what`: `app` (default) or `model` |
 | `POST /api/updates/preparation`, `/installer` | On a computer: bring the installer from the hospital server; then where it is, checked |
 | `GET /api/updates/piece` | Hospital server only: a part of an installer, for a computer |
 | `POST /api/central/items` | Hospital server only: what its computers have for TALA Central |
@@ -140,6 +140,9 @@ rebuilt from their pixels, with everything beside the breast painted black.
 
 **Updates** ([updates.md](updates.md)) come from the private GitHub releases, through temporary links that TALA Central gives to
 connected hospitals (`GET /api/v1/updates` there), or from a USB stick.
+
+**The model** has its own versions ([updates.md](updates.md#for-a-new-model)). The installed app runs the one in the computer's data folder, which
+`updates/installed_model.py` chooses before Django starts; `make run` uses the files of the repository.
 
 **Databases.** The server on each computer uses SQLite: one file, nothing to run. The hospital server runs its own PostgreSQL
 (`hospital_server/database.py`), ready for several computers writing exams at once. Both use the same models and migrations. A

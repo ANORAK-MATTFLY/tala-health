@@ -11,7 +11,7 @@ from pathlib import Path
 
 from django.conf import settings
 
-from tala.updates.manifest import File, Manifest
+from tala.updates.manifest import APP, MODEL, File, Kind, Manifest
 
 PIECE = 1024 * 1024
 Source = Callable[[int], Iterable[bytes]]  # the content from this position on
@@ -22,7 +22,7 @@ class CannotReceive(Exception):
 
 
 def path(manifest: Manifest, file: File) -> Path:
-    return Path(settings.UPDATES_DIR) / manifest.version / file.name
+    return Path(settings.UPDATES_DIR) / manifest.folder / file.name
 
 
 def _partial(target: Path) -> Path:
@@ -108,9 +108,10 @@ def _cut() -> bytes:
     raise ConnectionError("the connection was cut")
 
 
-def keep_only(manifest: Manifest | None) -> None:
-    """Deletes the installers of other versions."""
+def keep_only(manifest: Manifest | None, kind: Kind = APP) -> None:
+    """Deletes the files of the other versions of this kind."""
     with contextlib.suppress(OSError):
         for folder in Path(settings.UPDATES_DIR).iterdir():
-            if manifest is None or folder.name != manifest.version:
+            of_a_model = folder.name.startswith(f"{MODEL.name}-")
+            if of_a_model == (kind is MODEL) and (manifest is None or folder.name != manifest.folder):
                 shutil.rmtree(folder, ignore_errors=True)

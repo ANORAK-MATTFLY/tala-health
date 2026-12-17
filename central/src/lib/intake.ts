@@ -49,15 +49,18 @@ export async function authenticate(authorization: string | null): Promise<{ inst
 }
 
 async function stateFor(hospital: Hospital) {
-  const [licence, release] = await Promise.all([
+  const [licence, release, model] = await Promise.all([
     currentLicence(hospital._id),
-    (await releases()).findOne({}, { sort: { createdAt: -1 } }),
+    (await releases()).findOne({ kind: { $exists: false } }, { sort: { createdAt: -1 } }),
+    (await releases()).findOne({ kind: "model" }, { sort: { createdAt: -1 } }),
   ]);
   return {
     hospital: hospital.name,
     licence: licence?.file ?? null,
     images_allowed: hospital.imagesAllowed,
     release: release && { version: release._id, notes: release.notes, manifest: release.manifest ?? "" },
+    // Versions of the app from before models were separate leave it out.
+    model: model && { version: model._id.replace("model-", ""), notes: model.notes, manifest: model.manifest ?? "" },
   };
 }
 

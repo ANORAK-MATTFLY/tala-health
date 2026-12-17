@@ -14,6 +14,7 @@ from tala.breast.application.analyze import AnalyzeMammograms, RunDemoCase
 from tala.breast.domain.model import ViewLabel
 from tala.breast.infrastructure.demo_cases import FileSystemDemoCaseCatalog
 from tala.shared.config import Settings
+from tala.updates.installed_model import describe
 
 log = logging.getLogger("tala")
 
@@ -33,6 +34,8 @@ def build_use_cases(settings: Settings) -> UseCases:
     started = time.time()
     detector = MammoClipDetector(settings.mammo_clip_weights, settings.mammo_clip_src, settings.cancer_head,
                                  settings.device)
+    if settings.model_dir:  # each exam says which model gave its result
+        detector.model_name += f", modèle {describe(settings.model_dir)['version']}"
     log.info("Mammo-CLIP classifiers loaded in %.1fs", time.time() - started)
     analyze = AnalyzeMammograms(MammoFmDecoder(), detector, policy)
     return UseCases(analyze, RunDemoCase(demo_cases(settings), analyze))

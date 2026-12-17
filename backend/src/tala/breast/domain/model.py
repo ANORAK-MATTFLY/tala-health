@@ -137,6 +137,8 @@ class PerformanceSummary:
     benign_flagged: float
     views_disagree: float | None = None  # share of cancers where one view passes the threshold and the other does not
     counts: dict[str, int] = field(default_factory=dict)
+    patients: str = ""  # who they were, in French for the app
+    african_patients: bool = False
 
 
 @dataclass(frozen=True)

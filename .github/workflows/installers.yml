@@ -89,6 +89,7 @@ jobs:
           $PSNativeCommandUseErrorActionPreference = $true
           uv sync --frozen --no-default-groups --group package
           uv run --frozen --no-sync pyinstaller --noconfirm --log-level WARN --distpath ..\packaging\dist --workpath ..\packaging\build ..\packaging\tala_server.spec
+          uv run --frozen --no-sync python ..\packaging\build_model.py ..\packaging\dist\tala-server\_internal\model
           uv run --frozen --no-sync python ..\packaging\smoke_test.py ..\packaging\dist\tala-server\tala-server.exe
 
       - name: Build
@@ -103,28 +104,41 @@ jobs:
             Copy-Item "$crt\$dll" build\windows\x64\runner\Release -ErrorAction Stop
           }
 
-      - name: Build the installer
+      - name: Build the installers, with and without the model
         run: |
           choco install innosetup --yes --no-progress
-          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DAppVersion=$env:VERSION" installer\windows.iss
-          if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed" }
+          foreach ($option in @(), @("/DWithoutModel")) {
+            & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DAppVersion=$env:VERSION" @option installer\windows.iss
+            if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed" }
+          }
 
       - name: Check that it installs and starts
         run: |
           $dir = "$env:RUNNER_TEMP\tala"
-          $setup = Start-Process build\installer\TALA-Health-Setup.exe -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/DIR=$dir" -Wait -PassThru
-          if ($setup.ExitCode -ne 0) { throw "Installer exited with $($setup.ExitCode)" }
-          $app = Start-Process "$dir\tala_health.exe" -PassThru
           $log = "$env:LOCALAPPDATA\TALA Health\server.log"
-          $deadline = (Get-Date).AddMinutes(5)
-          while (-not ((Test-Path $log) -and (Select-String -Path $log -Pattern "Ready on" -Quiet))) {
-            if ($app.HasExited) { throw "The app stopped on its own (exit code $($app.ExitCode))" }
-            if ((Get-Date) -gt $deadline) { Get-Content $log -ErrorAction Ignore; throw "The server in the app did not start" }
-            Start-Sleep -Seconds 1
+          function Install([string]$name) {
+            $setup = Start-Process "build\installer\$name" -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/DIR=$dir" -Wait -PassThru
+            $setup.ExitCode
           }
-          Stop-Process $app
-          Start-Sleep -Seconds 5
-          if (Get-Process tala-server, redis-server -ErrorAction Ignore) { throw "The server did not stop with the app" }
+          function Test-App {
+            Remove-Item $log -ErrorAction Ignore
+            $app = Start-Process "$dir\tala_health.exe" -PassThru
+            $deadline = (Get-Date).AddMinutes(5)
+            while (-not ((Test-Path $log) -and (Select-String -Path $log -Pattern "Ready on" -Quiet))) {
+              if ($app.HasExited) { throw "The app stopped on its own (exit code $($app.ExitCode))" }
+              if ((Get-Date) -gt $deadline) { Get-Content $log -ErrorAction Ignore; throw "The server in the app did not start" }
+              Start-Sleep -Seconds 1
+            }
+            Stop-Process $app
+            Start-Sleep -Seconds 5
+            if (Get-Process tala-server, redis-server -ErrorAction Ignore) { throw "The server did not stop with the app" }
+          }
+          if ((Install TALA-Health-Update.exe) -eq 0) { throw "The update accepted a computer without a model" }
+          if ((Install TALA-Health-Setup.exe) -ne 0) { throw "The installer failed" }
+          Test-App
+          if ((Install TALA-Health-Update.exe) -ne 0) { throw "The update failed" }
+          if (Test-Path "$dir\tala-server\_internal\model") { throw "The update contains, or left, a model" }
+          Test-App
 
       - name: Check that a hospital can go back to the published version
         timeout-minutes: 30 # passes in about 10; stopping here keeps the log
@@ -138,7 +152,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: TALA-Health-Windows
-          path: client/build/installer/TALA-Health-Setup.exe
+          path: client/build/installer/*.exe
           if-no-files-found: error
           retention-days: 30
 
@@ -213,7 +227,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: TALA-Health-macOS
-          path: client/build/TALA-Health.dmg
+          path: client/build/*.dmg
           if-no-files-found: error
           retention-days: 30
 

@@ -38,10 +38,13 @@ Future<void> showHelpDialog(BuildContext context, {Evaluation? evaluation}) {
             const SizedBox(height: 8),
             bullet('Il manque environ 1 cancer sur $missed.', ' « Pas de signe suspect » ne veut jamais dire « pas de cancer ».'),
             bullet('Il donne environ 1 fausse alerte sur $falseAlarm', ' seins sans anomalie. « Image suspecte » n\'est pas un diagnostic.'),
-            bullet('Le pourcentage affiché', ' est la part de seins au résultat semblable qui avaient un cancer dans notre étude, '
+            if (evaluation == null || evaluation.studyPrevalence != null) bullet('Le pourcentage affiché', ' est la part de seins au résultat semblable qui avaient un cancer dans notre étude, '
                 'où 1 sein sur 2 avait un cancer. Ce n\'est pas le risque d\'une femme dépistée, qui est bien plus faible.'),
-            bullet("L'outil n'a jamais été vérifié sur des patientes africaines.",
-                ' Les chiffres viennent de ${thousands(total)} seins de patientes chinoises.'),
+            if (evaluation != null && evaluation.africanPatients)
+              bullet('', 'Les chiffres viennent de ${thousands(total)} seins (${evaluation.patients}). Ils peuvent être différents dans un autre hôpital.')
+            else
+              bullet("L'outil n'a jamais été vérifié sur des patientes africaines.",
+                  ' Les chiffres viennent de ${thousands(total)} seins (${evaluation?.patients ?? 'patientes chinoises'}).'),
             bullet('', 'Il est fiable seulement sur des fichiers DICOM issus d\'un mammographe, pas sur des photos.'),
             bullet('', 'Les zones colorées orientent la relecture ; elles ne délimitent pas une tumeur.'),
             const SizedBox(height: 8),

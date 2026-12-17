@@ -464,9 +464,13 @@ class ConfidencePanel extends StatelessWidget {
       }),
       const SizedBox(height: 12),
       Text.rich(TextSpan(style: TextStyle(fontSize: 13, color: c.text2), children: [
-        TextSpan(text: 'Mesuré sur ${thousands(ev.totalBreasts)} seins, avec deux vues par sein, dont le diagnostic est connu (base publique CMMD, patientes chinoises). '),
-        const TextSpan(text: 'Jamais encore vérifié sur des patientes africaines', style: TextStyle(fontWeight: FontWeight.w700)),
-        const TextSpan(text: ' : les chiffres peuvent être différents en RDC.'),
+        TextSpan(text: 'Mesuré sur ${thousands(ev.totalBreasts)} seins, avec deux vues par sein, dont le diagnostic est connu (${ev.patients}). '),
+        if (ev.africanPatients)
+          const TextSpan(text: 'Les chiffres peuvent être différents dans un autre hôpital.')
+        else ...const [
+          TextSpan(text: 'Jamais encore vérifié sur des patientes africaines', style: TextStyle(fontWeight: FontWeight.w700)),
+          TextSpan(text: ' : les chiffres peuvent être différents en RDC.'),
+        ],
       ])),
       TechDetails(
         text: 'AUC cancer / sein sans anomalie : ${decimal(ev.aucVsNormal)} · AUC cancer / lésion bénigne : '

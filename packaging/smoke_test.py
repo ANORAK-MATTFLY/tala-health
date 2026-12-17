@@ -102,7 +102,7 @@ def is_up(url: str) -> bool:
         return False
 
 
-def check(server: Path, folder: Path) -> None:
+def check(server: Path, folder: Path, account_exists: bool = False) -> float:
     ready_file, log = folder / "ready.json", folder / "data" / "server.log"
     started = time.time()
     app = subprocess.Popen([sys.executable, "-c", LAUNCHER, str(server), "--ready-file", str(ready_file),
@@ -115,10 +115,10 @@ def check(server: Path, folder: Path) -> None:
         ready = json.loads(ready_file.read_text())
         url = ready["url"]
         print(f"Ready in {time.time() - started:.1f} s at {url}")
-        assert ready["setup_needed"] is True
+        assert ready["setup_needed"] is not account_exists
 
         account = json.dumps({"name": "Hôpital d'essai", "password": "4826"}).encode()
-        token = post(f"{url}/api/auth/setup", account, "application/json")["token"]
+        token = post(f"{url}/api/auth/{'login' if account_exists else 'setup'}", account, "application/json")["token"]
         import gdcm
 
         dicom = synthetic_mammogram()
@@ -138,6 +138,17 @@ def check(server: Path, folder: Path) -> None:
             raise SystemExit("The server is still running after the app was killed")
         time.sleep(0.5)
     print("Stopped with the app")
+    return score
+
+
+def check_without_model(server: Path, folder: Path, expected: float) -> None:
+    """As after an update of the app alone: the model of the data folder is used."""
+    inside, aside = server.parent / "_internal" / "model", server.parent / "model-aside"
+    inside.rename(aside)
+    try:
+        assert check(server, folder, account_exists=True) == expected, "another result without the model in the app"
+    finally:
+        aside.rename(inside)
 
 
 if __name__ == "__main__":
@@ -145,4 +156,7 @@ if __name__ == "__main__":
         raise SystemExit(__doc__)
     # ignore_cleanup_errors: Windows may still hold the log for an instant after the server ends.
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
-        check(Path(sys.argv[1]).resolve(), Path(tmp))
+        program = Path(sys.argv[1]).resolve()
+        score = check(program, Path(tmp))
+        (Path(tmp) / "ready.json").unlink()
+        check_without_model(program, Path(tmp), score)
