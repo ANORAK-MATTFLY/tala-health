@@ -5,7 +5,7 @@ PORT ?= 8000
 # uv runs the project environment in backend/.venv; ignore any other virtualenv active in the shell.
 unexport VIRTUAL_ENV
 
-.PHONY: help setup hooks run account test test-model lint format cmmd-data evaluate demo-cases client-run client-test server-bundle hospital-server-bundle client-dmg central-test audit sign-release
+.PHONY: help setup hooks run account test research-test test-model lint format cmmd-data evaluate demo-cases client-run client-test server-bundle hospital-server-bundle client-dmg central-test audit sign-release
 
 help:  ## List tasks
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
@@ -27,6 +27,9 @@ account:  ## Create an account (asks for a name, a role and a 4-digit PIN)
 
 test:  ## Fast tests (domain, use cases, HTTP) with fake models
 	cd backend && uv run --frozen pytest -q -m "not model and not central"
+
+research-test:  ## Tests of the retraining on a hospital's images, with made-up figures
+	cd backend && uv run --frozen --extra research pytest -q ../research/tests
 
 test-model:  ## Slow test: the real model on the demo cases
 	cd backend && uv run --frozen pytest -q -m model

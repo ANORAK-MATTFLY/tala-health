@@ -16,6 +16,7 @@ Run every row that applies, from the repository root:
 | Changed | Run |
 |---|---|
 | `backend/`, `research/` | `make lint` and `make test` |
+| `research/finetune/`, `research/tests/` | also `make research-test` |
 | `client/` | `make client-test` |
 | The API's answers (`api/views.py`, `api/presenters.py`, `api/schemas.py`) | both of the above: the client's tests use a fake server, so also compare with `client/lib/features/breast/data/tala_api.dart` |
 | Models in `accounts/models.py` | `cd backend && uv run --frozen python manage.py makemigrations --check --dry-run` |
@@ -26,7 +27,7 @@ Run every row that applies, from the repository root:
 | `backend/uv.lock`, `central/pnpm-lock.yaml` | `make audit`: known vulnerabilities. A new version of Pillow, NumPy, OpenCV or PyTorch also needs `make test-model` |
 | Only docs or skills | nothing to run: check that the commands, paths and links they mention exist |
 
-GitHub runs `make test` and `flutter test`, but not `make lint`, `flutter analyze` or `make test-model`: a problem there is
+GitHub runs `make test`, `make research-test` and `flutter test`, but not `make lint`, `flutter analyze` or `make test-model`: a problem there is
 only caught here.
 
 Fix what the change broke, and run it again. If a check already failed on `master`, say so and leave it. Never skip or

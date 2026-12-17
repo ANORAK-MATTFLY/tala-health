@@ -5,14 +5,28 @@ change, produced by research/cmmd/evaluate.py.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 from pathlib import Path
 
 from tala.breast.domain.model import AlertPolicy, PerformanceSummary, StudyCalibration
 
 
-def load_alert_policy(card_path: Path) -> AlertPolicy:
+class WrongModelCard(Exception):
+    """The threshold was measured with another model: the alerts would be wrong."""
+
+
+def load_alert_policy(card_path: Path, cancer_head: Path | None = None) -> AlertPolicy:
+    """`cancer_head`: the re-trained last layer in use, if any (research/finetune/adapt_to_site.py). Its scores have
+    another scale, so it only goes with its own card."""
     card = json.loads(card_path.read_text())
+    expected = card["model"].get("adapted_head_sha256")
+    used = hashlib.sha256(cancer_head.read_bytes()).hexdigest() if cancer_head else None
+    if used != expected:
+        original = "the original model"
+        raise WrongModelCard(f"{card_path.name} was made for {card['model'].get('adapted_head', original)}, "
+                             f"not for {cancer_head.name if cancer_head else original}. "
+                             "TALA_CANCER_HEAD and TALA_MODEL_CARD must come from the same training.")
     op, perf = card["operating_point"], card["performance"]
     return AlertPolicy(
         calibration=_calibration(card.get("calibration")),
