@@ -285,7 +285,8 @@ def test_the_address_comes_from_tala_central(here, monkeypatch):
     service.receive("windows")  # not connected to TALA Central
     assert "clé USB" in service.state("windows")["problem"]
     Link.objects.create(pk=1, address="https://central.tala.cd", key="cle")
-    for answer, problem in (((404, {"message": "Pas proposée."}), "Pas proposée."), ((500, None), "continuera tout seul"),
+    for answer, problem in (((404, {"message": "Pas proposée."}), "Pas proposée."),
+                            ((500, None), "continuera tout seul"),
                             ((200, {"url": "https://github/1"}), "continuera tout seul")):
         answers.append(answer)
         service.receive("windows")
