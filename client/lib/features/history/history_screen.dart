@@ -1,0 +1,195 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+
+import '../../core/theme.dart';
+import '../../core/wording.dart';
+import '../account/session.dart';
+import '../breast/data/tala_api.dart';
+import 'exam_screen.dart';
+import 'history.dart';
+
+/// The exams analysed on this computer, newest first, found by the patient's name or number.
+class HistoryScreen extends StatefulWidget {
+  const HistoryScreen({super.key, required this.session});
+
+  final Session session;
+
+  @override
+  State<HistoryScreen> createState() => _HistoryScreenState();
+}
+
+class _HistoryScreenState extends State<HistoryScreen> {
+  final _words = TextEditingController();
+  Timer? _typing;
+  List<ExamSummary> _exams = [];
+  int? _next = 0;
+  String? _problem;
+  bool _loading = false;
+  int _asked = 0; // only the answer to the last search counts
+
+  TalaApi get _api => widget.session.api;
+  bool get _administrator => widget.session.account?.isAdministrator ?? false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load(again: true);
+  }
+
+  @override
+  void dispose() {
+    _typing?.cancel();
+    _words.dispose();
+    super.dispose();
+  }
+
+  Future<void> _load({bool again = false}) async {
+    final asked = ++_asked;
+    setState(() {
+      _loading = true;
+      _problem = null;
+      if (again) {
+        _exams = [];
+        _next = 0;
+      }
+    });
+    try {
+      final page = await _api.exams(words: _words.text, from: _next ?? 0);
+      if (!mounted || asked != _asked) return;
+      setState(() {
+        _exams = [..._exams, ...page.exams];
+        _next = page.next;
+      });
+    } on TalaApiException catch (e) {
+      if (mounted && asked == _asked) setState(() => _problem = e.message);
+    } finally {
+      if (mounted && asked == _asked) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _open(ExamSummary exam) async {
+    final changed = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ExamScreen(session: widget.session, id: exam.id),
+      ),
+    );
+    if (changed == true && mounted) await _load(again: true);
+  }
+
+  Future<void> _deleteOld() async {
+    final day = await showDatePicker(
+      context: context,
+      helpText: 'Supprimer les examens faits avant le',
+      firstDate: DateTime(2020),
+      lastDate: DateTime.now(),
+      initialDate: DateTime.now().subtract(const Duration(days: 365 * 5)),
+    );
+    if (day == null || !mounted) return;
+    final sure = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('Supprimer les examens faits avant le ${frenchDate(day.toIso8601String())} ?'),
+        content: const Text(
+          'Ils sont supprimés de cet ordinateur et de ses copies. Ce ne peut pas être annulé. '
+          "Les images restent dans l'archive de l'hôpital.",
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Annuler')),
+          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Supprimer')),
+        ],
+      ),
+    );
+    if (sure != true || !mounted) return;
+    try {
+      final count = await _api.deleteExamsBefore(day);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$count examens supprimés.')));
+      await _load(again: true);
+    } on TalaApiException catch (e) {
+      if (mounted) setState(() => _problem = e.message);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.tala;
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Historique'),
+        actions: [
+          if (_administrator)
+            TextButton.icon(onPressed: _deleteOld, icon: const Icon(Icons.delete_outline), label: const Text('Supprimer les anciens')),
+        ],
+      ),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 900),
+          child: ListView(
+            padding: const EdgeInsets.all(20),
+            children: [
+              TextField(
+                controller: _words,
+                autofocus: true,
+                decoration: const InputDecoration(
+                  prefixIcon: Icon(Icons.search),
+                  hintText: 'Nom ou numéro de la patiente',
+                  border: OutlineInputBorder(),
+                ),
+                onChanged: (_) {
+                  _typing?.cancel();
+                  _typing = Timer(const Duration(milliseconds: 300), () => _load(again: true));
+                },
+              ),
+              const SizedBox(height: 6),
+              Text(
+                "Les examens faits sur cet ordinateur. Les images restent dans l'archive de l'hôpital.",
+                style: TextStyle(fontSize: 13, color: c.text2),
+              ),
+              const SizedBox(height: 12),
+              if (_problem != null) Text(_problem!, style: TextStyle(color: c.errInk)),
+              if (!_loading && _problem == null && _exams.isEmpty)
+                Text(_words.text.trim().isEmpty ? 'Aucun examen pour le moment.' : 'Aucun examen ne correspond.'),
+              for (final exam in _exams) _Row(exam, onTap: () => _open(exam)),
+              if (_loading)
+                const Padding(
+                  padding: EdgeInsets.all(16),
+                  child: Center(child: CircularProgressIndicator()),
+                ),
+              if (!_loading && _next != null && _exams.isNotEmpty) TextButton(onPressed: _load, child: const Text("Plus d'examens")),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Row extends StatelessWidget {
+  const _Row(this.exam, {required this.onTap});
+
+  final ExamSummary exam;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.tala;
+    final result = exam.outcomes.isEmpty
+        ? ''
+        : exam.outcomes.map((o) => '${o.$1.isEmpty ? 'Image' : 'Sein ${sideName(o.$1)}'} : ${outcomeName(o.$2)}').join(' · ');
+    return Card(
+      child: ListTile(
+        onTap: onTap,
+        leading: Icon(
+          exam.suspicious ? Icons.warning_amber_rounded : Icons.description_outlined,
+          color: exam.suspicious ? c.errInk : c.text2,
+        ),
+        title: Text(exam.patient.known ? exam.patient.label : 'Patiente non identifiée'),
+        subtitle: Text('${frenchDate(exam.at)} · $result\nPar ${exam.analysedBy} · Réf. ${exam.reference}'),
+        isThreeLine: true,
+        trailing: const Icon(Icons.chevron_right),
+      ),
+    );
+  }
+}

@@ -21,8 +21,10 @@ from rest_framework.views import exception_handler
 
 from tala.accounts.service import Locked, Refused, WrongPin
 from tala.api import presenters
-from tala.breast.domain.errors import LabelsNeeded, NothingToAnalyse, TooManyImages, UnknownDemoCase
+from tala.breast.domain.errors import LabelsNeeded, MixedPatients, NothingToAnalyse, TooManyImages, UnknownDemoCase
 from tala.central.service import CentralProblem
+from tala.exams.protection import HistoryUnavailable
+from tala.exams.service import UnknownExam
 from tala.hospital_link.errors import HospitalServerProblem
 from tala.updates.service import UpdateProblem
 
@@ -35,9 +37,9 @@ class Unavailable(Exception):
     """The analysis queue gave no result."""
 
 
-STATUS = {LabelsNeeded: 422, TooManyImages: 422, NothingToAnalyse: 422, UnknownDemoCase: 404, TooLarge: 413,
-          CentralProblem: 400, UpdateProblem: 400, Refused: 400, WrongPin: 401, Locked: 429, Unavailable: 503,
-          HospitalServerProblem: 503}
+STATUS = {LabelsNeeded: 422, MixedPatients: 422, TooManyImages: 422, NothingToAnalyse: 422, UnknownDemoCase: 404,
+          UnknownExam: 404, HistoryUnavailable: 503, TooLarge: 413, CentralProblem: 400, UpdateProblem: 400,
+          Refused: 400, WrongPin: 401, Locked: 429, Unavailable: 503, HospitalServerProblem: 503}
 SERVER_ERROR = {"detail": {"message": "Erreur du serveur. Réessayez."}}
 FRAMEWORK_MESSAGES = {
     NotAuthenticated: "Connectez-vous pour continuer.",

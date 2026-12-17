@@ -142,3 +142,13 @@ def test_a_damaged_compressed_dicom_is_refused(compressed_dicom):
                     compressed_dicom[:start] + bytes(40) + compressed_dicom[start + 40:]):
         with pytest.raises(UnreadableImage):
             MammoFmDecoder().decode("a.dcm", damaged)
+
+
+def test_reads_who_the_exam_is_about():
+    m = MammoFmDecoder().decode("a.dcm", dicom(
+        PatientName="MBUYI^Espérance", PatientID=" 0042 ", PatientBirthDate="19710302", StudyDate="20261217",
+        AccessionNumber="A7", StudyInstanceUID="1.2.3"))
+    assert vars(m.patient) == {"name": "MBUYI Espérance", "number": "0042", "birth_date": "1971-03-02",
+                               "study_date": "2026-12-17", "accession_number": "A7", "study_uid": "1.2.3"}
+    assert MammoFmDecoder().decode("a.dcm", dicom(PatientBirthDate="inconnue")).patient is None
+

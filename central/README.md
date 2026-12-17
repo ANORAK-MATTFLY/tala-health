@@ -11,7 +11,7 @@ computers ──▶ hospital server ──HTTPS, always started by the hospital�
 | It holds | It never holds |
 |---|---|
 | The team's accounts, hospitals, licences, versions announced | Doctors' accounts and PINs |
-| Figures of each exam: day, scores, duration, model | Name, number, date of birth, file names, time of the exam |
+| Figures of each exam: day, scores, duration, model, and its reference, the same as in the hospital's history | Name, number, date of birth, file names, time of the exam |
 | The doctors' opinions: agree or not, cancer or not, biopsy or radiologist | |
 | Anonymised images that a doctor chose to share, encrypted | DICOM files |
 

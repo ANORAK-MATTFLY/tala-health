@@ -1,7 +1,8 @@
 """Django settings. Paths to the model and data are not here: see tala.shared.config.
 
-The database holds only accounts, their open sessions, the access log (tala.accounts), and what waits to be sent to TALA
-Central (tala.central): figures of exams without the patient, and anonymised images that the doctor chose to share.
+The database holds accounts, their open sessions, the access log (tala.accounts), the history of exams with the
+patient's details encrypted (tala.exams), and what waits to be sent to TALA Central (tala.central): figures of exams
+without the patient, and anonymised images that the doctor chose to share. Images are never kept.
 """
 from django.core.management.utils import get_random_secret_key
 
@@ -48,7 +49,7 @@ REDIS_URL = config.redis_url
 ROOT_URLCONF = "tala.api.hospital_server_urls" if IS_HOSPITAL_SERVER else "tala.api.urls"
 ASGI_APPLICATION = "tala.api.asgi.application"
 INSTALLED_APPS = ["django.contrib.contenttypes", "django.contrib.auth", "rest_framework", "tala.accounts",
-                  "tala.central", "tala.updates"]
+                  "tala.central", "tala.updates", "tala.exams"]
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     "django.middleware.common.CommonMiddleware",  # this is what enforces ALLOWED_HOSTS
@@ -64,7 +65,12 @@ if config.postgres_port:
                              "PORT": config.postgres_port, "NAME": "tala", "USER": "tala",
                              "PASSWORD": config.postgres_password}}
 else:
-    DATABASES = {"default": {"ENGINE": "django.db.backends.sqlite3", "NAME": config.database}}
+    # A deleted exam leaves nothing in the file: its place is written over.
+    DATABASES = {"default": {"ENGINE": "django.db.backends.sqlite3", "NAME": config.database,
+                             "OPTIONS": {"init_command": "PRAGMA secure_delete = ON;"}}}
+
+# The key of the exam history (tala.exams.protection), next to the database.
+EXAMS_KEY = config.database.with_name(config.database.name + ".key")
 AUTH_USER_MODEL = "accounts.Account"
 AUTH_PASSWORD_VALIDATORS = [{"NAME": "tala.accounts.validators.PinValidator"}]
 

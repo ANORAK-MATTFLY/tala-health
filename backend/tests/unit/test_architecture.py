@@ -8,12 +8,13 @@ MAY_USE = {
     "shared": set(),
     "breast": {"shared"},
     "accounts": {"shared"},
+    "exams": {"shared", "accounts", "updates"},
     "updates": {"shared", "accounts"},
     "central": {"shared", "updates"},
     "hospital_link": {"shared", "accounts", "updates", "central"},
-    "api": {"shared", "breast", "accounts", "updates", "central", "hospital_link"},
-    "hospital_server": {"shared", "accounts", "updates", "central", "api"},
-    "desktop": {"shared", "accounts", "updates", "central", "hospital_link", "api"},
+    "api": {"shared", "breast", "accounts", "updates", "central", "hospital_link", "exams"},
+    "hospital_server": {"shared", "accounts", "updates", "central", "api", "exams"},
+    "desktop": {"shared", "accounts", "updates", "central", "hospital_link", "api", "exams"},
 }
 
 

@@ -22,6 +22,8 @@ from pydicom.dataset import FileDataset, FileMetaDataset
 from pydicom.uid import DigitalMammographyXRayImageStorageForPresentation, ExplicitVRLittleEndian, generate_uid
 
 START_TIMEOUT = 300
+# Must never be found in clear in the database: the history encrypts them (backend/src/tala/exams/protection.py).
+PATIENT_NAME, PATIENT_NUMBER = "ESSAI^Patiente", "SMOKE-4242"
 # The server watches its parent, so it is started by a process that we can kill, like the app.
 LAUNCHER = """
 import os, subprocess, sys
@@ -43,6 +45,7 @@ def synthetic_mammogram() -> bytes:
     ds.SOPClassUID, ds.SOPInstanceUID = meta.MediaStorageSOPClassUID, meta.MediaStorageSOPInstanceUID
     ds.Modality, ds.PresentationIntentType = "MG", "FOR PRESENTATION"
     ds.ImageLaterality, ds.ViewPosition = "L", "CC"
+    ds.PatientName, ds.PatientID = PATIENT_NAME, PATIENT_NUMBER
     ds.PhotometricInterpretation, ds.SamplesPerPixel = "MONOCHROME2", 1
     ds.Rows, ds.Columns = rows, cols
     ds.BitsAllocated, ds.BitsStored, ds.HighBit, ds.PixelRepresentation = 16, 12, 11, 0
@@ -81,6 +84,11 @@ def post(url: str, body: bytes, content_type: str, token: str = "") -> dict:
         raise SystemExit(f"{url}: {exc.code} {exc.read().decode()}") from exc
 
 
+def get(url: str, token: str) -> dict:
+    with urllib.request.urlopen(urllib.request.Request(url, headers={"Authorization": f"Bearer {token}"}), timeout=60) as res:
+        return json.load(res)
+
+
 def analyse(url: str, token: str, dicom: bytes) -> float:
     boundary = "tala-smoke-test"
     body = (f'--{boundary}\r\nContent-Disposition: form-data; name="files"; filename="vue.dcm"\r\n'
@@ -89,6 +97,8 @@ def analyse(url: str, token: str, dicom: bytes) -> float:
     started = time.time()
     answer = post(f"{url}/api/breast/analyses", body, f"multipart/form-data; boundary={boundary}", token)
     assert not answer["problems"], answer["problems"]
+    assert answer["saved"] is True, "not kept in the history: is its key readable on this system?"
+    assert answer["patient"]["number"] == PATIENT_NUMBER
     assert 0 <= answer["results"][0]["cancer"] <= 1
     print(f"Analysed one image in {time.time() - started:.1f} s")
     return answer["results"][0]["cancer"]
@@ -125,6 +135,8 @@ def check(server: Path, folder: Path, account_exists: bool = False) -> float:
         score = analyse(url, token, dicom)
         for syntax in (gdcm.TransferSyntax.JPEGLosslessProcess14_1, gdcm.TransferSyntax.JPEGLSLossless):
             assert analyse(url, token, compress(dicom, syntax)) == score, "a compressed DICOM gives another result"
+        found = get(f"{url}/api/breast/exams?q=4242", token)["exams"]
+        assert len(found) >= 3 and found[0]["patient"]["name"] == "ESSAI Patiente", found
     except BaseException:
         if log.exists():
             print(log.read_text(encoding="utf-8", errors="replace")[-8000:], file=sys.stderr)
@@ -138,6 +150,9 @@ def check(server: Path, folder: Path, account_exists: bool = False) -> float:
             raise SystemExit("The server is still running after the app was killed")
         time.sleep(0.5)
     print("Stopped with the app")
+    clear = [b for b in (PATIENT_NUMBER.encode(), b"ESSAI") if any(b in f.read_bytes() for f in (folder / "data").glob("*.sqlite3*"))]
+    assert not clear, f"found in clear in the database: {clear}"
+    print("History kept, and encrypted")
     return score
 
 

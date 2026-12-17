@@ -37,6 +37,21 @@ double gaugeLevel(double score, double threshold) {
 String prevalencePhrase(double prevalence) =>
     prevalence >= 0.45 && prevalence <= 0.55 ? '1 sein sur 2' : '${per100(prevalence)} seins sur 100';
 
+/// "2026-12-17" -> "17/12/2026"; "" stays "".
+String frenchDate(String iso) {
+  final date = DateTime.tryParse(iso)?.toLocal();
+  if (date == null) return '';
+  String two(int n) => n.toString().padLeft(2, '0');
+  return '${two(date.day)}/${two(date.month)}/${date.year}';
+}
+
+/// A breast's outcome, in the list of past exams (backend: Outcome).
+String outcomeName(String outcome) => switch (outcome) {
+      'suspicious' => 'image suspecte',
+      'no_sign' => 'pas de signe suspect',
+      _ => 'examen incomplet',
+    };
+
 String sideName(String side) => switch (side) { 'R' => 'droit', 'L' => 'gauche', _ => side };
 
 const truthLabel = {

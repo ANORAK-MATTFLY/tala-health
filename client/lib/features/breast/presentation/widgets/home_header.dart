@@ -4,6 +4,7 @@ import '../../../../core/logo.dart';
 import '../../../../core/theme.dart';
 import '../../../account/account_dialogs.dart';
 import '../../../account/session.dart';
+import '../../../history/history_screen.dart';
 import '../../../release_notes/release_notes_dialog.dart';
 
 /// The bar at the top: the account, the logo, settings and help.
@@ -34,8 +35,9 @@ class HomeHeader extends StatelessWidget {
         ),
         const Expanded(child: FittedBox(fit: BoxFit.scaleDown, child: TalaLogo())),
         SizedBox(
-          width: 144,
+          width: 192,
           child: Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+            IconButton(tooltip: 'Historique', onPressed: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => HistoryScreen(session: session))), icon: const Icon(Icons.history)),
             IconButton(tooltip: 'Réglages', onPressed: onSettings, icon: const Icon(Icons.settings_outlined)),
             IconButton(tooltip: 'Aide', onPressed: onHelp, icon: Icon(Icons.help_outline, color: c.accent)),
             IconButton(tooltip: 'Se déconnecter', onPressed: onSignOut, icon: const Icon(Icons.logout)),

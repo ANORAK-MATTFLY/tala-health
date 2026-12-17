@@ -80,7 +80,7 @@ class Session(models.Model):
 
 class Event(models.Model):
     """One line of the access log. Names are copied, so that a line still says who after an account is renamed or
-    deleted. Never a file name or anything else about a patient."""
+    deleted. Never a file name or anything else about a patient: an exam is named by its reference."""
 
     class Action(models.TextChoices):
         SIGNED_IN = "signed_in", "Connexion"
@@ -94,6 +94,10 @@ class Event(models.Model):
         CLOSED = "closed", "Compte fermé"
         REOPENED = "reopened", "Compte rouvert"
         UPDATE_ALLOWED = "update_allowed", "Mise à jour autorisée"
+        EXAM_OPENED = "exam_opened", "Examen ouvert"
+        PATIENT_CHANGED = "patient_changed", "Patiente modifiée"
+        EXAM_DELETED = "exam_deleted", "Examen supprimé"
+        EXAMS_DELETED = "exams_deleted", "Examens supprimés"
 
     at = models.DateTimeField(default=timezone.now, db_index=True)
     action = models.CharField(max_length=20, choices=Action)

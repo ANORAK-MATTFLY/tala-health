@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import '../../../core/wording.dart';
 import '../../account/account.dart';
 import '../../central/central.dart';
+import '../../history/history.dart';
 import '../../updates/update_card.dart';
 import '../domain/models.dart';
 
@@ -145,6 +146,27 @@ class TalaApi {
     });
     return (body as Map<String, dynamic>)['images'] as int;
   }
+
+  // The history of exams on this computer.
+
+  /// Newest first. [from]: the `next` of the page before.
+  Future<ExamPage> exams({String words = '', int from = 0}) async => ExamPage.fromJson(
+      await _sendJson('GET', '/api/breast/exams?q=${Uri.encodeQueryComponent(words)}&from=$from') as Map<String, dynamic>);
+
+  Future<StoredExam> openExam(String id) async =>
+      StoredExam.fromJson(await _sendJson('GET', '/api/breast/exams/${Uri.encodeComponent(id)}') as Map<String, dynamic>);
+
+  Future<PatientDetails> setPatient(String exam, PatientDetails patient) async => PatientDetails.fromJson(
+      (await _sendJson('PATCH', '/api/breast/exams/${Uri.encodeComponent(exam)}', {'patient': patient.toJson()})
+          as Map<String, dynamic>)['patient'] as Map<String, dynamic>);
+
+  /// For administrators.
+  Future<void> deleteExam(String id) => _sendJson('DELETE', '/api/breast/exams/${Uri.encodeComponent(id)}');
+
+  /// For administrators: every exam analysed before [day]. Returns how many.
+  Future<int> deleteExamsBefore(DateTime day) async => ((await _sendJson('POST', '/api/breast/exams/deletion',
+          {'before': '${day.year}-${day.month.toString().padLeft(2, '0')}-${day.day.toString().padLeft(2, '0')}'}))
+      as Map<String, dynamic>)['deleted'] as int;
 
   // Updates, from the server inside the app.
 

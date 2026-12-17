@@ -22,6 +22,23 @@ def will_convert() -> bool:
         executor.migration_plan(executor.loader.graph.leaf_nodes()))
 
 
+def copies(database: Path) -> list[Path]:
+    return sorted((database.parent / "backups").glob(f"{database.stem}-*-{LABEL}.sqlite3"))
+
+
+def forget(database: Path, table: str, ids: list[str]) -> None:
+    """Deletes these rows from the copies too, and the space they took: someone deleted them for good."""
+    for copy in copies(database):
+        try:
+            with contextlib.closing(sqlite3.connect(copy)) as connection:
+                with connection:
+                    connection.executemany(f"DELETE FROM {table} WHERE id = ?", [(i,) for i in ids])  # noqa: S608
+                connection.execute("VACUUM")
+        except sqlite3.OperationalError as exc:  # a copy from before the history: nothing to delete there
+            if "no such table" not in str(exc):
+                log.exception("Not deleted from %s", copy.name)
+
+
 def copy_database(database: Path) -> Path | None:
     """For a computer: next to its database, in `backups`. The last ones are kept.
 
@@ -39,7 +56,7 @@ def copy_database(database: Path) -> Path | None:
             source.backup(to)  # also right if another program is writing to it
         partial.chmod(0o600)
         partial.replace(file)
-        for old in sorted(folder.glob(f"{database.stem}-*-{LABEL}.sqlite3"), reverse=True)[KEPT:]:
+        for old in copies(database)[::-1][KEPT:]:
             old.unlink()
     except (OSError, sqlite3.Error):
         log.exception("The database could not be copied before the update")
