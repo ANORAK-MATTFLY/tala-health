@@ -44,6 +44,8 @@ requests that change its package). The real model's accuracy is not measured the
    tag sets the installers' version; `client/pubspec.yaml` only sets the version of those built without a tag.
    If a computer and a hospital server of the previous version would not understand each other, change the link's number:
    `backend/src/tala/hospital_link/versions.py`.
+   Its notes for hospitals, in French, must already be on `master`: `client/assets/release_notes/X.Y.Z.md`. The app shows those of
+   every version (Aide > Notes de version), and it cannot receive them later.
 3. **Tag**, pushing only this tag:
    ```bash
    git tag v1.2.3 && git push origin v1.2.3

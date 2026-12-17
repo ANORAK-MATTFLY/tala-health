@@ -93,7 +93,7 @@ jobs:
           uv run --frozen --no-sync python ..\packaging\smoke_test.py ..\packaging\dist\tala-server\tala-server.exe
 
       - name: Build
-        run: flutter build windows --release --build-name=$env:VERSION --build-number=$env:GITHUB_RUN_NUMBER
+        run: flutter build windows --release --build-name=$env:VERSION --build-number=$env:GITHUB_RUN_NUMBER --dart-define=TALA_VERSION=$env:VERSION
 
       - name: Add the Visual C++ runtime (missing on many PCs)
         run: |
@@ -204,7 +204,7 @@ jobs:
           echo "VERSION=$version" >> "$GITHUB_ENV"
 
       - name: Build the installer
-        run: make client-dmg FLUTTER_BUILD_ARGS="--build-name=$VERSION --build-number=$GITHUB_RUN_NUMBER"
+        run: make client-dmg FLUTTER_BUILD_ARGS="--build-name=$VERSION --build-number=$GITHUB_RUN_NUMBER --dart-define=TALA_VERSION=$VERSION"
 
       - name: Check that it opens and starts
         run: |

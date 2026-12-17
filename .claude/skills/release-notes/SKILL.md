@@ -11,7 +11,7 @@ Three texts, for three readers. Write the ones that were asked for; if it is unc
 |---|---|---|---|
 | **Signed note** | A clinician or administrator, in the app | French, 1 or 2 sentences, 250 characters at most | `NOTES=` of `make sign-release` or `make sign-model`, and the same text in TALA Central |
 | **Release page** | The TALA team | English | The GitHub release |
-| **Notes de version** | A hospital: administrator, clinicians, IT | French, one page | `docs/notes-de-version/X.Y.Z.md`, to send or put on the USB stick |
+| **Notes de version** | A hospital: administrator, clinicians, IT | French, one page | `client/assets/release_notes/X.Y.Z.md`: in the app, under Aide > Notes de version. Also to send |
 
 The history in `docs/releasing.md` is the technical record, written by the `release` skill. The notes must not contradict it.
 
@@ -97,8 +97,15 @@ Changes that only developers see, with their pull requests.
 
 ## Notes de version
 
+Hospitals read them in the app, offline, with those of every version before. So **they must be on `master` before the version is
+tagged**, and they are read for years: write what stays true ("À sa publication, cette version n'avait pas encore été essayée..."). When
+a later version makes a limit wrong, leave the old notes as they were.
+
+The app shows only this: one `#` title, the date in `*italics*`, `##` headings, `-` and `1.` lists on one line each, `**bold**` and
+`` `file names` ``. No links, tables or images; a test of the app checks it.
+
 ```markdown
-# TALA Health X.Y.Z : notes de version
+# TALA Health X.Y.Z
 
 *Date en toutes lettres*
 
@@ -133,6 +140,7 @@ Show the texts to the user, and say what you left out or could not verify. Then,
 
 - **Release page**: ask for confirmation, as it replaces what is there, then `gh release edit vX.Y.Z --notes-file <file>`. This does not
   touch the tag or the files.
-- **Notes de version**: a pull request, with the `pr` skill. Only once the user has read it: hospitals rely on it.
+- **Notes de version**: a pull request, with the `pr` skill. Ask the user to read them in it: hospitals rely on them. Run
+  `make client-test`.
 - **Signed note**: give it to the `release` skill, which asks its own question before signing. This skill never signs, announces or
   sends anything.

@@ -4,6 +4,7 @@ import '../../../../core/logo.dart';
 import '../../../../core/theme.dart';
 import '../../../account/account_dialogs.dart';
 import '../../../account/session.dart';
+import '../../../release_notes/release_notes_dialog.dart';
 
 /// The bar at the top: the account, the logo, settings and help.
 class HomeHeader extends StatelessWidget {
@@ -45,7 +46,7 @@ class HomeHeader extends StatelessWidget {
   }
 }
 
-/// Who is signed in, and what they can do about accounts.
+/// Who is signed in, and what they can do about accounts and the app.
 class _AccountMenu extends StatelessWidget {
   const _AccountMenu({required this.session, required this.onCentral});
 
@@ -69,6 +70,7 @@ class _AccountMenu extends StatelessWidget {
           PopupMenuItem(value: () => showLogDialog(context, api), child: const Text('Journal des accès')),
           PopupMenuItem(value: onCentral, child: const Text('TALA Central')),
         ],
+        PopupMenuItem(value: () => showReleaseNotes(context), child: const Text('Notes de version')),
       ],
       child: Row(children: [
         Expanded(
