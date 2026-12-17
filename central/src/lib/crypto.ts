@@ -1,4 +1,4 @@
-import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, randomInt, scrypt, timingSafeEqual } from "node:crypto";
+import { createCipheriv, createDecipheriv, createHash, randomBytes, randomInt, scrypt, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
 import { secretKey } from "./config.ts";
 
@@ -44,29 +44,4 @@ export function decrypt(content: Buffer, purpose: Parameters<typeof secretKey>[0
   const decipher = createDecipheriv("aes-256-gcm", secretKey(purpose), content.subarray(0, 12));
   decipher.setAuthTag(content.subarray(12, 28));
   return Buffer.concat([decipher.update(content.subarray(28)), decipher.final()]);
-}
-
-// --- Second factor (TOTP, RFC 6238): the 6 digits of an authenticator app
-
-const STEP_SECONDS = 30;
-
-export function totp(secret: string, step: number): string {
-  let bits = "";
-  for (const letter of secret) bits += LETTERS.indexOf(letter).toString(2).padStart(5, "0");
-  const key = Buffer.from(bits.match(/.{8}/g)!.map((byte) => parseInt(byte, 2)));
-  const counter = Buffer.alloc(8);
-  counter.writeBigUInt64BE(BigInt(step));
-  const digest = createHmac("sha1", key).update(counter).digest();
-  const offset = digest.at(-1)! & 0xf;
-  return String((digest.readUInt32BE(offset) & 0x7fffffff) % 1_000_000).padStart(6, "0");
-}
-
-/** The step the digits belong to, 30 seconds early or late included; null when they are wrong. */
-export function totpStep(secret: string, digits: string, now = Date.now()): number | null {
-  const current = Math.floor(now / 1000 / STEP_SECONDS);
-  const given = Buffer.from(digits.padEnd(6).slice(0, 6));
-  for (const step of [current, current - 1, current + 1]) {
-    if (given.length === 6 && timingSafeEqual(Buffer.from(totp(secret, step)), given)) return step;
-  }
-  return null;
 }

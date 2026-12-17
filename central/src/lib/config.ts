@@ -9,8 +9,8 @@ function required(name: string): string {
 
 export const databaseUrl = () => required("MONGODB_URL");
 
-/** A key for one purpose, made from SECRET_KEY. Losing SECRET_KEY loses the images and the second factors. */
-export function secretKey(purpose: "second-factor" | "images"): Buffer {
+/** A key for one purpose, made from SECRET_KEY. Losing SECRET_KEY loses the images. */
+export function secretKey(purpose: "images"): Buffer {
   const secret = Buffer.from(required("SECRET_KEY"), "base64");
   if (secret.length !== 32) throw new Error("SECRET_KEY must be 32 bytes in base64");
   return Buffer.from(hkdfSync("sha256", secret, "", `tala-central/${purpose}`, 32));

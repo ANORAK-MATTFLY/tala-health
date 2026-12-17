@@ -5,7 +5,7 @@ import { deflateSync } from "node:zlib";
 import { stop } from "./setup.ts";
 
 const db = await import("../src/lib/db.ts");
-const { totp, totpStep, newCode } = await import("../src/lib/crypto.ts");
+const { newCode } = await import("../src/lib/crypto.ts");
 const operators = await import("../src/lib/operators.ts");
 const hospitals = await import("../src/lib/hospitals.ts");
 const licence = await import("../src/lib/licence.ts");
@@ -25,7 +25,6 @@ beforeEach(async () => {
 
 const refused = (message: RegExp) => ({ message });
 const status = (code: number) => (error: unknown) => error instanceof intake.Unacceptable && error.status === code;
-const step = () => Math.floor(Date.now() / 30_000);
 
 async function admin() {
   await operators.createOperator("Chef@Tala.cd", "Chef", "admin", "test");
@@ -58,42 +57,26 @@ function png(...extra: [string, Buffer][]) {
     ...extra.map(([type, data]) => chunk(type, data)), chunk("IDAT", deflateSync(Buffer.alloc(6))), chunk("IEND", Buffer.alloc(0))]);
 }
 
-test("the six digits are those of RFC 6238", () => {
-  const secret = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"; // "12345678901234567890"
-  assert.equal(totp(secret, 1), "287082");
-  assert.equal(totp(secret, Math.floor(1111111109 / 30)), "081804");
-  assert.equal(totpStep(secret, "287082", 59_000), 1);
-  assert.equal(totpStep(secret, "287082", 200_000), null);
-  assert.equal(totpStep(secret, "", 59_000), null);
-});
-
-test("a login needs the password, then a code that works once", async () => {
+test("a login needs the password, then a new one the first time", async () => {
   const password = await operators.createOperator("a@tala.cd", "Ana", "viewer", "test");
   await assert.rejects(operators.createOperator("A@tala.cd", "Ana", "viewer", "test"), refused(/déjà/));
   await assert.rejects(operators.signIn("a@tala.cd", "faux"), refused(/incorrect/));
   await assert.rejects(operators.signIn("b@tala.cd", "faux"), refused(/incorrect/));
-  const half = await operators.signIn(" A@TALA.cd ", password);
-  const found = (await operators.findSession(half))!;
-  assert.equal(found.complete, false);
-  const secret = (await operators.secondFactorToSetUp(found.operator))!;
-  await assert.rejects(operators.confirmSecondFactor(half, "000000"), refused(/incorrect/));
-  const full = await operators.confirmSecondFactor(half, totp(secret, step()));
-  const session = (await operators.findSession(full))!;
-  assert.equal(session.complete, true);
-  assert.equal(await operators.findSession(half), null);
-  assert.equal(await operators.secondFactorToSetUp(session.operator), null); // never shown again
-  const again = await operators.signIn("a@tala.cd", password);
-  await assert.rejects(operators.confirmSecondFactor(again, totp(secret, step() - 1)), refused(/déjà servi/));
+  const token = await operators.signIn(" A@TALA.cd ", password);
+  const ana = (await operators.findSession(token))!;
+  assert.deepEqual([ana.mustChangePassword, ana.failures], [true, 0]); // the wrong try is forgotten
 
   // At the first login, the temporary password was just given: it is not asked again.
-  await assert.rejects(operators.changePassword(session.operator, null, "court"), refused(/trop court : 5/));
-  await assert.rejects(operators.changePassword(session.operator, null, password), refused(/déjà/));
-  const after = await operators.changePassword(session.operator, null, "un long mot de passe");
-  assert.equal(await operators.findSession(full), null);
-  const { operator } = (await operators.findSession(after))!;
+  await assert.rejects(operators.changePassword(ana, null, "court"), refused(/trop court : 5/));
+  await assert.rejects(operators.changePassword(ana, null, password), refused(/déjà/));
+  const after = await operators.changePassword(ana, null, "un long mot de passe");
+  assert.equal(await operators.findSession(token), null);
+  const operator = (await operators.findSession(after))!;
   assert.equal(operator.mustChangePassword, false);
   await assert.rejects(operators.changePassword(operator, null, "un autre mot de passe"), refused(/actuel est incorrect/));
   await operators.changePassword(operator, "un long mot de passe", "un autre mot de passe");
+  await assert.rejects(operators.signIn("a@tala.cd", password), refused(/incorrect/));
+  assert.ok(await operators.signIn("a@tala.cd", "un autre mot de passe"));
 });
 
 test("five wrong tries lock the account", async () => {

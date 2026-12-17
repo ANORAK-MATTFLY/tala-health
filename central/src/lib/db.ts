@@ -13,9 +13,6 @@ export interface Operator {
   active: boolean;
   password: string;
   mustChangePassword: boolean;
-  secondFactor: string | null; // encrypted
-  secondFactorConfirmed: boolean;
-  lastStep: number; // the same 6 digits do not work twice
   failures: number;
   lockedUntil: Date | null;
   createdAt: Date;
@@ -24,7 +21,6 @@ export interface Operator {
 export interface OperatorSession {
   _id: string; // hash of the cookie
   operatorId: string;
-  complete: boolean; // the second factor was given
   expiresAt: Date;
 }
 

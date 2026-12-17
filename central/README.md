@@ -28,7 +28,7 @@ pnpm dev                                     # http://localhost:3000
 make central-test                            # from the root: types, tests, build, and the hospital side against it
 ```
 
-The first login asks to add the account to an authenticator app, then to choose a password.
+The first login asks to choose a password.
 
 ## Connect a hospital
 
@@ -98,10 +98,10 @@ node --env-file=.env node_modules/next/dist/bin/next start -H 127.0.0.1 -p 3000
 ```
 
 - **MongoDB** needs a password and must not be open to the internet. Set its address in `MONGODB_URL`.
-- **Back up** the database (`mongodump`) and `.env`, apart from each other. Losing `SECRET_KEY` loses the images and everyone's second
-  factor; losing `LICENCE_PRIVATE_KEY` means connecting every hospital again. Whoever has both the backup and `.env` can read
-  everything.
-- Limit the requests per address in the proxy. Here, an account is locked 15 minutes after 5 wrong tries.
+- **Back up** the database (`mongodump`) and `.env`, apart from each other. Losing `SECRET_KEY` loses the images; losing
+  `LICENCE_PRIVATE_KEY` means connecting every hospital again. Whoever has both the backup and `.env` can read everything.
+- Limit the requests per address in the proxy. Here, an account is locked 15 minutes after 5 wrong tries. **There is no second
+  step after the password**: it must be used nowhere else.
 
 ## Layout
 
