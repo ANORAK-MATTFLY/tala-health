@@ -23,7 +23,8 @@ hiddenimports = [
     *collect_submodules("rest_framework", filter=lambda name: ".templatetags" not in name),
 ]
 datas = [(str(REPO / "packaging/hospital_server/NOTICE.txt"), "licences"), (version_file(REPO), "."),
-         (str(REPO / "backend/config/update_key.txt"), "backend/config")]
+         (str(REPO / "backend/config/update_key.txt"), "backend/config"),
+         (str(REPO / "client/assets/release_notes"), "client/assets/release_notes")]  # shown by its menu
 if sys.platform == "win32":
     hiddenimports.append("tzdata")  # Windows has no time zone database
     datas += collect_data_files("tzdata")

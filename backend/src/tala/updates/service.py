@@ -147,7 +147,7 @@ def state(system: str) -> dict:
     complete = _is_waiting(manifest) or store.is_complete(manifest, file)
     shown = {
         "version": installed(kind),
-        "available": {"version": manifest.version, "notes": manifest.notes},
+        "available": {"version": manifest.version, "notes": manifest.notes, "release_notes": manifest.release_notes},
         "approved": bool(update.approved_by),
         "ready": complete,
         "progress": 1 if complete else min(store.received(manifest, file) / file.size, 0.99),

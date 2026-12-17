@@ -6,12 +6,15 @@ import 'package:flutter/material.dart';
 import '../../core/theme.dart';
 import '../../core/wording.dart';
 import '../breast/data/tala_api.dart';
+import '../release_notes/release_notes.dart';
+import '../release_notes/release_notes_dialog.dart';
 
 /// An update, as the server inside the app sees it (backend/src/tala/api/update_views.py).
 class UpdateState {
   UpdateState.fromJson(Map<String, dynamic> json)
       : version = (json['available'] as Map?)?['version'] as String?,
         notes = (json['available'] as Map?)?['notes'] as String? ?? '',
+        releaseNotes = (json['available'] as Map?)?['release_notes'] as String? ?? '',
         approved = json['approved'] as bool? ?? false,
         ready = json['ready'] as bool? ?? false,
         installable = json['installable'] as bool? ?? false,
@@ -23,6 +26,9 @@ class UpdateState {
   /// The new version; null when there is none.
   final String? version;
   final String notes, problem;
+
+  /// The full notes of the new version, in French; empty for a version signed without them.
+  final String releaseNotes;
 
   /// By an administrator of the hospital.
   final bool approved;
@@ -221,6 +227,12 @@ class _UpdateCardState extends State<UpdateCard> {
     } else {
       text = 'La version $version arrive : ${(state.progress * 100).floor()} %. ${state.problem}';
     }
+    final read = state.releaseNotes.isEmpty
+        ? null
+        : TextButton(
+            onPressed: () => showReleaseNotes(context, coming: ReleaseNotes(version, state.releaseNotes)),
+            child: const Text('Lire les notes de version'),
+          );
     return _Box(text: text, children: [
       if (state.installable)
         FilledButton(
@@ -229,6 +241,7 @@ class _UpdateCardState extends State<UpdateCard> {
         )
       else if (!state.approved)
         FilledButton(onPressed: _working ? null : () => _approve(version), child: const Text("Autoriser dans l'hôpital")),
+      ?read,
     ]);
   }
 }
@@ -247,7 +260,7 @@ class _Box extends StatelessWidget {
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(text.trim()),
           if (children.isNotEmpty) const SizedBox(height: 10),
-          ...children,
+          Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: children),
         ]),
       );
 }

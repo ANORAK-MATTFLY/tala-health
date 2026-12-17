@@ -32,6 +32,7 @@ from tests.unit.test_update_files import CONTENT, PUBLIC, entry, signed
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "packaging"))
 import sign_release  # noqa: E402
 
+STICK_NOTES = "# TALA Health 9.1.0\n\n## Des notes\n\n- **Tout** est plus clair."
 FILES = {"windows": entry(), "server": entry(b"serveur" * 1000, "Server.exe")}
 
 
@@ -58,7 +59,7 @@ def test_nothing_is_downloaded_or_installed_without_an_administrator(here, monke
     assert post(chef, "approval").status_code == 400
     service.announce(signed(files=FILES))
     state = doctor.get("/api/updates").json()
-    assert state["available"] == {"version": "9.1.0", "notes": "Mieux"}
+    assert state["available"] == {"version": "9.1.0", "notes": "Mieux", "release_notes": ""}
     assert (state["approved"], state["ready"], state["installable"]) == (False, False, False)
     assert "manifest" not in state
     assert post(doctor, "approval").status_code == 403
@@ -148,7 +149,7 @@ def test_a_download_from_the_internet_continues_after_a_cut(here, understands_ra
 @pytest.fixture(scope="module")
 def stick(tmp_path_factory):
     folder = tmp_path_factory.mktemp("usb")
-    (folder / "tala-9.1.0.talaupdate").write_text(signed(files=FILES))
+    (folder / "tala-9.1.0.talaupdate").write_text(signed(files=FILES, release_notes=STICK_NOTES))
     (folder / "Setup.exe").write_bytes(CONTENT)
     (folder / "Server.exe").write_bytes(b"serveur" * 1000)
     return folder
@@ -182,6 +183,7 @@ def test_computers_get_it_from_their_hospital_server(here, server, stick, settin
     assert "Aucune mise à jour TALA dans ce dossier" in server.menu("9", str(tmp_path))
     shown = server.menu("9", str(stick), "non")  # brought on a USB stick, not allowed yet
     assert "Version 9.1.0 copiée pour : windows, server" in shown
+    assert "DES NOTES" in shown and "  • Tout est plus clair." in shown  # read before it is allowed
     state = doctor.get("/api/updates").json()
     assert (state["available"]["version"], state["approved"], state["ready"]) == ("9.1.0", False, True)
     assert connection.call("GET", "/api/updates/piece?system=windows&version=9.1.0&from=0",
@@ -201,6 +203,17 @@ def test_computers_get_it_from_their_hospital_server(here, server, stick, settin
 
     settings_override(HOSPITAL_SERVER="127.0.0.1:1")  # cut off: nothing to offer, and no error
     assert doctor.get("/api/updates").json()["available"] is None
+
+
+def test_the_full_notes_come_with_the_signature_but_a_version_signed_without_them_still_works(here):
+    chef = as_client("Chef", Role.ADMINISTRATOR)
+    service.announce(signed("9.1.0", files=FILES))
+    assert chef.get("/api/updates").json()["available"]["release_notes"] == ""
+    service.announce(signed("9.2.0", files=FILES, release_notes=STICK_NOTES))
+    assert chef.get("/api/updates").json()["available"]["release_notes"] == STICK_NOTES
+    for wrong in (["liste"], "x" * 20_001):
+        with pytest.raises(service.UpdateProblem):
+            service.announce(signed("9.3.0", files=FILES, release_notes=wrong))
 
 
 def test_a_computer_does_not_trust_its_hospital_server(here, monkeypatch, settings_override):
@@ -230,8 +243,12 @@ def test_the_signing_tool_makes_what_hospitals_accept(tmp_path, monkeypatch, set
     other.write_text(base64.b64encode(Ed25519PrivateKey.generate().private_bytes_raw()).decode())
     with pytest.raises(SystemExit, match="Hospitals would refuse"):
         sign_release.sign(other, "1.2.0", folder, "", "")
-    made = sign_release.sign(key, "1.2.0", folder, "Plus rapide", "https://files.example.org/1.2.0/")
+    with pytest.raises(SystemExit, match="No release notes for 1.2.0"):
+        sign_release.sign(key, "1.2.0", folder, "", "", tmp_path)
+    (tmp_path / "1.2.0.md").write_text("# TALA Health 1.2.0\n\n*Date*\n\n- **Plus** rapide", encoding="utf-8")
+    made = sign_release.sign(key, "1.2.0", folder, "Plus rapide", "https://files.example.org/1.2.0/", tmp_path)
     manifest = read(made.read_text(), public.read_text().strip())
+    assert manifest.release_notes.startswith("# TALA Health 1.2.0")
     assert list(manifest.files) == ["windows"]
     assert manifest.files["windows"].url == "https://files.example.org/1.2.0/TALA-Health-Setup.exe"
 
@@ -255,6 +272,8 @@ def test_a_published_version_is_fetched_checked_and_signed(tmp_path, monkeypatch
         return ""
 
     monkeypatch.setattr(sign_release, "github", github)
+    monkeypatch.setattr(sign_release, "NOTES", tmp_path)
+    (tmp_path / "1.2.0.md").write_text("# TALA Health 1.2.0", encoding="utf-8")
     served["TALA-Health.dmg"] = b"cut"
     with pytest.raises(SystemExit, match="not the file that GitHub built"):
         sign_release.release(key, "1.2.0", folder, "Mieux", "")

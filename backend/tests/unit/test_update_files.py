@@ -20,11 +20,11 @@ def entry(content=CONTENT, name="Setup.exe", **more):
             "url": "https://x/Setup.exe", **more}
 
 
-def signed(version="9.1.0", key=KEY, prefix="TALAU1", files=None):
+def signed(version="9.1.0", key=KEY, prefix="TALAU1", files=None, **more):
     def encode(data):
         return base64.urlsafe_b64encode(data).decode().rstrip("=")
 
-    content = {"version": version, "notes": "Mieux", "files": files or {"windows": entry()}}
+    content = {"version": version, "notes": "Mieux", "files": files or {"windows": entry()}, **more}
     text = f"{prefix}.{encode(json.dumps(content).encode())}"
     return f"{text}.{encode(key.sign(text.encode()))}"
 

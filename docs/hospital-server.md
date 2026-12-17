@@ -21,7 +21,7 @@ computer: TALA Health app ──▶ its own server (model, analysis) ──HTTPS
 2. Run `TALA-Health-Server-Setup.exe`, as an administrator. The server starts at once, then with the computer, without
    anyone signed in. If it stops, Windows starts it again within a minute.
 3. Open **Serveur TALA Health** in the Start menu. It shows the server's address and code, and manages the accounts,
-   the log and the backups. **Create an administrator first**: they can then add the others from the app, on any computer.
+   the log and the backups, and shows the release notes of each version. **Create an administrator first**: they can then add the others from the app, on any computer.
 4. On each computer, in TALA Health: Réglages > **Serveur de l'hôpital**, then type the address and the code.
 5. Back in the menu, choose **Sauvegarder**: write down the backup code, keep it elsewhere, and give a folder on another disk.
 
