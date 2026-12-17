@@ -40,9 +40,34 @@ training data.
 
 ## `finetune/`: adapt the detector to a hospital
 
-`backend/.venv/bin/python research/finetune/adapt_to_site.py <site>` on `data/sites/<site>/` (`labels.csv` +
-de-identified DICOMs). It cross-validates current vs re-trained, says whether to deploy, and writes the head and its
-model card. Enable with `TALA_CANCER_HEAD=... TALA_MODEL_CARD=... make run`.
+Only the last layer is trained again, on the hospital's own images: a few hundred cases are enough, and the colored zones keep
+working.
+
+1. Put the images in `data/sites/<site>/`: either the export of TALA Central (`pnpm export-images`), or `labels.csv`
+   (`patient,side,label`) and `dicom/<patient>/*.dcm`, de-identified. `finetune/site_data.py` says which diagnoses count.
+2. `cd backend && uv run --extra research python ../research/finetune/adapt_to_site.py <site>`
+3. Read `data/sites/<site>/report.json`. The new layer and its model card are written **only if** there are at least 30 breasts
+   with cancer and 30 patients with a breast without, the gain is beyond luck (95% margin, same patients), and it finds at least as many
+   cancers at the alert threshold.
+4. Try it: the script prints the `TALA_CANCER_HEAD=... TALA_MODEL_CARD=... make run` to use. The engine refuses a layer with
+   another model's card, whose threshold would be wrong.
+
+**Rehearsed on 2026-12-17** with 250 patients of CMMD, anonymised like the images of a hospital (700 images, 15 minutes on an Apple
+M4). Then measured on the 1,525 other patients, with the threshold it had chosen. Only the method is proven: these are the same
+hospitals and machines in China.
+
+| On the 1,525 others | AUC | Cancers found | Healthy or benign breasts not flagged |
+|---|---|---|---|
+| Current detector | 0.745 | 45% | 93% |
+| Last layer re-trained on 250 patients | 0.854 | 55% | 94% |
+
+**Before patients depend on it:**
+
+- It must be measured again on patients of that hospital who were not used here. Doctors choose which exams they share, so these
+  are not a fair sample of all patients.
+- TALA Central knows exams, not patients: a woman who came twice may be on both sides of the comparison.
+- The installed app cannot receive another model yet (#22), and the app always says that its figures come from Chinese patients.
+- The licence of Mammo-CLIP applies to the new layer too ([docs/licences.md](../docs/licences.md)).
 
 ## `smoke/`: checks for the other models set up on this machine
 
