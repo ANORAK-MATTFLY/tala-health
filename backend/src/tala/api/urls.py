@@ -18,6 +18,7 @@ urlpatterns = [
     path("api/updates/installer", update_views.Installer.as_view()),
     path("api/breast/feedback", central_views.Feedback.as_view()),
     path("api/breast/analyses", views.Analyses.as_view()),
+    path("api/breast/views", views.Views.as_view()),
     path("api/breast/demo-cases", views.DemoCases.as_view()),
     path("api/breast/exams", exam_views.Exams.as_view()),
     path("api/breast/exams/deletion", exam_views.Deletion.as_view()),

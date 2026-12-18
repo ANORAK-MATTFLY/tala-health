@@ -8,7 +8,7 @@ from tala.accounts import service
 from tala.accounts.models import Event, Role, Session
 from tala.api import container
 from tala.api.container import UseCases
-from tala.breast.application.analyze import AnalyzeMammograms, RunDemoCase
+from tala.breast.application.analyze import AnalyzeMammograms, RunDemoCase, inspect
 from tests.fakes import FakeCatalog, FakeDecoder, FakeDetector, policy
 
 
@@ -111,3 +111,34 @@ def test_asks_for_the_breast_and_view_then_accepts_them(client):
     assert [(b["side"], b["outcome"]) for b in res.json()["breasts"]] == [("L", "suspicious"), ("R", "incomplete")]
     for wrong in ("x", "[]", '{"1": {"side": "X", "view": "CC"}}', '{"1": "R"}'):
         assert upload(client, "a.png", labels=wrong).status_code == 400
+
+
+@pytest.fixture
+def inspected(client, monkeypatch):
+    monkeypatch.setattr(container, "inspect_images", lambda uploads: inspect(FakeDecoder(), uploads))
+    monkeypatch.setattr(container, "use_cases", lambda: pytest.fail("the model is not needed"))
+    return client
+
+
+def views(client, *names):
+    return client.post("/api/breast/views", {"files": [SimpleUploadedFile(n, b"x") for n in names]})
+
+
+def test_each_file_says_what_it_shows_before_any_analysis(inspected):
+    res = views(inspected, "R1.dcm", "LMLO.dcm", "photo.png", "bad.dcm")
+    assert res.status_code == 200
+    shown = [{k: v for k, v in i.items() if k != "preview"} for i in res.json()]
+    assert shown == [
+        {"name": "R1.dcm", "side": "R", "view": "CC", "kind": "dicom", "problem": ""},
+        {"name": "LMLO.dcm", "side": "L", "view": "MLO", "kind": "dicom", "problem": ""},
+        {"name": "photo.png", "side": "", "view": "", "kind": "image", "problem": ""},
+        {"name": "bad.dcm", "side": "", "view": "", "kind": "", "problem": "illisible"},
+    ]
+    assert [bool(i["preview"].startswith("data:image/png;base64,")) for i in res.json()] == [True, True, True, False]
+    assert not Event.objects.filter(action=Event.Action.ANALYSED).exists()
+
+
+def test_reading_the_views_needs_a_login_and_at_most_four_files(inspected):
+    assert views(inspected).status_code == 422
+    assert views(inspected, *[f"R{i}.dcm" for i in range(5)]).status_code == 422
+    assert views(Client(headers={"host": "127.0.0.1"}), "R1.dcm").status_code == 401

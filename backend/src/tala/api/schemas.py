@@ -58,6 +58,17 @@ class Problem(TypedDict):
     problem: str
 
 
+class InspectedImage(TypedDict):
+    """What a file shows, before any analysis (POST /api/breast/views)."""
+
+    name: str
+    side: str  # "L" or "R" when the file says it, else ""
+    view: str  # "CC" or "MLO" when the file says it, else ""
+    kind: str  # "dicom" or "image"
+    preview: str  # PNG data URL: the app cannot show a DICOM itself. "" when the file cannot be read
+    problem: str  # why it cannot be read, else ""
+
+
 class ImageToLabel(TypedDict):
     """An image whose view, and perhaps breast, the user must name (422 with `labels_needed`)."""
 

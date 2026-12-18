@@ -63,7 +63,7 @@ void main() {
     await tester.tap(find.text('Prostate'));
     await tester.pumpAndSettle();
     expect(find.text('Bientôt disponible'), findsOneWidget);
-    expect(find.text('Importer une mammographie'), findsNothing);
+    expect(find.text("Choisir l'image"), findsNothing);
   });
 
   testWidgets('lays out in a narrow window', (tester) async {
@@ -102,10 +102,10 @@ void redesign() {
     expect(find.text('Nouvel examen'), findsOneWidget); // the title of the first screen
     await runCaseA(tester);
     expect(find.text("Résultat de l'examen"), findsOneWidget);
-    expect(find.text('Importer une mammographie'), findsNothing);
+    expect(find.text("Choisir l'image"), findsNothing);
     await tester.tap(find.widgetWithText(FilledButton, 'Nouvel examen'));
     await tester.pumpAndSettle();
-    expect(find.text('Importer une mammographie'), findsOneWidget);
+    expect(find.text("Choisir l'image").first, findsOneWidget);
     expect(find.textContaining('Image suspecte'), findsNothing);
   });
 

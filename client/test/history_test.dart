@@ -123,10 +123,10 @@ void main() {
   testWidgets('the history opens beside the rail, which leads back to a new exam', (tester) async {
     await start(tester);
     await openHistory(tester);
-    expect(find.text('Importer une mammographie'), findsNothing);
+    expect(find.text("Choisir l'image"), findsNothing);
     await tester.tap(find.byTooltip('Analyser'));
     await tester.pumpAndSettle();
-    expect(find.text('Importer une mammographie'), findsOneWidget);
+    expect(find.text("Choisir l'image"), findsNWidgets(4));
   });
 
   testWidgets('a doctor finds a past exam by her name, and reads it as it was', (tester) async {

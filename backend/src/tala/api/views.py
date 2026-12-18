@@ -207,6 +207,17 @@ class Analyses(APIView):
         return Response(body, status=status)
 
 
+class Views(APIView):
+    """What each file shows, before the analysis: the app puts it in the place of its view."""
+
+    def post(self, request: Request) -> Response:
+        refuse_too_large(request)
+        uploads = read_uploads(request)
+        if not uploads:
+            raise NothingToAnalyse("Ajoutez au moins une image.", [])
+        return Response([presenters.inspection(i) for i in container.inspect_images(uploads)])
+
+
 def _keep(exam: str, analysis: dict, request: Request) -> bool:
     """In the history. When it cannot be (its key is lost), the result is still given: the doctor needs it."""
     try:

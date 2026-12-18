@@ -32,6 +32,28 @@ class AnalysisReport:
     patient: PatientDetails | None = None  # as the files say; None when none of them says
 
 
+@dataclass(frozen=True)
+class Inspection:
+    """What one file shows, read before any analysis so that the app can put it in its place."""
+
+    name: str
+    mammogram: Mammogram | None  # None when it cannot be read
+    problem: str = ""
+
+
+def inspect(decoder: MammogramDecoder, uploads: list[tuple[str, bytes]]) -> list[Inspection]:
+    """Each file's breast and view, when it says them. No model: only the decoder."""
+    if len(uploads) > MAX_IMAGES:
+        raise TooManyImages(f"Importez au plus {MAX_IMAGES} images à la fois.")
+    inspections = []
+    for name, data in uploads:
+        try:
+            inspections.append(Inspection(name, decoder.decode(name, data)))
+        except UnreadableImage as exc:
+            inspections.append(Inspection(name, None, str(exc)))
+    return inspections
+
+
 class AnalyzeMammograms:
     """Decode up to four images, run the detector on each, and decide per breast."""
 

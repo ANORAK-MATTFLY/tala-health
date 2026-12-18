@@ -12,11 +12,11 @@ import 'analysis_controller.dart';
 import 'widgets/analysis_report.dart';
 import 'widgets/demo_cases.dart';
 import 'widgets/dialogs.dart';
-import 'widgets/drop_zone.dart';
+import 'widgets/exam_kind.dart';
 import 'widgets/home_texts.dart';
-import 'widgets/label_dialog.dart';
 import 'widgets/notices.dart';
 import 'widgets/side_rail.dart';
+import 'widgets/view_slots.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key, required this.settings, required this.session});
@@ -42,26 +42,8 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
-    controller.addListener(_onChange);
     controller.loadCases();
     controller.loadCentral();
-  }
-
-  @override
-  void dispose() {
-    controller.removeListener(_onChange);
-    super.dispose();
-  }
-
-  bool _asking = false;
-
-  Future<void> _onChange() async {
-    if (controller.toLabel.isEmpty || controller.busy || _asking) return;
-    _asking = true;
-    final labels = await showLabelDialog(context, controller.toLabel);
-    _asking = false;
-    if (!mounted) return;
-    labels == null ? controller.clear() : await controller.submitLabels(labels);
   }
 
   void _reveal(GlobalKey key) => WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -71,13 +53,11 @@ class _HomeScreenState extends State<HomeScreen> {
         }
       });
 
-  Future<void> _upload(List<XFile> files, {bool add = false}) async {
-    if (files.isEmpty || kind != ExamKind.breast || controller.busy) return;
-    await controller.analyzeFiles(files, add: add);
-  }
-
   // No type filter: many DICOM exports have no file extension. The server says which files it cannot read.
-  Future<void> _pick({bool add = false}) async => _upload(await openFiles(confirmButtonText: 'Analyser'), add: add);
+  Future<void> _pick(ViewLabel slot) async {
+    final file = await openFile(confirmButtonText: 'Choisir');
+    if (file != null) await controller.place([file], into: slot);
+  }
 
   Future<void> _openSettings() async {
     await showSettingsDialog(context, widget.settings); // TalaApp connects to the new server
@@ -154,18 +134,20 @@ class _HomeScreenState extends State<HomeScreen> {
           subtitle: "L'outil signale les images suspectes et montre les zones à regarder en priorité."),
       ExamKindPicker(
         kind: kind,
-        enabled: !controller.busy,
+        enabled: !controller.busy && !controller.reading,
         onSelected: (selected) => setState(() => kind = selected),
       ),
       const SizedBox(height: 16),
       if (error != null) ...[ErrorNotice(message: error.message, files: error.files), const SizedBox(height: 16)],
-      DropZone(
-        kind: kind,
-        busy: controller.busy,
-        onFiles: _upload,
-        onPick: _pick,
-        onShowCases: _showCases ? () => _reveal(_casesKey) : null,
-      ),
+      if (kind == ExamKind.breast)
+        ViewSlots(
+          controller: controller,
+          onDrop: (files, slot) => controller.place(files, into: slot),
+          onPick: _pick,
+          onShowCases: _showCases ? () => _reveal(_casesKey) : null,
+        )
+      else
+        ComingSoon(kind),
       if (kind == ExamKind.breast && _showCases) ...[
         const SizedBox(height: 20),
         DemoCases(key: _casesKey, controller: controller, onSettings: _openSettings),
@@ -191,7 +173,7 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ]),
         AnalysisReport(
-            controller: controller, result: result, api: widget.session.api, onAddViews: () => _pick(add: true)),
+            controller: controller, result: result, api: widget.session.api, onAddViews: controller.backToViews),
         const SizedBox(height: 20),
         LegalNotice(analysedHere: widget.settings.useLocal, onHelp: _openHelp),
       ];

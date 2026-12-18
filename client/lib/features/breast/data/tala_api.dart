@@ -233,6 +233,14 @@ class TalaApi {
     return Analysis.fromJson(body as Map<String, dynamic>);
   }
 
+  /// What each file shows, before any analysis, with a preview: the app cannot show a DICOM itself.
+  Future<List<InspectedImage>> inspect(List<UploadFile> files) async {
+    if (files.length > maxImages) throw TalaApiException('Importez au plus $maxImages images à la fois.');
+    final body = await _send(
+        () async => http.Response.fromStream(await _client.send(_upload('/api/breast/views', files, const {}))));
+    return [for (final i in body as List) InspectedImage.fromJson(i as Map<String, dynamic>)];
+  }
+
   /// [labels] names, by position, the images whose file does not say which breast and view it shows.
   Future<Analysis> analyze(List<UploadFile> files, {Map<int, ViewLabel> labels = const {}}) async {
     if (files.isEmpty) throw TalaApiException('Ajoutez au moins une image.');

@@ -66,7 +66,7 @@ void main() {
 
   testWidgets('nothing but the login screen before signing in', (tester) async {
     await pumpLogin(tester);
-    expect(find.text('Importer une mammographie'), findsNothing);
+    expect(find.text("Choisir l'image"), findsNothing);
     await tester.tap(find.text('Se connecter'));
     await tester.pumpAndSettle();
     expect(find.text('Indiquez votre nom et les 4 chiffres de votre code PIN.'), findsOneWidget);
