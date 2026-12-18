@@ -58,7 +58,10 @@ class _MarkPainter extends CustomPainter {
 
 /// The mark and the name, as at the top of the app.
 class TalaLogo extends StatelessWidget {
-  const TalaLogo({super.key});
+  const TalaLogo({super.key, this.size = 24});
+
+  /// Of the name; the mark follows.
+  final double size;
 
   @override
   Widget build(BuildContext context) {
@@ -66,11 +69,12 @@ class TalaLogo extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        const TalaMark(size: 32),
+        TalaMark(size: size * 4 / 3),
         const SizedBox(width: 10),
         Text.rich(
           TextSpan(
-            style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700, letterSpacing: 1, color: c.text),
+            style: TextStyle(
+                fontFamily: displayFont, fontSize: size, fontWeight: FontWeight.w700, letterSpacing: 1, color: c.text),
             children: [
               const TextSpan(text: 'TALA '),
               TextSpan(

@@ -120,6 +120,15 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  testWidgets('the history opens beside the rail, which leads back to a new exam', (tester) async {
+    await start(tester);
+    await openHistory(tester);
+    expect(find.text('Importer une mammographie'), findsNothing);
+    await tester.tap(find.byTooltip('Analyser'));
+    await tester.pumpAndSettle();
+    expect(find.text('Importer une mammographie'), findsOneWidget);
+  });
+
   testWidgets('a doctor finds a past exam by her name, and reads it as it was', (tester) async {
     await start(tester);
     await openHistory(tester);

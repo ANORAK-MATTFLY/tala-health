@@ -2,27 +2,36 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme.dart';
 
-/// What the app does.
-class HomeIntro extends StatelessWidget {
-  const HomeIntro({super.key});
+/// The title of a screen, with a line under it and its actions on the right.
+class ScreenTitle extends StatelessWidget {
+  const ScreenTitle(this.title, {super.key, this.subtitle, this.actions = const []});
+
+  final String title;
+  final String? subtitle;
+  final List<Widget> actions;
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 36),
-        child: Column(children: [
-          const Text('Analyse médicale assistée par intelligence artificielle',
-              textAlign: TextAlign.center, style: TextStyle(fontSize: 32, fontWeight: FontWeight.w500, height: 1.2)),
-          const SizedBox(height: 10),
-          ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 560),
-            child: Text(
-              "Sélectionnez un type d'examen médical et importez votre image : l'outil signale les images suspectes "
-              'et montre les zones à regarder en priorité.',
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 16, color: context.tala.text2, height: 1.5),
+        padding: const EdgeInsets.only(top: 28, bottom: 20),
+        child: Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 16,
+          runSpacing: 12,
+          children: [
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 620),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                Text(title, style: heading(28)),
+                if (subtitle != null) ...[
+                  const SizedBox(height: 4),
+                  Text(subtitle!, style: TextStyle(fontSize: 15, color: context.tala.text2, height: 1.45)),
+                ],
+              ]),
             ),
-          ),
-        ]),
+            if (actions.isNotEmpty) Wrap(spacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: actions),
+          ],
+        ),
       );
 }
 

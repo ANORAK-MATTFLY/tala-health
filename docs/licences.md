@@ -28,6 +28,9 @@ the GPL: do not add it.
 
 The app's installers also contain Redis 7.2, the last version under the BSD licence: check the terms before moving to a later one.
 
+The app contains the Space Grotesk typeface (SIL Open Font License 1.1), used for titles: allowed in a commercial product.
+Its licence text is bundled with it (`client/assets/fonts/OFL.txt`).
+
 **The app currently contains no detection model that can be shown to clients or sold.** The permission request
 to BatmanLab is drafted in `correspondence/batmanlab_licence_request.md`. Until they answer, a commercial
 detection product (Lunit INSIGHT MMG, ScreenPoint Transpara, Therapixel MammoScreen) is the legal route for

@@ -75,7 +75,7 @@ void main() {
 
   testWidgets('a doctor finds them in the account menu and in the help, also in a narrow window', (tester) async {
     await pumpApp(tester, fakeServer(analysisJson()), size: const Size(480, 800));
-    await tester.tap(find.text('Dr Mbuyi'));
+    await tester.tap(find.byTooltip('Dr Mbuyi, Médecin'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Notes de version'));
     await tester.pumpAndSettle();
