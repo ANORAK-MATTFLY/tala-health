@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
+import { Mark } from "@/components/mark.tsx";
 import { Nav } from "@/components/nav.tsx";
 import { record } from "@/lib/db.ts";
 import { ROLES, signOut } from "@/lib/operators.ts";
@@ -23,7 +24,7 @@ export default async function Layout({ children }: { children: ReactNode }) {
   return (
     <>
       <header>
-        <strong>TALA Central</strong>
+        <strong className="brand"><Mark />TALA Central</strong>
         <Nav items={items} />
         <form action={leave}>
           <span>{me.name}, {ROLES[me.role]}</span>

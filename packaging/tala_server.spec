@@ -71,6 +71,7 @@ exe = EXE(
     a.scripts,
     exclude_binaries=True,
     name="tala-server",
+    icon=[str(REPO / "packaging/tala-health.ico")] if sys.platform == "win32" else None,  # seen in the Task Manager
     console=sys.platform != "win32",  # on Windows, a console program would open a black window
 )
 COLLECT(exe, a.binaries, a.datas, name="tala-server")
