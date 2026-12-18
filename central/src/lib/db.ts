@@ -114,6 +114,32 @@ export interface Exam {
   images?: number;
   breasts?: Breast[];
   feedback?: Partial<Record<Side, Feedback>>;
+  outcome?: StudyOutcome; // in a study: what each breast turned out to be
+}
+
+/** What a breast of an exam of a study turned out to be, as its protocol defines it. */
+export type BreastOutcome = "cancer" | "benign" | "no_cancer_followup";
+
+/** Given by a doctor at the hospital. Names nobody. */
+export interface StudyOutcome {
+  study: string;
+  breasts?: Partial<Record<Side, BreastOutcome>>;
+  excluded?: string; // why the exam is left out
+}
+
+/** Every exam of a hospital over a period, with its confirmed outcome (#36). */
+export interface Study {
+  _id: string;
+  hospitalId: string;
+  name: string;
+  start: string; // 2026-12-18
+  end: string;
+  protocol: string;
+  target: number; // exams aimed at
+  followUpMonths: number; // after which a breast without cancer counts as such
+  createdBy: string;
+  createdAt: Date;
+  closedAt: Date | null; // then outcomes are no longer taken, and the model may change
 }
 
 export interface TrainingImage {
@@ -172,6 +198,7 @@ async function connect() {
     db.collection("installations").createIndex({ keyHash: 1 }, { unique: true }),
     db.collection("installations").createIndex({ hospitalId: 1 }),
     db.collection("computers").createIndex({ hospitalId: 1 }),
+    db.collection("studies").createIndex({ hospitalId: 1, closedAt: 1 }),
     db.collection("licences").createIndex({ hospitalId: 1, createdAt: -1 }),
     db.collection("exams").createIndex({ day: 1, hospitalId: 1 }),
     db.collection("images").createIndex({ state: 1, receivedAt: 1 }),
@@ -207,6 +234,7 @@ export const enrolments = collection<Enrolment>("enrolments");
 export const licences = collection<Licence>("licences");
 export const exams = collection<Exam>("exams");
 export const computers = collection<Computer>("computers");
+export const studies = collection<Study>("studies");
 export const images = collection<TrainingImage>("images");
 export const releases = collection<Release>("releases");
 export const mails = collection<Mail>("mails");

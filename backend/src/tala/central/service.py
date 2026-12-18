@@ -309,6 +309,7 @@ def take_answer(link: Link, body: dict) -> None:
     link.images_allowed = body["images_allowed"]
     release = body["release"] or {"version": "", "notes": ""}
     link.release_version, link.release_notes = release["version"][:40], release["notes"]
+    link.study = _study(body.get("study"))  # none from an older TALA Central
     link.save()
     for announced in (release, body.get("model") or {}):  # no `model`: an older TALA Central
         if announced.get("manifest"):
@@ -316,6 +317,37 @@ def take_answer(link: Link, body: dict) -> None:
                 updates.announce(announced["manifest"])
             except updates.UpdateProblem as exc:
                 log.error("The update announced by TALA Central is refused: %s", exc)
+
+
+def _study(given: object) -> dict:
+    try:
+        study = {"id": str(given["id"])[:40], "name": str(given["name"])[:200],  # type: ignore[index]
+                 "start": date.fromisoformat(given["start"]).isoformat(),  # type: ignore[index]
+                 "end": date.fromisoformat(given["end"]).isoformat(),  # type: ignore[index]
+                 "follow_up_months": int(given["follow_up_months"])}  # type: ignore[index]
+    except (TypeError, KeyError, ValueError):
+        return {}
+    return study if study["id"] else {}
+
+
+# --- A study (#36): every exam of a period, with its confirmed outcome
+
+def current_study() -> dict | None:
+    """Open at TALA Central: exams of its dates enter it, and outcomes can be given until the team closes it."""
+    return Link.get().study or None
+
+
+def study_of(day: date) -> str:
+    """The study an exam of that day is part of; "" for none."""
+    study = current_study()
+    return study["id"] if study and study["start"] <= day.isoformat() <= study["end"] else ""
+
+
+def add_outcome(exam: str, study: str, outcome: dict) -> None:
+    """Never the patient: the outcome of each breast, or why the exam was left out."""
+    if Link.get().connected:
+        Outgoing.put(f"outcome:{exam}", Outgoing.Kind.OUTCOME, {"exam": exam, "study": study, **outcome})
+        send_soon()
 
 
 def _kind() -> str:

@@ -69,6 +69,21 @@ each image here (Images) before it can be used; a refused one is deleted at once
 Collecting real patients' images needs the legal side first: agreements with hospitals, consent or ethics approval, and the DRC's
 rules on health data. The software does not replace any of it.
 
+## Studies
+
+A study (#36) measures the model on **every** exam of a hospital over a period, unlike the opinions, which doctors give when they
+choose. Its figures can be published. Under **Études**, an administrator opens one: hospital, dates, protocol (what counts as a
+confirmed outcome, and the radiologist who wrote it), number of exams aimed at, follow-up delay.
+
+- Every exam of the hospital in its dates is part of it. The hospital's doctors give what each breast turned out to be, in the
+  history of TALA Health, or why an exam is left out. Nothing names a patient: they find the exam by its reference, kept at the
+  hospital.
+- The model and the threshold are those of its first exam; an exam made with others is counted apart. While it is open, the
+  hospital cannot allow a new model.
+- Its page shows the cancers the model found and the breasts it flagged wrongly, with their 95 % margin (Wilson), the missing
+  outcomes and the reasons for leaving exams out. The data downloads as CSV, one line per breast, without any name.
+- Close it when it is over: outcomes are then no longer taken, and the hospital may change its model again.
+
 ## E-mails to the administrators
 
 Every open account with the role Administrateur receives them, at its own address:

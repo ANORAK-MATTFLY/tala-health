@@ -150,8 +150,16 @@ class TalaApi {
   // The history of exams on this computer.
 
   /// Newest first. [from]: the `next` of the page before.
-  Future<ExamPage> exams({String words = '', int from = 0}) async => ExamPage.fromJson(
-      await _sendJson('GET', '/api/breast/exams?q=${Uri.encodeQueryComponent(words)}&from=$from') as Map<String, dynamic>);
+  /// [missing]: only the exams of the study whose outcome is missing.
+  Future<ExamPage> exams({String words = '', int from = 0, bool missing = false}) async => ExamPage.fromJson(
+      await _sendJson('GET', '/api/breast/exams?q=${Uri.encodeQueryComponent(words)}&from=$from${missing ? '&missing=1' : ''}')
+          as Map<String, dynamic>);
+
+  /// What each breast of an exam of the study turned out to be, {'breasts': {'L': 'cancer'}}, or why it is left out,
+  /// {'excluded': '...'}.
+  Future<Map<String, Object?>> setOutcome(String exam, Map<String, Object?> outcome) async => Map<String, Object?>.from(
+      ((await _sendJson('PUT', '/api/breast/exams/${Uri.encodeComponent(exam)}/outcome', outcome)) as Map<String, dynamic>)['outcome']
+          as Map);
 
   Future<StoredExam> openExam(String id) async =>
       StoredExam.fromJson(await _sendJson('GET', '/api/breast/exams/${Uri.encodeComponent(id)}') as Map<String, dynamic>);

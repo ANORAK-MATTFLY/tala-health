@@ -11,6 +11,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from tala.api.authentication import IsAdministrator
+from tala.central import service as central
 from tala.hospital_link import service as hospital_link
 from tala.hospital_link.errors import HospitalServerProblem
 from tala.updates import service, store
@@ -99,8 +100,19 @@ class Approval(APIView):
         if settings.HOSPITAL_SERVER:
             answer = hospital_link.ask(request.auth, "POST", "/api/updates/approval", {"what": kind.name})
             return _for_app(_state(request)) if answer.status_code == 200 else answer
+        if kind is MODEL:
+            refuse_during_a_study()
         service.approve(request.user.name, request.META.get("REMOTE_ADDR") or "", kind)
         return _for_app(_state(request))
+
+
+def refuse_during_a_study() -> None:
+    """Its figures must come from one model and one threshold, from start to end (#36)."""
+    study = central.current_study()
+    if study:
+        raise service.UpdateProblem(
+            f"L'étude « {study['name']} » est en cours : le modèle ne peut pas changer avant qu'elle soit close. "
+            "L'équipe TALA la clôt quand il le faut.")
 
 
 class Preparation(APIView):

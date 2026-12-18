@@ -114,7 +114,8 @@ administrators answer 403 to the others.
 | `GET /api/events` | Administrators: the last 500 lines of the access log. It never holds file names, which may name the patient |
 | `POST /api/breast/analyses` | Analyse 1–4 uploaded images (multipart `files`) of one patient, and keep the result in the history (`exam`, `saved`, `patient`). Images naming two different patients are refused (422). Answers 422 with `labels_needed` (position, name, breast if known, preview) when an image does not say which breast and view it shows: send them again with `labels`, e.g. `{"0": {"side": "R", "view": "CC"}}` (by position in `files`) |
 | `GET /api/breast/demo-cases` | List the confirmed demo cases |
-| `GET /api/breast/exams` | The history, newest first, 50 at a time: `q` (words of the patient's name or number), `from` (the `next` of the page before) |
+| `GET /api/breast/exams` | The history, newest first, 50 at a time: `q` (words of the patient's name or number), `from` (the `next` of the page before), `missing=1` (the exams of the study whose outcome is missing). `study`: the study open in the hospital, with its counts |
+| `PUT /api/breast/exams/{id}/outcome` | An exam of a study: `breasts` (`{"L": "cancer" \| "benign" \| "no_cancer_followup"}`), or `excluded` (why it is left out). Logged, and sent to TALA Central without the patient |
 | `GET`, `PATCH /api/breast/exams/{id}` | Open an exam as it was given; complete or correct `patient` (`name`, `number`, `birth_date`). Both are logged. The result never changes |
 | `DELETE /api/breast/exams/{id}`, `POST /api/breast/exams/deletion` | Administrators: delete one exam, or all analysed `before` a day, also from the copies made before updates. Logged. On a computer connected to a hospital server, it needs the server |
 | `POST /api/breast/demo-cases/{id}/analyses` | Analyse one demo case; the response includes the biopsy result |

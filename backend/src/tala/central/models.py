@@ -22,6 +22,8 @@ class Link(models.Model):
     last_sync = models.DateTimeField(null=True)
     problem = models.CharField(max_length=300, blank=True)
     recent_seconds = models.JSONField(default=list)  # how long the last analyses here took, for TALA Central
+    # The study that TALA Central opened for this hospital (#36): id, name, start, end, follow_up_months. {} for none.
+    study = models.JSONField(default=dict)
 
     @classmethod
     def get(cls) -> Link:
@@ -40,6 +42,7 @@ class Outgoing(models.Model):
         FEEDBACK = "feedback"
         IMAGE = "image"
         COMPUTER = "computer"  # a computer connected to the hospital server: what TALA Central knows of it
+        OUTCOME = "outcome"  # the confirmed outcome of an exam of a study, without the patient
 
     uid = models.CharField(max_length=100, unique=True)  # the same exam or opinion replaces the one that waits
     kind = models.CharField(max_length=10, choices=Kind)

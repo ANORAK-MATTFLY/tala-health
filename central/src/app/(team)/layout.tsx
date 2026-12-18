@@ -17,7 +17,7 @@ async function leave() {
 
 export default async function Layout({ children }: { children: ReactNode }) {
   const me = await operator();
-  const items: [string, string][] = [["/", "Vue d'ensemble"], ["/hospitals", "Hôpitaux"], ["/analytics", "Analyses"]];
+  const items: [string, string][] = [["/", "Vue d'ensemble"], ["/hospitals", "Hôpitaux"], ["/analytics", "Analyses"], ["/studies", "Études"]];
   if (me.role !== "viewer") items.push(["/images", "Images"]);
   if (me.role === "admin") items.push(["/releases", "Versions"], ["/team", "Équipe"], ["/audit", "Journal"]);
   return (

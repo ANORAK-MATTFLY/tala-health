@@ -89,7 +89,8 @@ If it is also to be in the full installers, change `backend/config/models/VERSIO
 A computer used alone does the same without a server; its USB stick's installer is started by hand. It can receive a new model from the
 internet only.
 
-**A new model**: an administrator sees its figures, in the app or in the hospital server's menu, and allows it. Each computer then
+**A new model**: refused while a study of TALA Central is open in the hospital, so that its figures come from one model. Otherwise
+an administrator sees its figures, in the app or in the hospital server's menu, and allows it. Each computer then
 receives it, and uses it **from the next start of the app**. If it cannot be loaded, the app says that the engine stopped; the next
 start uses the model from before, and administrators are told. Each exam says which model gave its result.
 

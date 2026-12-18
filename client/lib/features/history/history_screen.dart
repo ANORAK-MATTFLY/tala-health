@@ -26,6 +26,8 @@ class _HistoryScreenState extends State<HistoryScreen> {
   int? _next = 0;
   String? _problem;
   String? _onlyHere;
+  StudySummary? _study;
+  bool _missingOnly = false;
   bool _loading = false;
   int _asked = 0; // only the answer to the last search counts
 
@@ -57,12 +59,13 @@ class _HistoryScreenState extends State<HistoryScreen> {
       }
     });
     try {
-      final page = await _api.exams(words: _words.text, from: _next ?? 0);
+      final page = await _api.exams(words: _words.text, from: _next ?? 0, missing: _missingOnly);
       if (!mounted || asked != _asked) return;
       setState(() {
         _exams = [..._exams, ...page.exams];
         _next = page.next;
         _onlyHere = page.onlyHere;
+        _study = page.study;
       });
     } on TalaApiException catch (e) {
       if (mounted && asked == _asked) setState(() => _problem = e.message);
@@ -152,10 +155,30 @@ class _HistoryScreenState extends State<HistoryScreen> {
                 style: TextStyle(fontSize: 13, color: c.text2),
               ),
               const SizedBox(height: 12),
+              if (_study case final study?) ...[
+                _StudyBanner(study),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: FilterChip(
+                    label: Text('Résultats confirmés à donner (${study.missing})'),
+                    selected: _missingOnly,
+                    onSelected: (on) {
+                      setState(() => _missingOnly = on);
+                      _load(again: true);
+                    },
+                  ),
+                ),
+              ],
               if (_onlyHere != null) Text(_onlyHere!, style: TextStyle(color: c.warnInk)),
               if (_problem != null) Text(_problem!, style: TextStyle(color: c.errInk)),
               if (!_loading && _problem == null && _exams.isEmpty)
-                Text(_words.text.trim().isEmpty ? 'Aucun examen pour le moment.' : 'Aucun examen ne correspond.'),
+                Text(
+                  _missingOnly
+                      ? "Tous les examens de l'étude ont leur résultat confirmé."
+                      : _words.text.trim().isEmpty
+                      ? 'Aucun examen pour le moment.'
+                      : 'Aucun examen ne correspond.',
+                ),
               for (final exam in _exams) _Row(exam, onTap: () => _open(exam)),
               if (_loading)
                 const Padding(
@@ -166,6 +189,28 @@ class _HistoryScreenState extends State<HistoryScreen> {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// The study open in the hospital: why every exam of its dates needs its confirmed outcome.
+class _StudyBanner extends StatelessWidget {
+  const _StudyBanner(this.study);
+
+  final StudySummary study;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.tala;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(color: c.accentSoft, borderRadius: BorderRadius.circular(10)),
+      child: Text(
+        'Étude « ${study.name} », du ${frenchDate(study.start)} au ${frenchDate(study.end)} : ${study.exams} examens, '
+        '${study.missing} sans résultat confirmé, ${study.excluded} laissés hors de l\'étude. Pour chaque examen, indiquez ce que '
+        'chaque sein s\'est révélé être (biopsie, ou suivi de ${study.followUpMonths} mois).',
       ),
     );
   }
@@ -193,7 +238,9 @@ class _Row extends StatelessWidget {
         title: Text(exam.patient.known ? exam.patient.label : 'Patiente non identifiée'),
         subtitle: Text('${frenchDate(exam.at)} · $result\nPar ${exam.analysedBy} · Réf. ${exam.reference}'),
         isThreeLine: true,
-        trailing: const Icon(Icons.chevron_right),
+        trailing: exam.outcomeMissing
+            ? Chip(label: const Text('Résultat à donner'), backgroundColor: c.warnBg)
+            : const Icon(Icons.chevron_right),
       ),
     );
   }
