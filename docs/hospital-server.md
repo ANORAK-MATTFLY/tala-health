@@ -64,6 +64,8 @@ update; on that computer, accounts already used there can still sign in and anal
   time it is in contact, in its backups, and in the copy folder. A copy folder that cannot be reached is cleaned at the
   next daily backup, and the menu says how many still hold deleted exams. A backup restored later never brings a deleted
   exam back: their references stay in `deleted-exams.txt`.
+- **TALA Central is not concerned**: a hospital cannot delete what the TALA team received, the results of each exam
+  without the patient's name, number or birth date.
 
 ## Data folder
 

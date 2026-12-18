@@ -60,7 +60,8 @@ class _ExamScreenState extends State<ExamScreen> {
       builder: (context) => AlertDialog(
         title: const Text('Supprimer cet examen ?'),
         content: const Text(
-          "Il est supprimé partout : sur les ordinateurs, le serveur de l'hôpital et leurs sauvegardes. Ce ne peut pas être annulé.",
+          "Il est supprimé sur les ordinateurs, le serveur de l'hôpital et leurs sauvegardes. Ce ne peut pas être annulé."
+          " TALA Central garde ce qu'il a déjà reçu, sans le nom de la patiente.",
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context), child: const Text('Annuler')),

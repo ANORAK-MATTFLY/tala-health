@@ -135,3 +135,12 @@ def test_an_exam_deleted_for_good_is_not_taken_back_from_a_computer(clients, set
     assert not Exam.objects.exists()
     assert exams.forgotten_after(0) == [{"id": exams.forgotten_after(0)[0]["id"], "exam": exam}]
 
+
+
+def test_deleting_an_exam_never_touches_what_tala_central_receives(clients):
+    """A hospital cannot delete data held by the TALA team: the results, without the patient, still go."""
+    doctor, chef = clients
+    Link.objects.create(pk=1, address="https://central.tala.cd", key="cle")
+    exam = analyse(doctor, "L1#12.dcm")["exam"]
+    assert chef.delete(f"/api/breast/exams/{exam}").status_code == 204
+    assert [(o.kind, o.data["exam"]) for o in Outgoing.objects.all()] == [("exam", exam)]

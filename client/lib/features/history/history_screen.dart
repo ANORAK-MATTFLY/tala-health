@@ -95,7 +95,8 @@ class _HistoryScreenState extends State<HistoryScreen> {
       builder: (context) => AlertDialog(
         title: Text('Supprimer les examens faits avant le ${frenchDate(day.toIso8601String())} ?'),
         content: const Text(
-          "Ils sont supprimés partout : sur les ordinateurs, le serveur de l'hôpital et leurs sauvegardes. Ce ne peut pas être annulé. "
+          "Ils sont supprimés sur les ordinateurs, le serveur de l'hôpital et leurs sauvegardes. Ce ne peut pas être annulé."
+          " TALA Central garde ce qu'il a déjà reçu, sans le nom de la patiente. "
           "Les images restent dans l'archive de l'hôpital.",
         ),
         actions: [
