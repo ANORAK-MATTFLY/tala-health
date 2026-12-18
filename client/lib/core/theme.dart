@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+/// The typeface of the logo, for titles and large figures. Bundled: hospitals are offline.
+const displayFont = 'Space Grotesk';
+
 /// TALA colours, in light and dark.
 @immutable
 class TalaColors extends ThemeExtension<TalaColors> {
@@ -16,9 +19,14 @@ class TalaColors extends ThemeExtension<TalaColors> {
     required this.okInk,
     required this.warnInk,
     required this.warnBg,
+    required this.alert,
+    required this.alertInk,
   });
 
   final Color bg, surface, border, text, text2, accent, accentSoft, errInk, errBg, okInk, warnInk, warnBg;
+
+  /// The logo's amber, kept for one thing: what the model asks to look at. [alertInk] is for text.
+  final Color alert, alertInk;
 
   static const light = TalaColors(
     bg: Color(0xFFF7F8FB),
@@ -33,6 +41,8 @@ class TalaColors extends ThemeExtension<TalaColors> {
     okInk: Color(0xFF0A6B1C),
     warnInk: Color(0xFF7A5200),
     warnBg: Color(0xFFFFF6E0),
+    alert: Color(0xFFF5A524),
+    alertInk: Color(0xFF8A4B00),
   );
 
   static const dark = TalaColors(
@@ -48,6 +58,8 @@ class TalaColors extends ThemeExtension<TalaColors> {
     okInk: Color(0xFF5FD072),
     warnInk: Color(0xFFF2C45A),
     warnBg: Color(0xFF2D2410),
+    alert: Color(0xFFF5A524),
+    alertInk: Color(0xFFF5A524),
   );
 
   @override
@@ -79,7 +91,12 @@ ThemeData buildTheme(Brightness brightness) {
     extensions: [c],
   );
   return base.copyWith(
-    textTheme: base.textTheme.apply(bodyColor: c.text, displayColor: c.text),
+    textTheme: _titles(base.textTheme.apply(bodyColor: c.text, displayColor: c.text)),
+    appBarTheme: AppBarTheme(
+      backgroundColor: c.surface,
+      surfaceTintColor: Colors.transparent,
+      titleTextStyle: TextStyle(fontFamily: displayFont, fontSize: 20, fontWeight: FontWeight.w700, color: c.text),
+    ),
     dividerColor: c.border,
     cardTheme: CardThemeData(
       color: c.surface,
@@ -89,3 +106,18 @@ ThemeData buildTheme(Brightness brightness) {
     ),
   );
 }
+
+/// Titles, of screens and dialogs, in the logo's typeface.
+TextTheme _titles(TextTheme t) {
+  TextStyle? title(TextStyle? s) => s?.copyWith(fontFamily: displayFont, fontWeight: FontWeight.w700);
+  return t.copyWith(
+    headlineLarge: title(t.headlineLarge),
+    headlineMedium: title(t.headlineMedium),
+    headlineSmall: title(t.headlineSmall),
+    titleLarge: title(t.titleLarge),
+  );
+}
+
+/// The title of a screen or of a card.
+TextStyle heading(double size) =>
+    TextStyle(fontFamily: displayFont, fontSize: size, fontWeight: FontWeight.w700, height: 1.2);

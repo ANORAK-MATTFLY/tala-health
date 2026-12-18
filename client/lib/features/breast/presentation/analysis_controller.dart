@@ -147,6 +147,19 @@ class AnalysisController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// A new exam: no image, no result.
+  void clear() {
+    if (busy || reading) return;
+    _changed(const {});
+    notifyListeners();
+  }
+
+  /// Back to the images of the exam shown, to add the views it lacks.
+  void backToViews() {
+    result = null;
+    notifyListeners();
+  }
+
   /// A result shown next to other images than those it came from would mislead.
   void _changed(Map<ViewLabel, SlotImage> placed) {
     slots = Map.unmodifiable(placed);

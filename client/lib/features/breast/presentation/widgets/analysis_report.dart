@@ -27,18 +27,14 @@ class AnalysisReport extends StatelessWidget {
         ErrorNotice(message: "Certains fichiers n'ont pas pu être lus :", files: result.problems),
         gap,
       ],
-      SectionCard(
-        title: "Résultat de l'analyse",
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          if (result.demoCase == null && result.missingViews.isNotEmpty)
-            IncompleteExamBanner(
-              missing: result.missingViews,
-              onAdd: controller.canAddViews && !controller.busy ? onAddViews : null,
-            ),
-          for (final b in result.breasts) BreastVerdict(breast: b, evaluation: result.evaluation),
-          if (result.demoCase != null) MissingBreastNotice(breasts: result.breasts),
-        ]),
-      ),
+      if (result.demoCase == null && result.missingViews.isNotEmpty)
+        IncompleteExamBanner(
+          missing: result.missingViews,
+          onAdd: controller.canAddViews && !controller.busy ? onAddViews : null,
+        ),
+      BreastResults(breasts: result.breasts, evaluation: result.evaluation, views: result.views),
+      if (result.demoCase != null)
+        Padding(padding: const EdgeInsets.only(top: 10), child: MissingBreastNotice(breasts: result.breasts)),
       if (result.demoCase?.truth != null) ...[
         gap,
         SectionCard(title: 'Diagnostic réel de ce cas', child: TruthPanel(analysis: result)),

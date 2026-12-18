@@ -2,6 +2,7 @@
 import 'dart:io';
 
 import 'package:file_selector_platform_interface/file_selector_platform_interface.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -162,20 +163,25 @@ void main() {
     expect(sentNames(), ['RMLO.dcm']);
   });
 
-  testWidgets('an image can be replaced or removed, and that clears the result', (tester) async {
+  testWidgets('an image can be replaced or removed; a new exam empties every place', (tester) async {
     await pumpApp(tester, server);
     await drop(tester, [file('RCC.dcm')]);
-    await analyse(tester);
-    expect(find.textContaining('Image suspecte'), findsOneWidget);
     FileSelectorPlatform.instance = FakePicker([file('RCCbis.dcm')]);
     await tester.ensureVisible(find.text('Remplacer'));
     await tester.tap(find.text('Remplacer'));
     await settle(tester);
     expect(find.text('RCCbis.dcm'), findsOneWidget);
-    expect(find.textContaining('Image suspecte'), findsNothing);
     await tester.tap(find.text('Retirer'));
     await tester.pumpAndSettle();
     expect(find.text('0 vue sur 4'), findsOneWidget);
+
+    await drop(tester, [file('LCC.dcm')], at: await slot(tester, ViewLabel.leftCc));
+    await analyse(tester);
+    expect(find.textContaining('Image suspecte'), findsOneWidget); // the result takes the place of the first screen
+    await tester.tap(find.widgetWithText(FilledButton, 'Nouvel examen'));
+    await tester.pumpAndSettle();
+    expect(find.text('0 vue sur 4'), findsOneWidget);
+    expect(find.text('LCC.dcm'), findsNothing);
   });
 
   testWidgets('a drop outside the places does nothing', (tester) async {
@@ -240,8 +246,12 @@ void main() {
     await tester.ensureVisible(find.text('Ajouter les images manquantes'));
     await tester.tap(find.text('Ajouter les images manquantes'));
     await tester.pumpAndSettle();
-    final top = tester.getRect(find.text('Sein droit').first).top; // the places are in view again
-    expect(top, inInclusiveRange(0, 300));
+    expect(find.text('RCC.dcm'), findsOneWidget); // back to the places, with the exam's images
+    expect(find.text('1 vue sur 4'), findsOneWidget);
+    await drop(tester, [file('RMLO.dcm')], at: await slot(tester, ViewLabel.rightMlo));
+    uploads.clear();
+    await analyse(tester);
+    expect(sentNames(), ['RCC.dcm', 'RMLO.dcm']);
   });
 }
 

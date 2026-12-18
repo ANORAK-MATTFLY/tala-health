@@ -122,18 +122,11 @@ class _ExamScreenState extends State<ExamScreen> {
                     ErrorNotice(message: "Certains fichiers n'ont pas pu être lus :", files: exam.problems),
                     gap,
                   ],
-                  SectionCard(
-                    title: "Résultat de l'analyse",
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        for (final b in exam.breasts) BreastVerdict(breast: b, evaluation: exam.evaluation),
-                        Text(
-                          "Les images ne sont pas gardées par TALA Health : elles restent dans l'archive de l'hôpital.",
-                          style: TextStyle(fontSize: 13, color: c.text2),
-                        ),
-                      ],
-                    ),
+                  BreastResults(breasts: exam.breasts, evaluation: exam.evaluation),
+                  const SizedBox(height: 10),
+                  Text(
+                    "Les images ne sont pas gardées par TALA Health : elles restent dans l'archive de l'hôpital.",
+                    style: TextStyle(fontSize: 13, color: c.text2),
                   ),
                   gap,
                   SectionCard(

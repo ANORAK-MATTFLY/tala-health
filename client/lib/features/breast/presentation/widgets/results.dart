@@ -16,7 +16,7 @@ class SectionCard extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.fromLTRB(24, 20, 24, 22),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(title, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w500)),
+            Text(title, style: heading(19)),
             const SizedBox(height: 14),
             child,
           ]),
@@ -24,7 +24,7 @@ class SectionCard extends StatelessWidget {
       );
 }
 
-/// Faible ... seuil d'alerte ... Élevé, with the alert threshold in the middle.
+/// Faible ... seuil d'alerte ... Élevé, with the alert threshold in the middle and a dot where the result is.
 class AlertGauge extends StatelessWidget {
   const AlertGauge({super.key, required this.score, required this.threshold, required this.flagged});
 
@@ -34,25 +34,33 @@ class AlertGauge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.tala;
-    final small = TextStyle(fontSize: 11, color: c.text2);
+    final small = TextStyle(fontSize: 12, color: c.text2);
     return Semantics(
       label: flagged ? "Au-dessus du seuil d'alerte" : "En dessous du seuil d'alerte",
       child: Column(children: [
         const SizedBox(height: 6),
-        LayoutBuilder(builder: (context, box) {
-          return SizedBox(
-            height: 22,
-            child: Stack(alignment: Alignment.centerLeft, children: [
-              Container(height: 12, decoration: BoxDecoration(color: c.accentSoft, borderRadius: BorderRadius.circular(99))),
-              Container(
-                height: 12,
-                width: box.maxWidth * gaugeLevel(score, threshold),
-                decoration: BoxDecoration(color: flagged ? c.errInk : c.accent, borderRadius: BorderRadius.circular(99)),
+        SizedBox(
+          height: 22,
+          child: Stack(alignment: Alignment.center, children: [
+            Container(height: 8, decoration: BoxDecoration(color: c.border, borderRadius: BorderRadius.circular(99))),
+            Container(width: 2, height: 18, color: c.text2),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 2),
+              child: Align(
+                alignment: Alignment(gaugeLevel(score, threshold) * 2 - 1, 0),
+                child: Container(
+                  width: 18,
+                  height: 18,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: flagged ? c.alert : c.text,
+                    border: Border.all(color: c.surface, width: 3),
+                  ),
+                ),
               ),
-              Positioned(left: box.maxWidth / 2 - 1, top: 0, bottom: 0, child: Container(width: 2, color: c.text)),
-            ]),
-          );
-        }),
+            ),
+          ]),
+        ),
         const SizedBox(height: 4),
         Row(children: [
           Expanded(child: Text('Faible', style: small)),
@@ -60,6 +68,97 @@ class AlertGauge extends StatelessWidget {
           Expanded(child: Text('Élevé', style: small, textAlign: TextAlign.right)),
         ]),
       ]),
+    );
+  }
+}
+
+/// A breast as a mammogram shows it: a half-disc, its flat side towards the chest. The right breast faces left.
+class BreastShape extends StatelessWidget {
+  const BreastShape({super.key, required this.side, required this.width, required this.fill, this.outline});
+
+  final String side;
+  final double width;
+  final Color fill;
+  final Color? outline;
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(
+        size: Size(width, width * 2),
+        painter: _BreastPainter(right: side == 'R', fill: fill, outline: outline),
+      );
+}
+
+class _BreastPainter extends CustomPainter {
+  const _BreastPainter({required this.right, required this.fill, required this.outline});
+
+  final bool right;
+  final Color fill;
+  final Color? outline;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final flat = right ? size.width : 0.0;
+    final path = Path()
+      ..moveTo(flat, 0)
+      ..arcToPoint(Offset(flat, size.height), radius: Radius.circular(size.width), clockwise: !right)
+      ..close();
+    canvas.drawPath(path, Paint()..color = fill);
+    final line = outline;
+    if (line != null) {
+      canvas.drawPath(
+          path,
+          Paint()
+            ..color = line
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 2);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_BreastPainter old) => old.right != right || old.fill != fill || old.outline != outline;
+}
+
+/// The logo's picture for one breast: on black, with the circled amber spot when the model asks to look at it.
+class BreastGlyph extends StatelessWidget {
+  const BreastGlyph({super.key, required this.side, required this.flagged});
+
+  final String side;
+  final bool flagged;
+
+  @override
+  Widget build(BuildContext context) {
+    const grey = Color(0xFFC4CCDA);
+    final right = side == 'R';
+    return ExcludeSemantics(
+      child: Container(
+        width: 72,
+        height: 104,
+        decoration: BoxDecoration(color: Colors.black, borderRadius: BorderRadius.circular(10)),
+        child: Stack(children: [
+          Positioned(
+              top: 12,
+              left: right ? null : 0,
+              right: right ? 0 : null,
+              child: BreastShape(side: side, width: 40, fill: grey)),
+          if (flagged)
+            Positioned(
+              top: 49,
+              left: right ? null : 5,
+              right: right ? 5 : null,
+              child: Container(
+                width: 24,
+                height: 24,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(shape: BoxShape.circle, color: grey, border: Border.all(width: 2.5)),
+                child: Container(
+                  width: 11,
+                  height: 11,
+                  decoration: BoxDecoration(shape: BoxShape.circle, color: context.tala.alert),
+                ),
+              ),
+            ),
+        ]),
+      ),
     );
   }
 }
@@ -79,7 +178,9 @@ class StudyRate extends StatelessWidget {
     final prev = prevalence;
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Wrap(crossAxisAlignment: WrapCrossAlignment.end, spacing: 12, runSpacing: 4, children: [
-        Text('${roundTo5(rate)} %', style: TextStyle(fontSize: compact ? 34 : 40, fontWeight: FontWeight.w500, height: 1.1)),
+        Text('${roundTo5(rate)} %',
+            style: TextStyle(
+                fontFamily: displayFont, fontSize: compact ? 34 : 40, fontWeight: FontWeight.w500, height: 1.1)),
         ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 420),
           child: Padding(
@@ -112,9 +213,54 @@ class StudyRate extends StatelessWidget {
   }
 }
 
-/// The result for one breast, in plain words.
+/// The breasts of an exam side by side, the right one on the left: as mammograms are hung.
+class BreastResults extends StatelessWidget {
+  const BreastResults({super.key, required this.breasts, required this.evaluation, this.views = const []});
+
+  final List<BreastResult> breasts;
+  final Evaluation evaluation;
+
+  /// The exam's images, when there are any: an exam of the history has none.
+  final List<ViewResult> views;
+
+  @override
+  Widget build(BuildContext context) {
+    int place(BreastResult b) => switch (b.side) { 'R' => 0, 'L' => 1, _ => 2 };
+    final sorted = [...breasts]..sort((a, b) => place(a).compareTo(place(b)));
+    final cards = [
+      for (final b in sorted)
+        BreastVerdict(
+          breast: b,
+          evaluation: evaluation,
+          views: [
+            for (final v in views)
+              if (b.side.isNotEmpty ? v.side == b.side : b.names.contains(v.name)) v
+          ],
+        ),
+    ];
+    return LayoutBuilder(builder: (context, box) {
+      if (cards.length != 2 || box.maxWidth < 720) {
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          for (final (i, card) in cards.indexed) Padding(padding: EdgeInsets.only(top: i == 0 ? 0 : 16), child: card),
+        ]);
+      }
+      return IntrinsicHeight(
+        child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Expanded(child: cards[0]),
+          const SizedBox(width: 20),
+          Expanded(child: cards[1]),
+        ]),
+      );
+    });
+  }
+}
+
+/// The result for one breast, in plain words. Circled in amber when the model asks to look at it.
 class BreastVerdict extends StatelessWidget {
-  const BreastVerdict({super.key, required this.breast, required this.evaluation});
+  const BreastVerdict({super.key, required this.breast, required this.evaluation, this.views = const []});
+
+  /// This breast's images, when there are any.
+  final List<ViewResult> views;
 
   final BreastResult breast;
   final Evaluation evaluation;
@@ -124,23 +270,61 @@ class BreastVerdict extends StatelessWidget {
     final c = context.tala;
     final ev = evaluation;
     final who = breast.side.isEmpty ? breast.names.first : 'Sein ${sideName(breast.side)}';
-    final views = breast.views > 1 ? 'analyse des ${breast.views} vues' : "analyse d'une seule vue";
+    final seen = breast.views > 1 ? 'analyse des ${breast.views} vues' : "analyse d'une seule vue";
     final missed = 'environ 1 cancer sur ${oneIn(1 - ev.sensitivity)}';
     final falseAlarm = 'environ 1 sein sans anomalie sur ${oneIn(1 - ev.specificity)}';
     final onOneViewOnly = ev.viewsDisagree == null ? "plus d'un cancer" : 'environ 1 cancer sur ${oneIn(ev.viewsDisagree!)}';
     const bold = TextStyle(fontWeight: FontWeight.w700);
     final (title, ink) = switch (breast.outcome) {
-      Outcome.suspicious => ('⚠ Image suspecte : à faire relire en priorité par un radiologue', c.errInk),
+      Outcome.suspicious => ('⚠ Image suspecte : à faire relire en priorité par un radiologue', c.alertInk),
       Outcome.noSign => ('✓ Pas de signe suspect détecté', c.okInk),
       Outcome.incomplete => ('Pas de résultat : ajoutez la deuxième vue de ce sein', c.warnInk),
     };
     final incomplete = breast.outcome == Outcome.incomplete;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 14),
+    final suspicious = breast.outcome == Outcome.suspicious;
+    final words = Expanded(
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(who, style: TextStyle(fontSize: 14, color: c.text2)),
-        const SizedBox(height: 2),
-        Text(title, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w500, color: ink)),
+        Text(who, style: heading(20)),
+        const SizedBox(height: 6),
+        Text(title, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: ink, height: 1.3)),
+      ]),
+    );
+    final glyph = BreastGlyph(side: breast.side, flagged: suspicious);
+    const between = SizedBox(width: 16);
+    return Container(
+      padding: const EdgeInsets.all(22),
+      decoration: BoxDecoration(
+        color: c.surface,
+        border: Border.all(color: suspicious ? c.alert : c.border, width: 2),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        // The two pictures face each other in the middle of the screen.
+        Row(children: breast.side == 'L' ? [glyph, between, words] : [words, between, glyph]),
+        if (views.isNotEmpty) ...[
+          const SizedBox(height: 14),
+          SizedBox(
+            height: 150,
+            child: Row(children: [
+              for (final (i, v) in views.indexed) ...[
+                if (i > 0) const SizedBox(width: 8),
+                Expanded(
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(10),
+                    child: ColoredBox(
+                      color: Colors.black,
+                      child: Image.memory(v.overlay,
+                          gaplessPlayback: true,
+                          fit: BoxFit.contain,
+                          height: 150,
+                          semanticLabel: v.view.isEmpty ? v.name : v.view),
+                    ),
+                  ),
+                ),
+              ],
+            ]),
+          ),
+        ],
         const SizedBox(height: 12),
         // No percentage or gauge for an incomplete exam: they would read as a result.
         if (!incomplete) ...[
@@ -156,7 +340,7 @@ class BreastVerdict extends StatelessWidget {
           const SizedBox(height: 10),
         ],
         Text.rich(TextSpan(style: TextStyle(fontSize: 14, color: c.text, height: 1.55), children: [
-          if (!incomplete) TextSpan(text: '${strength(breast.score, ev.threshold)} · $views.\n'),
+          if (!incomplete) TextSpan(text: '${strength(breast.score, ev.threshold)} · $seen.\n'),
           ...switch (breast.outcome) {
             Outcome.suspicious => [
                 TextSpan(text: "Ce n'est pas un diagnostic : le modèle signale aussi $falseAlarm."),
@@ -360,7 +544,7 @@ class _ViewCardState extends State<ViewCard> {
           compact: true,
         ),
       Text(flagged ? "Signal au-dessus du seuil d'alerte" : "Signal en dessous du seuil d'alerte",
-          style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: flagged ? c.errInk : c.okInk)),
+          style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: flagged ? c.alertInk : c.okInk)),
       AlertGauge(score: v.cancer, threshold: ev.threshold, flagged: flagged),
       const SizedBox(height: 10),
       Text.rich(TextSpan(style: const TextStyle(fontSize: 14, height: 1.55), children: const [
@@ -407,7 +591,9 @@ class FrequencyBox extends StatelessWidget {
       decoration: BoxDecoration(border: Border.all(color: c.border), borderRadius: BorderRadius.circular(10)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text.rich(TextSpan(children: [
-          TextSpan(text: '${per100(share)}', style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w500)),
+          TextSpan(
+              text: '${per100(share)}',
+              style: const TextStyle(fontFamily: displayFont, fontSize: 30, fontWeight: FontWeight.w500)),
           TextSpan(text: ' sur 100', style: TextStyle(fontSize: 15, color: c.text2)),
         ])),
         const SizedBox(height: 2),
