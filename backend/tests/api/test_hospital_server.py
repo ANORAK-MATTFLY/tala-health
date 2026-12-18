@@ -19,6 +19,7 @@ from tala.hospital_link import service as hospital_link
 from tala.hospital_server import backup, database
 from tala.hospital_server.identity import create_certificate, server_code
 from tala.shared.server_code import normalise, readable
+from tests.api.test_central import PUBLIC_KEY, licence
 
 PIN = "4826"
 PROGRAM = [sys.executable, "-m", "tala.hospital_server.main"]
@@ -46,7 +47,7 @@ class Server:
 
     def start(self):
         self.process = subprocess.Popen([*WITHOUT_LIMIT, "run", "--data-dir", str(self.folder), "--port",
-                                         str(self.port)])
+                                         str(self.port)], env={**os.environ, "TALA_LICENCE_PUBLIC_KEY": PUBLIC_KEY})
         deadline = time.time() + 60
         while True:
             with contextlib.suppress(OSError):
@@ -227,9 +228,50 @@ def test_the_lock_of_the_server_is_passed_on(server, computer):
     assert "bloqué 15 minutes" in res.json()["detail"]["message"]
 
 
-def test_no_account_is_created_on_a_connected_computer(computer):
-    res = computer.post("/api/auth/setup", {"name": "Goma", "password": PIN}, "application/json")
-    assert res.status_code == 404
+def register(client, name, pin=PIN):
+    return client.post("/api/auth/register", {"name": name, "password": pin}, "application/json")
+
+
+def test_a_computer_creates_accounts_on_the_hospital_server_once_it_has_a_licence(server, computer):
+    res = register(computer, "Dr Nouveau")
+    assert res.status_code == 400 and "pas de licence" in res.json()["detail"]["message"]
+    chef = signed_in(computer, "Chef")
+    assert computer.patch("/api/central", {"licence": licence()}, "application/json", headers=chef).status_code == 200
+    try:
+        res = register(computer, "Dr Nouveau")
+        assert res.status_code == 200
+        assert res.json()["account"] == {"name": "Dr Nouveau", "role": "doctor"}
+        assert Account.objects.get(name="Dr Nouveau").role == Role.DOCTOR  # known here, for when the server is down
+        assert register(computer, "dr nouveau").status_code == 400  # the name is taken, on the server
+        assert "- Dr Nouveau, Médecin" in server.menu("1")
+    finally:
+        computer.delete("/api/central", headers=chef)
+
+
+def test_the_first_account_made_from_a_computer_is_the_administrator(tmp_path, db, settings_override, monkeypatch):
+    cache.clear()
+    monkeypatch.setattr(hospital_link, "logins", hospital_link.Logins())
+    empty = Server(tmp_path)
+    empty.start()
+    try:
+        settings_override(HOSPITAL_SERVER=empty.address, STANDALONE=True, HOSPITAL_SERVER_CODE=server_code(tmp_path))
+        computer = Client(headers={"host": "127.0.0.1"})
+        res = register(computer, "Chef")
+        assert res.json()["account"] == {"name": "Chef", "role": "administrator"}
+        assert register(computer, "Dr Kabila").status_code == 400  # no licence
+        headers = {"authorization": f"Bearer {res.json()['token']}"}
+        res = computer.post("/api/accounts", {"name": "Adjoint", "password": PIN, "role": "administrator"},
+                            "application/json", headers=headers)
+        assert res.status_code == 201  # the administrator makes others
+        assert "- Chef, Administrateur" in empty.menu("1")
+    finally:
+        empty.stop()
+
+
+def test_an_older_hospital_server_says_it_must_be_updated(computer, monkeypatch):
+    monkeypatch.setattr(connection, "ask", lambda *args, **kwargs: (404, None))
+    res = register(computer, "Dr Nouveau")
+    assert res.status_code == 503 and "mettre à jour" in res.json()["detail"]["message"]
 
 
 OLD_SERVER = {"LINK": 3, "OLDEST": 3}  # this computer was updated, and no longer understands the server
@@ -288,7 +330,7 @@ def test_once_the_link_changes_version_1_1_0_is_too_old(monkeypatch):
 
 def test_it_only_handles_accounts(computer):
     assert connection.ask("GET", "/api/health") == (200, {"status": "ok", "server": "hospital"})
-    for path in ("/api/breast/analyses", "/api/breast/demo-cases", "/api/auth/setup"):
+    for path in ("/api/breast/analyses", "/api/breast/demo-cases"):
         assert connection.ask("POST", path)[0] == 404
 
 

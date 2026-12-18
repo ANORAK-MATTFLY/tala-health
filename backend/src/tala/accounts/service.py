@@ -5,12 +5,13 @@ Errors carry a message in French for the user.
 """
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import timedelta
 
 from django.contrib.auth.hashers import make_password
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
-from django.db import transaction
+from django.db import connection, transaction
 from django.utils import timezone
 
 from tala.accounts.models import Account, Event, Role, Session
@@ -94,6 +95,24 @@ def create(name: str, pin: str, role: str, by: str, computer: str = "") -> Accou
         account.save()
         record(Action.CREATED, by, f"{name}, {account.get_role_display()}", computer)
     return account
+
+
+NO_LICENCE = ("Votre hôpital n'a pas de licence TALA Health en cours : il n'est pas possible de créer son propre "
+              "compte. Demandez à un administrateur de TALA Health de le créer pour vous.")
+
+
+def register(name: str, pin: str, licensed: Callable[[], bool], computer: str = "") -> Account:
+    """Someone creates their own account. The very first one is an administrator, who can then make others; after it,
+    only a hospital with a licence lets anyone in, as a doctor."""
+    with transaction.atomic():
+        if connection.vendor == "postgresql":  # two people at the same moment: only one may become the first
+            with connection.cursor() as cursor:
+                cursor.execute("SELECT pg_advisory_xact_lock(4826)")
+        first = not Account.objects.exists()
+        if not first and not licensed():
+            raise Refused(NO_LICENCE)
+        return create(name, pin, Role.ADMINISTRATOR if first else Role.DOCTOR, by=" ".join(name.split()),
+                      computer=computer)
 
 
 def change_pin(account: Account, pin: str, by: str, computer: str = "", keep_session: Session | None = None) -> None:

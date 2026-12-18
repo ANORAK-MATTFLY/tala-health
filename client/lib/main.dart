@@ -8,7 +8,7 @@ import 'core/theme.dart';
 import 'features/account/local_server_screen.dart';
 import 'features/account/login_screen.dart';
 import 'features/account/session.dart';
-import 'features/account/setup_screen.dart';
+import 'features/account/register_screen.dart';
 import 'features/breast/data/tala_api.dart';
 import 'features/breast/presentation/home_screen.dart';
 
@@ -71,7 +71,7 @@ class _TalaAppState extends State<TalaApp> {
             if (settings.activeUrl == null) return LocalServerScreen(settings: settings);
             if (widget.session.account != null) return HomeScreen(settings: settings, session: widget.session);
             if (settings.useLocal && settings.local!.setupNeeded) {
-              return SetupScreen(settings: settings, session: widget.session);
+              return RegisterScreen(settings: settings, session: widget.session, first: true);
             }
             return LoginScreen(settings: settings, session: widget.session);
           },

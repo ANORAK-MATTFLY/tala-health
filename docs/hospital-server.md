@@ -23,7 +23,8 @@ computer: TALA Health app ──▶ its own server (model, analysis) ──HTTPS
 2. Run `TALA-Health-Server-Setup.exe`, as an administrator. The server starts at once, then with the computer, without
    anyone signed in. If it stops, Windows starts it again within a minute.
 3. Open **Serveur TALA Health** in the Start menu. It shows the server's address and code, and manages the accounts,
-   the log and the backups, and shows the release notes of each version. **Create an administrator first**: they can then add the others from the app, on any computer.
+   the log and the backups, and shows the release notes of each version. **Create an administrator first**: they can then add the others from the app, on any computer. Without that, the
+   first person who creates their own account in a connected app becomes the administrator.
 4. On each computer, in TALA Health: Réglages > **Serveur de l'hôpital**, then type the address and the code.
 5. Back in the menu, choose **Sauvegarder**: write down the backup code, keep it elsewhere, and give a folder on another disk.
 
@@ -35,6 +36,9 @@ same. The installer is not signed yet: Windows shows a warning.
 - **HTTPS, and a code.** The server makes its own certificate, and the code (16 letters and digits) comes from it. A
   computer sends nothing to a server whose code is different.
 - **The code changes if the certificate is lost**, and must then be typed again on each computer. Backups contain it.
+- **Anyone can create their own account** in a connected app: the first one is an administrator, the next ones are
+  doctors, and only while the hospital's licence has not expired. So create the administrator in the menu as soon as the
+  server is installed, and check the accounts in the log, which says who created each one and from which computer.
 - **A PIN has only 4 digits.** An account is locked for 15 minutes after 5 wrong ones, so trying them all takes about three
   weeks, and shows in the log. Someone who knows a name can also lock it on purpose: a new PIN unlocks it.
 - **The access log** says who signed in, was refused or changed an account, when and from which computer. **Analyses are logged

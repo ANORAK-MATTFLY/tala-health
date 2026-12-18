@@ -46,8 +46,8 @@ The programs choose their settings with `config.export` before Django starts, so
 
 | | Server | Account |
 |---|---|---|
-| **Installed app** (default) | Inside the app with its own Redis and worker, started and stopped by it (`desktop/`, client `core/local_server.dart`). Listens on 127.0.0.1 on a free port: nothing leaves the computer | The first in the app at its first start (`POST /api/auth/setup`), the others by an administrator in the app |
-| **Installed app with a hospital server** | Same, for the analysis. Logins are checked by the hospital server (`hospital_server/`), another program on the hospital's network, without a model: [hospital-server.md](hospital-server.md) | Created on the hospital server, in its menu, or by an administrator in any connected app |
+| **Installed app** (default) | Inside the app with its own Redis and worker, started and stopped by it (`desktop/`, client `core/local_server.dart`). Listens on 127.0.0.1 on a free port: nothing leaves the computer | Made by each person in the app (`POST /api/auth/register`): the first is an administrator, the others need a licence. An administrator can also make them |
+| **Installed app with a hospital server** | Same, for the analysis. Logins are checked by the hospital server (`hospital_server/`), another program on the hospital's network, without a model: [hospital-server.md](hospital-server.md) | On the hospital server: in its menu, by an administrator in any connected app, or by each person in a connected app, as above |
 | **Analysis server** (its address is set under Réglages) | `make run` on one computer, used by several apps | Created by an administrator (`make account`) |
 
 All run the same code. The packaged server keeps the repository's layout, so `shared/config.py` finds its files the same
@@ -99,13 +99,13 @@ therefore shows up as a reviewed diff in the card, never as a constant edited in
 
 ## API
 
-Every request except setup, login and health needs `Authorization: Bearer <token>`, and answers 401 without a valid one. Tokens
+Every request except register, login and health needs `Authorization: Bearer <token>`, and answers 401 without a valid one. Tokens
 last 12 hours; the server stores only their hash. Logout, a new PIN or closing the account ends them. Endpoints for
 administrators answer 403 to the others.
 
 | Method and path | Purpose |
 |---|---|
-| `POST /api/auth/setup` | Create the first account and sign in: same body and answer as login. Only inside the installed app and before it has an account, otherwise 404 |
+| `POST /api/auth/register` | Create one's own account and sign in: same body and answer as login. The first account is an administrator; after it, a doctor's, only while the licence has not expired (otherwise 400, with the reason). Inside the installed app (passed on to the hospital server when it has one) and on the hospital server; 404 on an analysis server. Same limit as login |
 | `POST /api/auth/login` | JSON `name` and `password` (the 4-digit PIN). Returns `token` and `account` (`name`, `role`). 429 after 10 attempts in a minute from an address, or while the account is locked (15 minutes after 5 wrong PINs) |
 | `POST /api/auth/logout` | End this session |
 | `POST /api/auth/pin` | Change one's own PIN: `current` and `new` |

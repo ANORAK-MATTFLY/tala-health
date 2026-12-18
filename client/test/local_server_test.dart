@@ -174,7 +174,7 @@ void main() {
       expect(find.text('Les deux codes PIN sont différents.'), findsOneWidget);
       expect(requests, isEmpty);
       await fill(tester, '4826', '4826');
-      expect(requests.first.url.path, '/api/auth/setup');
+      expect(requests.first.url.path, '/api/auth/register');
       expect(jsonDecode(requests.first.body), {'name': 'Dr Mbuyi', 'password': '4826'});
       expect(find.text('Cas A'), findsOneWidget);
 

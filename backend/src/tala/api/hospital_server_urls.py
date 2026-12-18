@@ -6,6 +6,7 @@ from tala.api import central_views, errors, exam_views, update_views, views
 urlpatterns = [
     path("api/health", views.Health.as_view()),
     path("api/auth/login", views.Login.as_view()),
+    path("api/auth/register", views.Register.as_view()),
     path("api/auth/logout", views.Logout.as_view()),
     path("api/auth/pin", views.OwnPin.as_view()),
     path("api/accounts", views.Accounts.as_view()),

@@ -5,6 +5,7 @@ import '../../core/theme.dart';
 import '../breast/data/tala_api.dart';
 import '../breast/presentation/widgets/dialogs.dart';
 import 'account_page.dart';
+import 'register_screen.dart';
 import 'session.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -23,6 +24,7 @@ class _LoginScreenState extends State<LoginScreen> {
   final _pinFocus = FocusNode();
   late String? _message = widget.session.notice;
   bool _busy = false;
+  bool _registering = false;
 
   @override
   void dispose() {
@@ -61,6 +63,15 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (_registering) {
+      return RegisterScreen(
+          settings: widget.settings,
+          session: widget.session,
+          onBack: () => setState(() {
+                _registering = false;
+                _message = null;
+              }));
+    }
     final c = context.tala;
     final local = widget.settings.useLocal && widget.settings.hospitalServer == null;
     return AccountPage(children: [
@@ -80,13 +91,18 @@ class _LoginScreenState extends State<LoginScreen> {
         child: Text(_busy ? 'Connexion…' : 'Se connecter'),
       ),
       const SizedBox(height: 6),
+      OutlinedButton(
+        onPressed: _busy ? null : () => setState(() => _registering = true),
+        child: const Text('Créer un compte'),
+      ),
+      const SizedBox(height: 6),
       TextButton(
         onPressed: _busy ? null : _openSettings,
         child: Text(local ? 'Utiliser un autre serveur' : 'Changer de serveur'),
       ),
       const SizedBox(height: 6),
       Text(
-          'Pas de compte, ou code PIN oublié ? Demandez à un administrateur de TALA Health dans votre hôpital.',
+          'Code PIN oublié ? Demandez à un administrateur de TALA Health dans votre hôpital.',
           textAlign: TextAlign.center,
           style: TextStyle(fontSize: 12, color: c.text2)),
     ]);
