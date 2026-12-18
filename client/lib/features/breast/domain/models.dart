@@ -179,6 +179,39 @@ enum ViewLabel {
   const ViewLabel(this.side, this.view, this.text);
 
   final String side, view, text;
+
+  /// "sein droit, de face (CC)": [text] inside a sentence.
+  String get inSentence => text[0].toLowerCase() + text.substring(1);
+
+  /// 'R' and 'CC' -> rightCc; null when either is unknown.
+  static ViewLabel? of(String side, String view) =>
+      values.where((l) => l.side == side && l.view == view).firstOrNull;
+}
+
+/// What a file shows, read by the server before any analysis (backend: presenters.inspection).
+class InspectedImage {
+  InspectedImage({required this.name, this.side = '', this.view = '', this.dicom = false, this.preview, this.problem = ''});
+
+  factory InspectedImage.fromJson(Map<String, dynamic> j) => InspectedImage(
+        name: j['name'] as String? ?? '',
+        side: j['side'] as String? ?? '',
+        view: j['view'] as String? ?? '',
+        dicom: j['kind'] == 'dicom',
+        preview: (j['preview'] as String? ?? '').isEmpty ? null : decodeDataUrl(j['preview'] as String),
+        problem: j['problem'] as String? ?? '',
+      );
+
+  final String name;
+  final String side, view; // as the file says: 'R' or 'L', 'CC' or 'MLO'; '' when it does not
+  final bool dicom;
+  final Uint8List? preview;
+  final String problem; // why it cannot be read, else ''
+
+  /// Its place, when the file says both the breast and the view.
+  ViewLabel? get label => ViewLabel.of(side, view);
+
+  /// Whether the file says something else than [slot]: the file is what the analysis believes.
+  bool contradicts(ViewLabel slot) => (side.isNotEmpty && side != slot.side) || (view.isNotEmpty && view != slot.view);
 }
 
 /// An image whose view, and perhaps breast, the user must name.

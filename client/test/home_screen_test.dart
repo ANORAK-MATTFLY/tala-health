@@ -61,8 +61,8 @@ void main() {
     await pumpApp(tester, fakeServer(analysisJson()));
     await tester.tap(find.text('Prostate'));
     await tester.pumpAndSettle();
-    expect(find.text('Bientôt disponible'), findsOneWidget);
-    expect(find.text('Importer une mammographie'), findsNothing);
+    expect(find.text('Prostate : bientôt disponible'), findsOneWidget);
+    expect(find.text("Choisir l'image"), findsNothing);
   });
 
   testWidgets('lays out in a narrow window', (tester) async {

@@ -14,71 +14,44 @@ enum ExamKind {
   final String label, comingSoon;
 }
 
-/// Choice of the exam type, with an example of its images.
-class ExamCard extends StatelessWidget {
-  const ExamCard({super.key, required this.kind, required this.enabled, required this.onSelected});
+/// Choice of the exam type.
+class ExamKindPicker extends StatelessWidget {
+  const ExamKindPicker({super.key, required this.kind, required this.enabled, required this.onSelected});
 
   final ExamKind kind;
   final bool enabled;
   final ValueChanged<ExamKind> onSelected;
 
   @override
+  Widget build(BuildContext context) => Align(
+        alignment: Alignment.centerLeft,
+        child: SegmentedButton<ExamKind>(
+          segments: [for (final k in ExamKind.values) ButtonSegment(value: k, label: Text(k.label))],
+          selected: {kind},
+          showSelectedIcon: false,
+          onSelectionChanged: enabled ? (s) => onSelected(s.first) : null,
+        ),
+      );
+}
+
+/// In place of the images, for an exam type without a model yet.
+class ComingSoon extends StatelessWidget {
+  const ComingSoon(this.kind, {super.key});
+
+  final ExamKind kind;
+
+  @override
   Widget build(BuildContext context) {
     final c = context.tala;
-    final soon = kind != ExamKind.breast;
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          SegmentedButton<ExamKind>(
-            segments: [
-              for (final k in ExamKind.values)
-                ButtonSegment(value: k, label: FittedBox(fit: BoxFit.scaleDown, child: Text(k.label))),
-            ],
-            selected: {kind},
-            showSelectedIcon: false,
-            style: const ButtonStyle(
-              visualDensity: VisualDensity.compact,
-              padding: WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 8)),
-              textStyle: WidgetStatePropertyAll(TextStyle(fontSize: 14)),
-            ),
-            onSelectionChanged: enabled ? (s) => onSelected(s.first) : null,
-          ),
-          const SizedBox(height: 18),
-          Expanded(
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(12),
-              child: Container(
-                color: Colors.black,
-                constraints: const BoxConstraints(minHeight: 180),
-                child: soon
-                    ? Center(
-                        child: Padding(
-                          padding: const EdgeInsets.all(20),
-                          child: Column(mainAxisSize: MainAxisSize.min, children: [
-                            const Icon(Icons.schedule, color: Colors.white70, size: 36),
-                            const SizedBox(height: 8),
-                            const Text('Bientôt disponible', style: TextStyle(color: Colors.white, fontSize: 17)),
-                            const SizedBox(height: 4),
-                            Text(kind.comingSoon,
-                                textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70, fontSize: 13)),
-                          ]),
-                        ),
-                      )
-                    : Stack(children: [
-                        Positioned.fill(
-                          child: Image.asset('assets/preview.jpg',
-                              fit: BoxFit.cover, semanticLabel: 'Exemple de mammographie'),
-                        ),
-                      ]),
-              ),
-            ),
-          ),
-          if (!soon) ...[
-            const SizedBox(height: 14),
-            Text('Aide au repérage des mammographies suspectes, avec les zones à regarder en priorité.',
-                style: TextStyle(fontSize: 13, color: c.text2)),
-          ],
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 56),
+        child: Column(children: [
+          Icon(Icons.schedule, color: c.text2, size: 36),
+          const SizedBox(height: 8),
+          Text('${kind.label} : bientôt disponible', textAlign: TextAlign.center, style: const TextStyle(fontSize: 17)),
+          const SizedBox(height: 4),
+          Text(kind.comingSoon, textAlign: TextAlign.center, style: TextStyle(color: c.text2, fontSize: 14)),
         ]),
       ),
     );

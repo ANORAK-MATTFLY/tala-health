@@ -2,7 +2,6 @@
 import 'dart:io';
 
 import 'package:file_selector_platform_interface/file_selector_platform_interface.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -20,6 +19,14 @@ class FakePicker extends Fake with MockPlatformInterfaceMixin implements FileSel
   final List<String> paths;
 
   @override
+  Future<XFile?> openFile({
+    List<XTypeGroup>? acceptedTypeGroups,
+    String? initialDirectory,
+    String? confirmButtonText,
+  }) async =>
+      paths.isEmpty ? null : XFile(paths.single);
+
+  @override
   Future<List<XFile>> openFiles({
     List<XTypeGroup>? acceptedTypeGroups,
     String? initialDirectory,
@@ -30,15 +37,20 @@ class FakePicker extends Fake with MockPlatformInterfaceMixin implements FileSel
 
 void main() {
   late Directory dir;
-  late List<http.Request> uploads;
+  late List<http.Request> uploads, inspected;
   late http.Client server;
   late Map<String, dynamic> Function(http.Request) answer;
 
   setUp(() {
     dir = Directory.systemTemp.createTempSync('tala');
     uploads = [];
+    inspected = [];
     answer = (_) => analysisJson();
     server = MockClient((req) async {
+      if (req.url.path.endsWith('/views')) {
+        inspected.add(req);
+        return json([for (final name in names(req)) describe(name)]);
+      }
       if (!req.url.path.endsWith('/analyses')) return json(casesJson);
       uploads.add(req);
       final body = answer(req);
@@ -48,9 +60,8 @@ void main() {
   tearDown(() => dir.deleteSync(recursive: true));
 
   String file(String name) => (File('${dir.path}/$name')..createSync(recursive: true)..writeAsStringSync('x')).path;
-  List<String> sentNames() => [
-        for (final m in RegExp('filename="([^"]+)"').allMatches(String.fromCharCodes(uploads.single.bodyBytes))) m[1]!,
-      ]..sort();
+  List<String> sentNames() => names(uploads.single); // in the order sent
+  String sentLabels() => RegExp(r'name="labels"\r\n\r\n(.*)\r\n').firstMatch(body(uploads.single))?[1] ?? '';
 
   /// File reading is real I/O, so let it finish outside the test's fake clock.
   Future<void> settle(WidgetTester tester) async {
@@ -61,6 +72,19 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  Future<Offset> slot(WidgetTester tester, ViewLabel view) async {
+    await tester.ensureVisible(find.text(view.text));
+    await tester.pumpAndSettle();
+    return tester.getCenter(find.text(view.text));
+  }
+
+  Future<void> analyse(WidgetTester tester) async {
+    final button = find.textContaining('Analyser l');
+    await tester.ensureVisible(button);
+    await tester.tap(button);
+    await settle(tester);
+  }
+
   Future<void> send(WidgetTester tester, String method, Object args) =>
       tester.binding.defaultBinaryMessenger.handlePlatformMessage(
         'desktop_drop',
@@ -69,7 +93,7 @@ void main() {
       );
 
   Future<void> drop(WidgetTester tester, List<String> paths, {Offset? at}) async {
-    final where = at ?? tester.getCenter(find.textContaining('Déposer vos images'));
+    final where = at ?? await slot(tester, ViewLabel.rightCc);
     await send(tester, 'entered', [where.dx, where.dy]);
     await tester.pump();
     await send(tester, 'updated', [where.dx, where.dy]);
@@ -85,156 +109,154 @@ void main() {
     await settle(tester);
   }
 
-  testWidgets('dropping two views sends both and shows the result', (tester) async {
+  testWidgets('a folder goes each image to its view, then the views are analysed in order', (tester) async {
     await pumpApp(tester, server);
-    await drop(tester, [file('vue_1.dcm'), file('vue_3')]);
-    expect(sentNames(), ['vue_1.dcm', 'vue_3']);
+    file('examen/LMLO.dcm');
+    file('examen/sous/RCC.dcm');
+    file('examen/.DS_Store');
+    await drop(tester, ['${dir.path}/examen'], at: await slot(tester, ViewLabel.leftCc));
+    expect(uploads, isEmpty); // nothing is analysed before the doctor asks
+    expect(find.text('LMLO.dcm'), findsOneWidget);
+    expect(find.text('RCC.dcm'), findsOneWidget);
+    expect(find.text('✓ Le fichier confirme cette vue'), findsNWidgets(2));
+    expect(find.text('2 vues sur 4'), findsOneWidget);
+    await analyse(tester);
+    expect(sentNames(), ['RCC.dcm', 'LMLO.dcm']);
+    expect(sentLabels(), '');
     expect(find.textContaining('Image suspecte'), findsOneWidget);
   });
 
-  testWidgets('a drop outside the drop zone does nothing', (tester) async {
+  testWidgets('a picture is named by the place it is dropped on', (tester) async {
     await pumpApp(tester, server);
-    await drop(tester, [file('vue_1.dcm')], at: const Offset(5, 5));
+    await drop(tester, [file('photo.png')], at: await slot(tester, ViewLabel.leftMlo));
+    expect(find.text("Le fichier ne précise pas la vue : sa case l'indique"), findsOneWidget);
+    await drop(tester, [file('RCC.dcm')]);
+    await analyse(tester);
+    expect(sentNames(), ['RCC.dcm', 'photo.png']);
+    expect(sentLabels(), '{"1":{"side":"L","view":"MLO"}}');
+  });
+
+  testWidgets('pictures dropped together are not placed, and it says why', (tester) async {
+    await pumpApp(tester, server);
+    file('photos/a.png');
+    file('photos/b.png');
+    await drop(tester, ['${dir.path}/photos']);
+    expect(find.textContaining('« a.png », « b.png » ne disent pas quelle vue'), findsOneWidget);
+    expect(find.text('0 vue sur 4'), findsOneWidget);
+    await analyse(tester);
     expect(uploads, isEmpty);
+  });
+
+  testWidgets('a file in the wrong place must be moved before the analysis', (tester) async {
+    await pumpApp(tester, server);
+    await drop(tester, [file('RMLO.dcm')]);
+    expect(find.text('Le fichier indique : sein droit, oblique (MLO)'), findsOneWidget);
+    await analyse(tester);
+    expect(uploads, isEmpty);
+    await tester.ensureVisible(find.text('Le placer en MLO droit'));
+    await tester.tap(find.text('Le placer en MLO droit'));
+    await tester.pumpAndSettle();
+    expect(find.text('✓ Le fichier confirme cette vue'), findsOneWidget);
+    expect(find.text(ViewLabel.rightCc.text), findsOneWidget); // empty again
+    await analyse(tester);
+    expect(sentNames(), ['RMLO.dcm']);
+  });
+
+  testWidgets('an image can be replaced or removed, and that clears the result', (tester) async {
+    await pumpApp(tester, server);
+    await drop(tester, [file('RCC.dcm')]);
+    await analyse(tester);
+    expect(find.textContaining('Image suspecte'), findsOneWidget);
+    FileSelectorPlatform.instance = FakePicker([file('RCCbis.dcm')]);
+    await tester.ensureVisible(find.text('Remplacer'));
+    await tester.tap(find.text('Remplacer'));
+    await settle(tester);
+    expect(find.text('RCCbis.dcm'), findsOneWidget);
+    expect(find.textContaining('Image suspecte'), findsNothing);
+    await tester.tap(find.text('Retirer'));
+    await tester.pumpAndSettle();
+    expect(find.text('0 vue sur 4'), findsOneWidget);
+  });
+
+  testWidgets('a drop outside the places does nothing', (tester) async {
+    await pumpApp(tester, server);
+    await drop(tester, [file('RCC.dcm')], at: const Offset(5, 5));
+    expect(inspected, isEmpty);
   });
 
   testWidgets('a drop while a dialog is open does nothing', (tester) async {
     await pumpApp(tester, server);
-    final where = tester.getCenter(find.textContaining('Déposer vos images'));
+    final where = await slot(tester, ViewLabel.rightCc);
     await tester.tap(find.byTooltip('Aide'));
     await tester.pumpAndSettle();
-    await drop(tester, [file('vue_1.dcm')], at: where);
-    expect(uploads, isEmpty);
+    await drop(tester, [file('RCC.dcm')], at: where);
+    expect(inspected, isEmpty);
   });
 
-  testWidgets('dropping an exam folder sends the images inside it', (tester) async {
-    await pumpApp(tester, server);
-    file('examen/vue_1.dcm');
-    file('examen/sous/vue_3.dcm');
-    file('examen/.DS_Store');
-    await drop(tester, ['${dir.path}/examen']);
-    expect(sentNames(), ['vue_1.dcm', 'vue_3.dcm']);
-  });
-
-  testWidgets('a folder with too many files says so and sends nothing', (tester) async {
+  testWidgets('a folder with too many files says so and reads nothing', (tester) async {
     await pumpApp(tester, server);
     for (var i = 0; i < 6; i++) {
-      file('examen/$i.dcm');
+      file('examen/R$i.dcm');
     }
     await drop(tester, ['${dir.path}/examen']);
-    expect(uploads, isEmpty);
+    expect(inspected, isEmpty);
     expect(find.textContaining('Importez au plus 4 images'), findsOneWidget);
   });
 
   testWidgets('a file that cannot be read gives an error instead of silence', (tester) async {
     await pumpApp(tester, server);
     await drop(tester, ['${dir.path}/disparu.dcm']);
-    expect(uploads, isEmpty);
     expect(find.textContaining('disparu.dcm'), findsOneWidget);
+    await drop(tester, [file('bad.dcm'), file('LCC.dcm')]);
+    expect(find.textContaining('bad.dcm : Fichier DICOM illisible.'), findsOneWidget);
+    expect(find.text('LCC.dcm'), findsOneWidget); // the other one is placed
   });
 
-  testWidgets('the file picker sends the chosen images; cancelling does nothing', (tester) async {
+  testWidgets('each place chooses its own image; cancelling does nothing', (tester) async {
     await pumpApp(tester, server);
     FileSelectorPlatform.instance = FakePicker([]);
-    await tester.tap(find.text('Importer une mammographie'));
+    final choose = find.text("Choisir l'image");
+    await tester.ensureVisible(choose.at(1));
+    await tester.tap(choose.at(1)); // the second place: left CC
     await settle(tester);
-    expect(uploads, isEmpty);
-    FileSelectorPlatform.instance = FakePicker([file('vue_1.dcm')]);
-    await tester.tap(find.text('Importer une mammographie'));
+    expect(inspected, isEmpty);
+    FileSelectorPlatform.instance = FakePicker([file('photo.png')]);
+    await tester.tap(choose.at(1));
     await settle(tester);
-    expect(sentNames(), ['vue_1.dcm']);
-    expect(find.textContaining('Image suspecte'), findsOneWidget);
+    await analyse(tester);
+    expect(sentLabels(), '{"0":{"side":"L","view":"CC"}}');
   });
 
-  testWidgets('the missing view is added to the same exam', (tester) async {
-    await pumpApp(tester, server);
-    answer = (_) => analysisJson(score: 0.1, flagged: false, views: 1, outcome: 'incomplete', shown: ['R CC']);
-    await drop(tester, [file('vue_1.dcm')]);
-    uploads.clear();
-    answer = (_) => analysisJson(score: 0.1, flagged: false, shown: ['R CC', 'R MLO', 'L CC', 'L MLO']);
-    FileSelectorPlatform.instance = FakePicker([file('vue_3.dcm')]);
-    await tester.ensureVisible(find.text('Ajouter les images manquantes'));
-    await tester.tap(find.text('Ajouter les images manquantes'));
-    await settle(tester);
-    expect(sentNames(), ['vue_1.dcm', 'vue_3.dcm']);
-    expect(find.textContaining('Pas de signe suspect'), findsOneWidget);
-    expect(find.text('Ajouter les images manquantes'), findsNothing);
-    expect(find.textContaining('Examen incomplet'), findsNothing);
-  });
-
-  testWidgets('several images chosen at once are all sent', (tester) async {
-    await pumpApp(tester, server);
-    final names = ['droit_CC.dcm', 'droit_MLO.dcm', 'gauche_CC.dcm', 'gauche_MLO.dcm'];
-    FileSelectorPlatform.instance = FakePicker([for (final n in names) file(n)]);
-    await tester.tap(find.text('Importer une mammographie'));
-    await settle(tester);
-    expect(sentNames(), names);
-  });
-
-  testWidgets('an incomplete exam says so and what is missing, even with an alert', (tester) async {
+  testWidgets('an incomplete exam says what is missing, and leads back to its places', (tester) async {
     await pumpApp(tester, server);
     answer = (_) => analysisJson(views: 1, shown: ['R CC']);
-    await drop(tester, [file('droit_CC.dcm')]);
+    await drop(tester, [file('RCC.dcm')]);
+    await analyse(tester);
     expect(find.text('⚠ Examen incomplet : 1 vue sur 4'), findsOneWidget);
     for (final missing in ['Sein droit, oblique (MLO)', 'Sein gauche, de face (CC)', 'Sein gauche, oblique (MLO)']) {
       expect(find.text('•  $missing'), findsOneWidget);
     }
     expect(find.textContaining('Image suspecte'), findsOneWidget);
-  });
-
-  testWidgets('a file that names the breast is only asked for its view', (tester) async {
-    await pumpApp(tester, server);
-    answer = (_) => {
-          'detail': {
-            'message': 'Indiquez le sein et la vue de chaque image.',
-            'labels_needed': [{'position': 0, 'name': 'a.dcm', 'side': 'L', 'preview': png}],
-          },
-        };
-    await drop(tester, [file('a.dcm')]);
-    await tester.tap(find.byType(DropdownButtonFormField<ViewLabel>));
+    await tester.ensureVisible(find.text('Ajouter les images manquantes'));
+    await tester.tap(find.text('Ajouter les images manquantes'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('Sein gauche,'), findsWidgets);
-    expect(find.textContaining('Sein droit,'), findsNothing); // the comma: a demo case says "Sein droit · 39 ans"
-  });
-
-  group('images that do not say what they show', () {
-    setUp(() => answer = (req) => String.fromCharCodes(req.bodyBytes).contains('name="labels"')
-        ? analysisJson()
-        : {
-            'detail': {
-              'message': 'Indiquez le sein et la vue de chaque image.',
-              'labels_needed': [{'position': 0, 'name': 'a.png'}, {'position': 1, 'name': 'b.png'}],
-            },
-          });
-
-    testWidgets('are named by the user, then analysed', (tester) async {
-      await pumpApp(tester, server);
-      await drop(tester, [file('a.png'), file('b.png')]);
-      expect(find.text('Que montre chaque image ?'), findsOneWidget);
-      uploads.clear();
-      await tester.tap(find.text('Analyser')); // disabled until both are named
-      await settle(tester);
-      expect(uploads, isEmpty);
-      for (final (i, choice) in ['Sein droit, de face (CC)', 'Sein droit, oblique (MLO)'].indexed) {
-        await tester.tap(find.byType(DropdownButtonFormField<ViewLabel>).at(i));
-        await tester.pumpAndSettle();
-        await tester.tap(find.text(choice).last);
-        await tester.pumpAndSettle();
-      }
-      await tester.tap(find.text('Analyser'));
-      await settle(tester);
-      expect(String.fromCharCodes(uploads.single.bodyBytes),
-          contains('{"0":{"side":"R","view":"CC"},"1":{"side":"R","view":"MLO"}}'));
-      expect(find.textContaining('Image suspecte'), findsOneWidget);
-    });
-
-    testWidgets('are not analysed when the user cancels', (tester) async {
-      await pumpApp(tester, server);
-      await drop(tester, [file('a.png'), file('b.png')]);
-      await tester.tap(find.text('Annuler'));
-      await settle(tester);
-      expect(uploads.length, 1);
-      expect(find.text('Que montre chaque image ?'), findsNothing);
-    });
+    final top = tester.getRect(find.text('Sein droit').first).top; // the places are in view again
+    expect(top, inInclusiveRange(0, 300));
   });
 }
+
+List<String> names(http.Request req) =>
+    [for (final m in RegExp('filename="([^"]+)"').allMatches(body(req))) m[1]!];
+
+String body(http.Request req) => String.fromCharCodes(req.bodyBytes);
+
+/// Like the server's: 'RCC.dcm' is a right CC, 'L…' left, 'MLO' in the name the oblique view; a picture says
+/// nothing; 'bad…' cannot be read.
+Map<String, dynamic> describe(String name) => {
+      'name': name,
+      'side': name.endsWith('.dcm') && !name.startsWith('bad') ? name[0] : '',
+      'view': !name.endsWith('.dcm') || name.startsWith('bad') ? '' : name.contains('MLO') ? 'MLO' : 'CC',
+      'kind': name.endsWith('.dcm') ? 'dicom' : 'image',
+      'preview': name.startsWith('bad') ? '' : png,
+      'problem': name.startsWith('bad') ? 'Fichier DICOM illisible.' : '',
+    };

@@ -3,18 +3,18 @@ import 'package:flutter/material.dart';
 
 import '../../../core/settings.dart';
 import '../../account/session.dart';
+import '../domain/models.dart';
 import '../../central/central_dialog.dart';
 import '../../updates/update_card.dart';
 import 'analysis_controller.dart';
 import 'widgets/analysis_report.dart';
 import 'widgets/demo_cases.dart';
 import 'widgets/dialogs.dart';
-import 'widgets/drop_zone.dart';
 import 'widgets/exam_card.dart';
 import 'widgets/home_header.dart';
 import 'widgets/home_texts.dart';
-import 'widgets/label_dialog.dart';
 import 'widgets/notices.dart';
+import 'widgets/view_slots.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key, required this.settings, required this.session});
@@ -29,6 +29,7 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   final _scroll = ScrollController();
   final _casesKey = GlobalKey();
+  final _slotsKey = GlobalKey();
   final _resultKey = GlobalKey();
   ExamKind kind = ExamKind.breast;
   Object? _shown; // the result or error already scrolled to
@@ -51,17 +52,7 @@ class _HomeScreenState extends State<HomeScreen> {
     super.dispose();
   }
 
-  bool _asking = false;
-
-  Future<void> _onChange() async {
-    _scrollToOutcome();
-    if (controller.toLabel.isEmpty || controller.busy || _asking) return;
-    _asking = true;
-    final labels = await showLabelDialog(context, controller.toLabel);
-    _asking = false;
-    if (!mounted) return;
-    labels == null ? controller.clear() : await controller.submitLabels(labels);
-  }
+  void _onChange() => _scrollToOutcome();
 
   void _scrollToOutcome() {
     final outcome = controller.result ?? controller.error;
@@ -77,13 +68,11 @@ class _HomeScreenState extends State<HomeScreen> {
         }
       });
 
-  Future<void> _upload(List<XFile> files, {bool add = false}) async {
-    if (files.isEmpty || kind != ExamKind.breast || controller.busy) return;
-    await controller.analyzeFiles(files, add: add);
-  }
-
   // No type filter: many DICOM exports have no file extension. The server says which files it cannot read.
-  Future<void> _pick({bool add = false}) async => _upload(await openFiles(confirmButtonText: 'Analyser'), add: add);
+  Future<void> _pick(ViewLabel slot) async {
+    final file = await openFile(confirmButtonText: 'Choisir');
+    if (file != null) await controller.place([file], into: slot);
+  }
 
   Future<void> _openSettings() async {
     await showSettingsDialog(context, widget.settings); // TalaApp connects to the new server
@@ -139,35 +128,24 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
       );
 
-  Widget _stage() => LayoutBuilder(builder: (context, box) {
-        final pick = ExamCard(
+  Widget _stage() => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        ExamKindPicker(
           kind: kind,
-          enabled: !controller.busy,
+          enabled: !controller.busy && !controller.reading,
           onSelected: (selected) => setState(() => kind = selected),
-        );
-        final drop = DropZone(
-          kind: kind,
-          busy: controller.busy,
-          onFiles: _upload,
-          onPick: _pick,
-          onShowCases: _showCases ? () => _reveal(_casesKey) : null,
-        );
-        if (box.maxWidth < 760) {
-          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            IntrinsicHeight(child: pick),
-            const SizedBox(height: 20),
-            drop,
-          ]);
-        }
-        // As tall as the taller card needs, so larger text sizes never overflow.
-        return IntrinsicHeight(
-          child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Expanded(flex: 10, child: pick),
-            const SizedBox(width: 28),
-            Expanded(flex: 11, child: drop),
-          ]),
-        );
-      });
+        ),
+        const SizedBox(height: 16),
+        if (kind == ExamKind.breast)
+          ViewSlots(
+            key: _slotsKey,
+            controller: controller,
+            onDrop: (files, slot) => controller.place(files, into: slot),
+            onPick: _pick,
+            onShowCases: _showCases ? () => _reveal(_casesKey) : null,
+          )
+        else
+          ComingSoon(kind),
+      ]);
 
   /// The server may have no demo case: they are not in git, so installers built by GitHub have none.
   bool get _showCases => controller.cases.isNotEmpty || controller.casesError != null;
@@ -191,7 +169,7 @@ class _HomeScreenState extends State<HomeScreen> {
       if (error != null) ErrorNotice(message: error.message, files: error.files),
       if (result != null)
         AnalysisReport(
-            controller: controller, result: result, api: widget.session.api, onAddViews: () => _pick(add: true)),
+            controller: controller, result: result, api: widget.session.api, onAddViews: () => _reveal(_slotsKey)),
     ];
   }
 }

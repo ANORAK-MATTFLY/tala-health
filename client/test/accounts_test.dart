@@ -140,14 +140,14 @@ void main() {
     warning = 'Demandez à un administrateur de mettre à jour le serveur.';
     await signIn(tester);
     expect(find.textContaining('mettre à jour le serveur'), findsOneWidget);
-    expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Importer une mammographie')).onPressed, isNotNull);
+    expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, "Choisir l'image").first).onPressed, isNotNull);
 
     // Gone after the next login that has nothing to say.
     warning = null;
     await tester.tap(find.byTooltip('Se déconnecter'));
     await tester.pumpAndSettle();
     await enter(tester);
-    expect(find.text('Importer une mammographie'), findsOneWidget);
+    expect(find.text("Choisir l'image"), findsNWidgets(4));
     expect(find.textContaining('mettre à jour le serveur'), findsNothing);
   });
 

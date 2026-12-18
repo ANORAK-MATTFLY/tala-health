@@ -10,7 +10,7 @@ import time
 from dataclasses import dataclass
 from functools import cache
 
-from tala.breast.application.analyze import AnalyzeMammograms, RunDemoCase
+from tala.breast.application.analyze import AnalyzeMammograms, Inspection, RunDemoCase, inspect
 from tala.breast.domain.model import ViewLabel
 from tala.breast.infrastructure.demo_cases import FileSystemDemoCaseCatalog
 from tala.shared.config import Settings
@@ -47,6 +47,13 @@ def prepare_images(uploads: list[tuple[str, bytes]], labels: dict[int, ViewLabel
     from tala.breast.infrastructure.decoders import MammoFmDecoder
 
     return training_images.prepare(MammoFmDecoder(), uploads, labels)
+
+
+def inspect_images(uploads: list[tuple[str, bytes]]) -> list[Inspection]:
+    """What each file shows, for the app to put it in its place. Does not need the model."""
+    from tala.breast.infrastructure.decoders import MammoFmDecoder
+
+    return inspect(MammoFmDecoder(), uploads)
 
 
 def demo_cases(settings: Settings) -> FileSystemDemoCaseCatalog:

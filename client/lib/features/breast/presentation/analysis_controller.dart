@@ -6,7 +6,15 @@ import '../data/picked_files.dart';
 import '../data/tala_api.dart';
 import '../domain/models.dart';
 
-/// State of the breast screen: demo cases, the running analysis, its result or error.
+/// An image put in the place of one view.
+class SlotImage {
+  SlotImage(this.file, this.info);
+
+  final UploadFile file;
+  final InspectedImage info;
+}
+
+/// State of the breast screen: the image of each view, demo cases, the running analysis, its result or error.
 class AnalysisController extends ChangeNotifier {
   AnalysisController(this._api);
 
@@ -17,13 +25,26 @@ class AnalysisController extends ChangeNotifier {
   TalaApiException? error;
   bool busy = false;
 
-  /// Images of [files] that the user must name before the analysis can run.
-  List<ImageToLabel> toLabel = const [];
-  List<UploadFile> files = const [];
-  Map<int, ViewLabel> _labels = {};
+  /// While the server reads the files dropped or chosen, to say what each one shows.
+  bool reading = false;
 
-  /// A view can be added to the last exam, unless it was a demo case or is already full.
-  bool get canAddViews => files.isNotEmpty && files.length < TalaApi.maxImages;
+  /// The image put in the place of each view.
+  Map<ViewLabel, SlotImage> slots = const {};
+
+  /// What was dropped but not placed, and why; null when everything found its place.
+  String? notice;
+
+  // What the last analysis was given, for the doctor's opinion.
+  List<UploadFile> _analysed = const [];
+  Map<int, ViewLabel> _labels = const {};
+
+  /// A file in a place its own data contradicts: the analysis would believe the file, so it is moved first.
+  bool get misplaced => slots.entries.any((e) => e.value.info.contradicts(e.key));
+
+  bool get canAnalyse => slots.isNotEmpty && !misplaced && !busy && !reading;
+
+  /// The last exam can be completed with the views it lacks, unless it was a demo case.
+  bool get canAddViews => result?.demoCase == null && slots.length < ViewLabel.values.length;
 
   Future<void> loadCases() async {
     try {
@@ -50,52 +71,117 @@ class AnalysisController extends ChangeNotifier {
 
   /// The doctor's opinion on the result shown. Returns how many images will be sent.
   Future<int> sendFeedback(Map<String, Opinion> opinions, {required bool shareImages}) => _api.sendFeedback(
-      result!.exam!, opinions, files: shareImages ? files : const [], labels: shareImages ? _labels : const {});
+      result!.exam!, opinions, files: shareImages ? _analysed : const [], labels: shareImages ? _labels : const {});
 
-  /// With [add], the images complete the last exam instead of replacing it.
-  Future<void> analyzeFiles(List<XFile> picked, {bool add = false}) => _run(() async {
-        final previous = add ? files : const <UploadFile>[];
-        if (!add) _forget();
-        final all = [...previous, ...await readPickedFiles(picked)];
-        final labels = _labels;
-        files = all;
-        return _api.analyze(all, labels: labels);
-      });
-
-  Future<void> submitLabels(Map<int, ViewLabel> labels) => _run(() {
-        _labels = {..._labels, ...labels};
-        return _api.analyze(files, labels: _labels);
-      });
-
-  Future<void> runDemoCase(String id) => _run(() {
-        _forget();
-        return _api.runDemoCase(id);
-      });
-
-  void _forget() {
-    files = const [];
-    _labels = {};
+  /// Puts what was dropped or chosen in its place. One image given for [into] goes there, whatever it is: its slot
+  /// then says when the file contradicts it. Several images, or a folder, go each to the view its file names; those
+  /// that name none are left out, as a wrong breast would be worse than a question.
+  Future<void> place(List<XFile> picked, {ViewLabel? into}) async {
+    if (busy || reading || picked.isEmpty) return;
+    reading = true;
+    notice = null;
+    error = null;
+    notifyListeners();
+    try {
+      final files = await readPickedFiles(picked);
+      final infos = await _api.inspect(files);
+      final placed = {...slots};
+      final problems = <FileProblem>[];
+      final readable = <SlotImage>[];
+      for (var i = 0; i < files.length; i++) {
+        infos[i].problem.isEmpty
+            ? readable.add(SlotImage(files[i], infos[i]))
+            : problems.add(FileProblem(files[i].name, infos[i].problem));
+      }
+      final unnamed = <String>[], twice = <String>[];
+      if (into != null && readable.length == 1) {
+        placed[into] = readable.single;
+      } else {
+        final seen = <ViewLabel>{};
+        for (final image in readable) {
+          final label = image.info.label;
+          if (label == null) {
+            unnamed.add(image.file.name);
+          } else if (!seen.add(label)) {
+            twice.add(image.file.name);
+          } else {
+            placed[label] = image;
+          }
+        }
+      }
+      if (readable.isNotEmpty) _changed(placed);
+      notice = _whyNotPlaced(unnamed, twice);
+      if (problems.isNotEmpty) {
+        error = TalaApiException(
+            problems.length == 1 ? 'Un fichier ne peut pas être lu.' : '${problems.length} fichiers ne peuvent pas être lus.',
+            problems);
+      }
+    } on TalaApiException catch (e) {
+      error = e;
+    } finally {
+      reading = false;
+      notifyListeners();
+    }
   }
 
-  void clear() {
-    _forget();
-    toLabel = const [];
-    result = null;
-    error = null;
+  static String? _whyNotPlaced(List<String> unnamed, List<String> twice) {
+    String names(List<String> n) => n.map((x) => '« $x »').join(', ');
+    return [
+      if (unnamed.length == 1) '${names(unnamed)} ne dit pas quelle vue il montre : déposez-le dans sa case.',
+      if (unnamed.length > 1) '${names(unnamed)} ne disent pas quelle vue ils montrent : déposez chacun dans sa case.',
+      if (twice.isNotEmpty) '${names(twice)} : même vue qu\'une autre image déposée, non placé.',
+    ].join('\n').nullIfEmpty;
+  }
+
+  /// To the place its file names.
+  void move(ViewLabel from, ViewLabel to) {
+    final image = slots[from];
+    if (image == null || busy || reading) return;
+    _changed({...slots}..remove(from)..[to] = image);
     notifyListeners();
   }
 
-  Future<void> _run(Future<Analysis> Function() call) async {
-    if (busy) return;
+  void remove(ViewLabel slot) {
+    if (busy || reading) return;
+    _changed({...slots}..remove(slot));
+    notifyListeners();
+  }
+
+  /// A result shown next to other images than those it came from would mislead.
+  void _changed(Map<ViewLabel, SlotImage> placed) {
+    slots = Map.unmodifiable(placed);
+    result = null;
+    error = null;
+    notice = null;
+  }
+
+  /// The images in the order of the views, each one named by its place when its file does not say it.
+  Future<void> analyse() => _run(() {
+        final images = [for (final l in ViewLabel.values) if (slots[l] case final image?) (l, image)];
+        _analysed = [for (final (_, image) in images) image.file];
+        _labels = {
+          for (final (i, (label, image)) in images.indexed)
+            if (image.info.label == null) i: label,
+        };
+        return _api.analyze(_analysed, labels: _labels);
+      }, allowed: canAnalyse);
+
+  Future<void> runDemoCase(String id) => _run(() {
+        slots = const {};
+        notice = null;
+        _analysed = const [];
+        _labels = const {};
+        return _api.runDemoCase(id);
+      }, allowed: !busy && !reading);
+
+  Future<void> _run(Future<Analysis> Function() call, {required bool allowed}) async {
+    if (!allowed) return;
     busy = true;
     error = null;
     result = null;
-    toLabel = const [];
     notifyListeners();
     try {
       result = await call();
-    } on LabelsNeededException catch (e) {
-      toLabel = e.images;
     } on TalaApiException catch (e) {
       error = e;
     } finally {
@@ -103,4 +189,8 @@ class AnalysisController extends ChangeNotifier {
       notifyListeners();
     }
   }
+}
+
+extension on String {
+  String? get nullIfEmpty => isEmpty ? null : this;
 }

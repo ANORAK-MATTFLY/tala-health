@@ -10,7 +10,7 @@ from PIL import Image
 
 from tala.accounts.models import Account, Event
 from tala.api import schemas
-from tala.breast.application.analyze import AnalysisReport
+from tala.breast.application.analyze import AnalysisReport, Inspection
 from tala.breast.domain.model import DemoCase, Mammogram, SourceFormat
 
 
@@ -53,6 +53,16 @@ def overlay(pixels: np.ndarray, heatmap: np.ndarray, alpha: float = 0.45) -> Ima
 
 def _view_label(m: Mammogram) -> str:
     return " ".join(x for x in ((m.laterality.value if m.laterality else ""), (m.view.value if m.view else "")) if x)
+
+
+def inspection(i: Inspection) -> schemas.InspectedImage:
+    m = i.mammogram
+    if m is None:
+        return schemas.InspectedImage(name=i.name, side="", view="", kind="", preview="", problem=i.problem)
+    return schemas.InspectedImage(
+        name=i.name, side=m.laterality.value if m.laterality else "", view=m.view.value if m.view else "",
+        kind="dicom" if m.source_format is SourceFormat.DICOM else "image",
+        preview=_data_url(Image.fromarray(m.pixels), max_side=480), problem="")
 
 
 def image_to_label(position: int, m: Mammogram) -> schemas.ImageToLabel:

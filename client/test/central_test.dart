@@ -85,7 +85,7 @@ void main() {
       state = central(licence: 'expired');
       await signIn(tester);
       expect(find.textContaining('a expiré le 31/12/2026. Vous pouvez continuer'), findsOneWidget);
-      expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Importer une mammographie')).onPressed, isNotNull);
+      expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, "Choisir l'image").first).onPressed, isNotNull);
     });
   });
 
