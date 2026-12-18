@@ -43,7 +43,8 @@ def serve(ready_file: Path, running: list[subprocess.Popen]) -> None:
         central.start(relay=hospital_link.relay)
         shared_history.start()
     else:
-        central.start(status=lambda: {"accounts": Account.objects.filter(is_active=True).count()})
+        central.start(status=lambda: {"accounts": Account.objects.filter(is_active=True).count(),
+                                      **central.this_computer()})
         updates.start(central.update_url)
     programs.stop_if_one_stops(running)
     setup_needed = not settings.HOSPITAL_SERVER and not Account.objects.exists()

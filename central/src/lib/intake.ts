@@ -4,7 +4,7 @@ import { finished } from "node:stream/promises";
 import * as z from "zod";
 import { encrypt, hash, newToken, normalise } from "./crypto.ts";
 import {
-  enrolments, exams, hospitals, imageFiles, images, installations, record, releases,
+  computers, enrolments, exams, hospitals, imageFiles, images, installations, record, releases,
   type Exam, type Hospital, type Installation,
 } from "./db.ts";
 import { currentLicence, licencePublicKey } from "./licence.ts";
@@ -86,7 +86,13 @@ const FeedbackItem = z.object({
   kind: z.literal("feedback"), exam: id, side, agrees: z.boolean(),
   conclusion: z.enum(["cancer", "no_cancer", "unknown"]), basis: z.enum(["biopsy", "radiologist", "none"]),
 });
-const Item = z.discriminatedUnion("kind", [ExamItem, FeedbackItem]);
+const ComputerFacts = z.object({
+  computer: id, version, system: z.string().max(100), memory_gb: z.number().min(0).max(4096).nullable(),
+  seconds: z.number().min(0).max(3600).nullable(),
+});
+/** A computer connected to the hospital server, which passes this on. */
+const ComputerItem = ComputerFacts.extend({ kind: z.literal("computer") });
+const Item = z.discriminatedUnion("kind", [ExamItem, FeedbackItem, ComputerItem]);
 
 const Sync = z.object({
   version,
@@ -95,6 +101,8 @@ const Sync = z.object({
     system: z.string().max(100).optional(), accounts: z.number().int().min(0).optional(),
     pending: z.number().int().min(0).optional(), last_backup: z.string().max(40).nullable().optional(),
     backup_problem: z.string().max(300).optional(),
+    // A computer used alone describes itself here.
+    ...ComputerFacts.omit({ system: true }).partial().shape,
   }),
   items: z.array(z.unknown()).max(200),
 });
@@ -111,6 +119,10 @@ export async function sync({ installation, hospital }: Awaited<ReturnType<typeof
       continue;
     }
     const item = read.data;
+    if (item.kind === "computer") {
+      await seen(hospital, installation, item);
+      continue;
+    }
     const filter = { _id: `${hospital._id}:${item.exam}` };
     const owner = { hospitalId: hospital._id };
     let set: Partial<Exam> | Record<string, unknown>;
@@ -124,7 +136,20 @@ export async function sync({ installation, hospital }: Awaited<ReturnType<typeof
     writes.push({ updateOne: { filter, update: { $set: set, $setOnInsert: owner }, upsert: true } });
   }
   if (writes.length) await (await exams()).bulkWrite(writes);
+  if (kind === "computer" && status.computer && status.system) {
+    await seen(hospital, installation, { computer: status.computer, version, system: status.system,
+      memory_gb: status.memory_gb ?? null, seconds: status.seconds ?? null });
+  }
   return { refused, ...(await stateFor(hospital)) };
+}
+
+async function seen(hospital: Hospital, installation: Installation, facts: z.infer<typeof ComputerFacts>) {
+  await (await computers()).updateOne({ _id: `${hospital._id}:${facts.computer}` }, {
+    $set: {
+      hospitalId: hospital._id, installationId: installation._id, version: facts.version, system: facts.system,
+      memoryGb: facts.memory_gb, seconds: facts.seconds, lastSeenAt: new Date(),
+    },
+  }, { upsert: true });
 }
 
 const ImageQuery = z.object({ exam: id, side, view: z.enum(["CC", "MLO"]) });

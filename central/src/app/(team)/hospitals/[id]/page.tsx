@@ -5,7 +5,8 @@ import { Badge, Card, Field, period, Periods, Table, Tile } from "@/components/p
 import { WeeklyChart } from "@/components/weekly-chart.tsx";
 import { answer, text, type Answer } from "@/lib/action.ts";
 import { opinions, totals, weekly } from "@/lib/analytics.ts";
-import { hospitals, images, installations, licences } from "@/lib/db.ts";
+import { SLOW_SECONDS } from "@/lib/attention.ts";
+import { computers, hospitals, images, installations, licences } from "@/lib/db.ts";
 import { ago, date, dateTime, number, percent } from "@/lib/format.ts";
 import { CODE_DAYS, createEnrolmentCode, revokeInstallation, setImagesAllowed } from "@/lib/hospitals.ts";
 import { issueLicence, PLANS, today } from "@/lib/licence.ts";
@@ -19,11 +20,12 @@ export default async function Page({ params, searchParams }: PageProps<"/hospita
   const hospital = await (await hospitals()).findOne({ _id: id });
   if (!hospital) notFound();
   const scope = { days, hospitalId: id };
-  const [sum, weeks, opinion, connected, issued, sent] = await Promise.all([
+  const [sum, weeks, opinion, connected, issued, sent, desks] = await Promise.all([
     totals(scope), weekly(scope), opinions(scope),
     (await installations()).find({ hospitalId: id, revoked: false }).sort({ createdAt: 1 }).toArray(),
     (await licences()).find({ hospitalId: id }).sort({ createdAt: -1 }).toArray(),
     (await images()).countDocuments({ hospitalId: id, state: { $ne: "rejected" } }),
+    (await computers()).find({ hospitalId: id }).sort({ lastSeenAt: -1 }).toArray(),
   ]);
   const admin = me.role === "admin";
 
@@ -73,6 +75,16 @@ export default async function Page({ params, searchParams }: PageProps<"/hospita
         <Tile label="Médecins d'accord" value={percent(opinion.agrees, opinion.given)} note={`${number(opinion.given)} avis`} />
       </div>
       <Card title="Examens par semaine"><WeeklyChart weeks={weeks} /></Card>
+
+      <Card title="Postes" note="Chaque ordinateur qui analyse, seul ou relié au serveur de l'hôpital. Un identifiant au hasard : aucun nom.">
+        <Table head={["Poste", "Version", "Système", "Mémoire", "Analyse habituelle", "Dernier contact"]} empty="Aucun poste ne s'est encore signalé."
+          rows={desks.map((c) => ({
+            key: c._id,
+            cells: [c._id.split(":")[1]!.slice(0, 8).toUpperCase(), c.version, c.system, c.memoryGb === null ? "–" : `${c.memoryGb} Go`,
+              c.seconds === null ? "–" : c.seconds > SLOW_SECONDS ? <Badge key="s" kind="bad">{`${Math.round(c.seconds)} s`}</Badge> : `${Math.round(c.seconds)} s`,
+              ago(c.lastSeenAt)],
+          }))} />
+      </Card>
 
       <Card title="Installations" note="Le serveur de l'hôpital, ou un ordinateur utilisé seul. Les postes reliés à un serveur passent par lui.">
         <Table head={["Type", "Version", "Dernier contact", "Comptes", "En attente", "Sauvegarde", ""]} empty="Aucune installation connectée."
