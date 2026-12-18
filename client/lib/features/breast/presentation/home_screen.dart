@@ -190,7 +190,8 @@ class _HomeScreenState extends State<HomeScreen> {
       SizedBox(key: _resultKey, height: 16),
       if (error != null) ErrorNotice(message: error.message, files: error.files),
       if (result != null)
-        AnalysisReport(controller: controller, result: result, onAddViews: () => _pick(add: true)),
+        AnalysisReport(
+            controller: controller, result: result, api: widget.session.api, onAddViews: () => _pick(add: true)),
     ];
   }
 }

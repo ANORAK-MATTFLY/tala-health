@@ -12,7 +12,8 @@ computer: TALA Health app ──▶ its own server (model, analysis) ──HTTPS
   enough.
 - **When it cannot be reached**, the accounts that have already signed in on a computer still can, with the same PIN.
   The app says that it works without the server, until the next login that reaches it.
-- **It holds accounts and the access log**, and no patient, image or result. If the hospital is connected to
+- **It holds accounts and the access log**, and no patient, image or result. Each computer keeps its own history of exams for
+  now; sharing it through the hospital server is the next step (#23). If the hospital is connected to
   [TALA Central](../central/README.md), it also passes on what the computers have for it, and needs the internet for that only.
 
 ## Install it (Windows 10, 11 or Server 2019 and later, 64-bit)

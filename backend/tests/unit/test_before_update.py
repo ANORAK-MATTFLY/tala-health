@@ -44,3 +44,18 @@ def test_the_app_starts_even_when_the_copy_fails(tmp_path):
     (tmp_path / "backups").touch()  # a file where the folder should be
     assert before_update.copy_database(file) is None
     assert accounts(file) == ["Chef"]
+
+
+def test_what_is_deleted_for_good_leaves_the_copies_too(tmp_path):
+    file = database(tmp_path)
+    with sqlite3.connect(file) as connection:
+        connection.execute("CREATE TABLE exams_exam (id, sealed)")
+        connection.executemany("INSERT INTO exams_exam VALUES (?, ?)", [("a", "SECRET-A" * 50), ("b", "KEEP")])
+    copy = before_update.copy_database(file)
+    old = tmp_path / "backups" / "tala-2020-01-01-000000-avant-mise-a-jour.sqlite3"
+    database(tmp_path / "old" if (tmp_path / "old").mkdir() is None else tmp_path).replace(old)  # without the table
+    before_update.forget(file, "exams_exam", ["a"])
+    with sqlite3.connect(copy) as connection:
+        assert [row for (row,) in connection.execute("SELECT id FROM exams_exam")] == ["b"]
+    assert b"SECRET-A" not in copy.read_bytes()
+

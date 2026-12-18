@@ -14,6 +14,7 @@ from tala.breast.domain.model import (
     GroundTruth,
     Laterality,
     Mammogram,
+    PatientDetails,
     PerformanceSummary,
     Probability,
     SourceFormat,
@@ -34,7 +35,7 @@ def mammogram(name: str = "a.dcm", side: Laterality | None = Laterality.LEFT, vi
 class FakeDecoder:
     """Names encode the side: 'L*.dcm' left, 'R*.dcm' right, '*.png' unknown, 'bad*' unreadable. '1', '2', 'CC' or
     'MLO' in the name gives the view (1 is CC, 2 is MLO). The pixels depend on the name, and 'copy of X' has
-    those of X."""
+    those of X. '#12' in a DICOM's name: patient number 12, named "Espérance Mbuyi 12"."""
 
     def decode(self, name: str, data: bytes) -> Mammogram:
         if name.startswith("bad"):
@@ -43,7 +44,9 @@ class FakeDecoder:
         fmt = SourceFormat.DICOM if name.endswith(".dcm") else SourceFormat.PICTURE
         view = next((v for v, n in ((View.CC, "1"), (View.MLO, "2")) if v.value in name or n in name), None)
         pixels = np.full((16, 8), zlib.crc32(name.removeprefix("copy of ").encode()) % 256, dtype=np.uint8)
-        return Mammogram(name, pixels, fmt, laterality=side, view=view)
+        number = name.split("#")[1].split(".")[0] if "#" in name and fmt is SourceFormat.DICOM else ""
+        patient = PatientDetails(f"Espérance Mbuyi {number}", number, "1971-03-02") if number else None
+        return Mammogram(name, pixels, fmt, laterality=side, view=view, patient=patient)
 
 
 class FakeDetector:

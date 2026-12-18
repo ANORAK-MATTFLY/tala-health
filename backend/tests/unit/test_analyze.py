@@ -1,8 +1,8 @@
 import pytest
 
 from tala.breast.application.analyze import AnalyzeMammograms, RunDemoCase
-from tala.breast.domain.errors import LabelsNeeded, NothingToAnalyse, TooManyImages, UnknownDemoCase
-from tala.breast.domain.model import BiopsyResult, Laterality, Outcome, View, ViewLabel
+from tala.breast.domain.errors import LabelsNeeded, MixedPatients, NothingToAnalyse, TooManyImages, UnknownDemoCase
+from tala.breast.domain.model import BiopsyResult, Laterality, Outcome, PatientDetails, View, ViewLabel
 from tests.fakes import FakeCatalog, FakeDecoder, FakeDetector, policy
 
 
@@ -83,3 +83,17 @@ def test_a_dicom_file_that_does_not_name_its_view_is_asked_about(analyze):
 def test_what_a_dicom_file_says_wins_over_a_label(analyze):
     report = analyze.execute([("L1.dcm", b"")], {0: ViewLabel(Laterality.RIGHT, View.CC)})
     assert report.verdicts[0].laterality is Laterality.LEFT
+
+
+def test_images_of_two_patients_are_never_one_exam(analyze, detector):
+    with pytest.raises(MixedPatients, match="pas de la même patiente"):
+        analyze.execute([("L1#12.dcm", b""), ("L2#13.dcm", b"")])
+    assert analyze.execute([("L1#12.dcm", b""), ("L2#12.dcm", b""), ("R1.dcm", b"")]).patient.number == "12"
+    assert analyze.execute([("L1.dcm", b"")]).patient is None
+
+
+def test_the_same_patient_by_name_when_there_is_no_number():
+    one, other = PatientDetails("MBUYI  Espérance"), PatientDetails("mbuyi espérance", birth_date="1971-03-02")
+    assert one.same_person(other) and not one.same_person(PatientDetails("Kabila Marie"))
+    assert PatientDetails(number="1").same_person(PatientDetails(name="X"))  # nothing to compare
+

@@ -14,6 +14,7 @@ from tala.api import container, queue
 from tala.api.container import UseCases
 from tala.breast.application.analyze import AnalyzeMammograms, RunDemoCase
 from tala.breast.infrastructure.demo_cases import FileSystemDemoCaseCatalog
+from tala.exams.models import Exam
 from tests.api.test_http import upload
 from tests.fakes import FakeCatalog, FakeDecoder, FakeDetector, policy
 
@@ -59,6 +60,7 @@ def test_same_answers_as_without_a_queue_and_nothing_stays_in_redis(client, redi
     queued = answers(client)
     assert [status for status, _ in queued] == [200, 422, 200, 422, 422, 200, 404]
     assert redis.keys() == []
+    assert Exam.objects.count() == 2  # kept, also when the worker analyses them; not the demo case
     settings_override(REDIS_URL=None)
     assert queued == answers(client)
 

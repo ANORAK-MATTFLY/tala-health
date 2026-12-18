@@ -6,12 +6,13 @@ from dataclasses import dataclass, replace
 
 import numpy as np
 
-from tala.breast.domain.errors import LabelsNeeded, NothingToAnalyse, TooManyImages, UnreadableImage
+from tala.breast.domain.errors import LabelsNeeded, MixedPatients, NothingToAnalyse, TooManyImages, UnreadableImage
 from tala.breast.domain.model import (
     AlertPolicy,
     BreastVerdict,
     DemoCase,
     Mammogram,
+    PatientDetails,
     ViewAssessment,
     ViewLabel,
 )
@@ -28,6 +29,7 @@ class AnalysisReport:
     policy: AlertPolicy
     model_name: str
     demo_case: DemoCase | None = None
+    patient: PatientDetails | None = None  # as the files say; None when none of them says
 
 
 class AnalyzeMammograms:
@@ -62,6 +64,7 @@ class AnalyzeMammograms:
                     mammogram = replace(mammogram, laterality=mammogram.laterality or label.laterality,
                                         view=mammogram.view or label.view)
             mammograms.append(mammogram)
+        patient = _one_patient(mammograms)  # before anything else is asked
         if unlabelled:  # asked before the slow part
             raise LabelsNeeded(unlabelled)
 
@@ -78,7 +81,19 @@ class AnalyzeMammograms:
             problems=problems,
             policy=self._policy,
             model_name=self._detector.model_name,
+            patient=patient,
         )
+
+
+def _one_patient(mammograms: list[Mammogram]) -> PatientDetails | None:
+    known = [m for m in mammograms if m.patient is not None and m.patient.known]
+    for m in known[1:]:
+        if not m.patient.same_person(known[0].patient):
+            first, other = known[0].patient, m.patient
+            raise MixedPatients(
+                f"Ces images ne sont pas de la même patiente : {known[0].name} ({first.number or first.name}) et "
+                f"{m.name} ({other.number or other.name}). Analysez chaque patiente séparément.")
+    return known[0].patient if known else None
 
 
 def _needs_label(mammogram: Mammogram) -> bool:

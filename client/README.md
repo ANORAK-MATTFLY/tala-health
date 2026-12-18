@@ -58,10 +58,20 @@ The accounts and the log (`server.log`, for support) are in:
 - Windows: `%LOCALAPPDATA%\TALA Health`
 - macOS: `~/Library/Containers/health.tala.talaHealth/Data/Library/Application Support/TALA Health`
 
-No image or result is ever saved there, except anonymised copies that a doctor chose to share with
-[TALA Central](../central/README.md), until they are sent. **Forgotten PIN:** an administrator gives a new one in the app. If no administrator
-can sign in, close the app and delete `tala.sqlite3` in that folder: all the accounts and the log are lost, and the app asks
-to create the first account again. `backups` holds copies made before updates.
+So is the **history of exams** (**Historique**, at the top of the app): each analysis, with the patient's name, number and birth
+date when the files give them or a doctor adds them. They are encrypted with the key in `tala.sqlite3.key`, next to the
+database. On Windows, Windows protects that key for the Windows account: copied to another computer or account, the history
+cannot be read. On macOS, the key is a file for its owner only, so FileVault must be on. **If a Windows password is reset by
+IT rather than changed by its owner, the key is lost**: the app says so, deletes nothing, and analyses still work, but the
+history cannot be read any more. No image is ever saved: they stay in the hospital's archive. Anonymised copies that a doctor
+chose to share with [TALA Central](../central/README.md) wait there until they are sent.
+
+Administrators delete one exam, or all before a date, in the history. They are also removed from the copies in `backups`, made
+before updates.
+
+**Forgotten PIN:** an administrator gives a new one in the app. If no administrator can sign in, close the app and delete
+`tala.sqlite3` in that folder: all the accounts, the log **and the history** are lost, and the app asks to create the first
+account again.
 
 ## Connecting to a hospital server
 

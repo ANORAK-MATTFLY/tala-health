@@ -101,8 +101,21 @@ class DemoCaseResult(DemoCaseOut):
     truth: Truth
 
 
+class PatientOut(TypedDict):
+    """Never sent to TALA Central."""
+
+    name: str
+    number: str
+    birth_date: str  # 2026-12-17, or ""
+    study_date: str
+    accession_number: str
+    study_uid: str
+
+
 class AnalysisOut(TypedDict):
     exam: NotRequired[str]  # its identifier, to give an opinion on it; not for a demo case
+    saved: NotRequired[bool]  # in this computer's history
+    patient: PatientOut | None  # as the files say
     results: list[ViewResult]
     breasts: list[BreastResult]
     problems: list[Problem]

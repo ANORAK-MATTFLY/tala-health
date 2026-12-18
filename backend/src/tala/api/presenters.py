@@ -113,4 +113,5 @@ def analysis(report: AnalysisReport) -> schemas.AnalysisOut:
         ),
         model=report.model_name,
         case=case,
+        patient=schemas.PatientOut(**vars(report.patient)) if report.patient else None,
     )

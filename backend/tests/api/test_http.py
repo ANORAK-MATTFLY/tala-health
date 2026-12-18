@@ -42,7 +42,8 @@ def test_analysis_returns_views_verdicts_and_evaluation(client):
     assert body["evaluation"]["threshold"] == 0.5
     assert body["results"][0]["overlay"].startswith("data:image/png;base64,")
     logged = Event.objects.latest("pk")  # never the names of the files, which may name the patient
-    assert (logged.action, logged.who, logged.about) == ("analysed", "HGR Kinshasa", "2 images")
+    assert (logged.action, logged.who) == ("analysed", "HGR Kinshasa")
+    assert logged.about == f"2 images, examen {body['exam'][:8].upper()}"
 
 
 def test_unreadable_upload_gives_a_422_with_reasons(client):

@@ -13,6 +13,7 @@ tala-health/
 │   │   │   ├── application/     Use cases: AnalyzeMammograms, RunDemoCase
 │   │   │   └── infrastructure/  Adapters: Mammo-CLIP detector, DICOM/PNG decoder, demo cases, model card
 │   │   ├── accounts/        Accounts, roles, login sessions and access log: a plain Django app; its rules are in service.py
+│   │   ├── exams/           The history of exams on a computer, with the patient's details encrypted (protection.py)
 │   │   ├── central/         The hospital's side of TALA Central: what waits to be sent, licences
 │   │   ├── updates/         New versions: signature, download in pieces, sharing with the hospital's computers
 │   │   ├── hospital_link/   From a computer to its hospital server: logins, and whether their versions agree
@@ -54,10 +55,10 @@ way. The server inside the app watches the app's process and stops with it, even
 
 ## Why "DDD-lite" (ports and adapters)
 
-Analysis is a stateless inference service: no patient records, no stored images or results, no transactions (what waits for TALA Central
-is the exception: see below). The
-database only holds accounts, their login sessions and the access log, which Django handles well as it is. So we keep the
-parts of Domain-Driven Design that pay off, and skip the ones that would only add ceremony:
+Analysis is a stateless inference service: images are never stored. Each result is then kept once in the history
+(`exams/`), as one row that is never changed, with the patient's details encrypted. With the accounts, their sessions, the
+access log and what waits for TALA Central, Django handles this well as it is. So we keep the parts of Domain-Driven Design
+that pay off, and skip the ones that would only add ceremony:
 
 | Kept | Why |
 |---|---|
@@ -68,7 +69,7 @@ parts of Domain-Driven Design that pay off, and skip the ones that would only ad
 
 | Skipped for now | Add when |
 |---|---|
-| Aggregates, repositories, unit of work | We store exams, patients or results |
+| Aggregates, repositories, unit of work | An exam is changed after it is written, or a patient has records of her own |
 | Domain events | Other parts of the system need to react to an analysis (reports, notifications, audit log) |
 
 ## Request flow
@@ -111,8 +112,11 @@ administrators answer 403 to the others.
 | `GET`, `POST /api/accounts` | Administrators: list the accounts; create one (`name`, `password`, `role`) |
 | `PATCH /api/accounts/{id}` | Administrators: change `password`, `role` or `active`. The last administrator cannot be closed or lose the role |
 | `GET /api/events` | Administrators: the last 500 lines of the access log. It never holds file names, which may name the patient |
-| `POST /api/breast/analyses` | Analyse 1–4 uploaded images (multipart `files`). Answers 422 with `labels_needed` (position, name, breast if known, preview) when an image does not say which breast and view it shows: send them again with `labels`, e.g. `{"0": {"side": "R", "view": "CC"}}` (by position in `files`) |
+| `POST /api/breast/analyses` | Analyse 1–4 uploaded images (multipart `files`) of one patient, and keep the result in the history (`exam`, `saved`, `patient`). Images naming two different patients are refused (422). Answers 422 with `labels_needed` (position, name, breast if known, preview) when an image does not say which breast and view it shows: send them again with `labels`, e.g. `{"0": {"side": "R", "view": "CC"}}` (by position in `files`) |
 | `GET /api/breast/demo-cases` | List the confirmed demo cases |
+| `GET /api/breast/exams` | The history, newest first, 50 at a time: `q` (words of the patient's name or number), `from` (the `next` of the page before) |
+| `GET`, `PATCH /api/breast/exams/{id}` | Open an exam as it was given; complete or correct `patient` (`name`, `number`, `birth_date`). Both are logged. The result never changes |
+| `DELETE /api/breast/exams/{id}`, `POST /api/breast/exams/deletion` | Administrators: delete one exam, or all analysed `before` a day, also from the copies made before updates. Logged |
 | `POST /api/breast/demo-cases/{id}/analyses` | Analyse one demo case; the response includes the biopsy result |
 | `GET /api/health` | Liveness. The hospital server adds `"server": "hospital"` |
 

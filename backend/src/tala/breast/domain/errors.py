@@ -32,5 +32,9 @@ class LabelsNeeded(BreastDomainError):
         self.images = images
 
 
+class MixedPatients(BreastDomainError):
+    """The images of one exam are of two different women: their results would be mixed up."""
+
+
 class UnknownDemoCase(BreastDomainError):
     pass

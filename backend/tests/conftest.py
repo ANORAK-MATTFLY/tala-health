@@ -39,3 +39,14 @@ def settings_override():
     yield apply
     for override in reversed(active):
         override.disable()
+
+
+@pytest.fixture(autouse=True)
+def _exam_key(tmp_path, settings_override):
+    """Each test has its own key for the history, never the one of a real database."""
+    from tala.exams import protection
+
+    settings_override(EXAMS_KEY=tmp_path / "test.sqlite3.key")
+    protection._boxes.clear()
+    yield
+    protection._boxes.clear()

@@ -26,6 +26,30 @@ class SourceFormat(StrEnum):
 
 
 @dataclass(frozen=True)
+class PatientDetails:
+    """Who an exam is about, as the file says. Dates are written 2026-12-17; "" when unknown."""
+
+    name: str = ""
+    number: str = ""  # the hospital's number for the patient
+    birth_date: str = ""
+    study_date: str = ""
+    accession_number: str = ""
+    study_uid: str = ""
+
+    @property
+    def known(self) -> bool:
+        return bool(self.name or self.number)
+
+    def same_person(self, other: PatientDetails) -> bool:
+        """By number when both have one, otherwise by name. Unknown on either side: nothing contradicts it."""
+        if self.number and other.number:
+            return self.number == other.number
+        if self.name and other.name:
+            return " ".join(self.name.casefold().split()) == " ".join(other.name.casefold().split())
+        return True
+
+
+@dataclass(frozen=True)
 class Mammogram:
     """One view, already prepared for analysis: the breast cropped and resized to the detector's input size."""
 
@@ -35,6 +59,7 @@ class Mammogram:
     laterality: Laterality | None = None
     view: View | None = None
     warnings: tuple[str, ...] = ()
+    patient: PatientDetails | None = None  # DICOM files only
 
     def __post_init__(self) -> None:
         if self.pixels.ndim != 2:

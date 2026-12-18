@@ -47,9 +47,11 @@ With steps 1 to 3 only, nothing. With step 4, everything since the update:
 - accounts created, closed or changed, and new PINs: the old ones work again. **Close again any account closed since**;
 - the lines of the access log;
 - figures, opinions and images not yet sent to TALA Central;
-- the connection to TALA Central, if it was made since: it needs a new code.
+- the connection to TALA Central, if it was made since: it needs a new code;
+- the exams analysed since, in the history of each computer.
 
-Images and results are not concerned: they are never stored.
+Images are not concerned: they are never stored. Version 1.2.0 and older ignore the history: it is there again after the next
+update.
 
 ## For developers
 

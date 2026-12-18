@@ -4,6 +4,8 @@ library;
 import 'dart:convert';
 import 'dart:typed_data';
 
+import '../../../core/wording.dart';
+
 double _d(Object? v) => (v as num?)?.toDouble() ?? 0;
 double? _dn(Object? v) => (v as num?)?.toDouble();
 
@@ -208,6 +210,33 @@ class FileProblem {
   final String name, problem;
 }
 
+/// Who an exam is about, as the files say or a doctor typed it. Never sent to TALA Central.
+class PatientDetails {
+  const PatientDetails({this.name = '', this.number = '', this.birthDate = ''});
+
+  factory PatientDetails.fromJson(Map<String, dynamic>? j) => PatientDetails(
+        name: j?['name'] as String? ?? '',
+        number: j?['number'] as String? ?? '',
+        birthDate: j?['birth_date'] as String? ?? '',
+      );
+
+  final String name, number;
+
+  /// 1971-03-02, or empty.
+  final String birthDate;
+
+  bool get known => name.isNotEmpty || number.isNotEmpty;
+
+  Map<String, String> toJson() => {'name': name, 'number': number, 'birth_date': birthDate};
+
+  /// "Espérance Mbuyi · n° 12 · née le 02/03/1971".
+  String get label => [
+        if (name.isNotEmpty) name,
+        if (number.isNotEmpty) 'n° $number',
+        if (birthDate.isNotEmpty) 'née le ${frenchDate(birthDate)}',
+      ].join(' · ');
+}
+
 class Analysis {
   Analysis({
     required this.views,
@@ -217,6 +246,8 @@ class Analysis {
     required this.model,
     this.demoCase,
     this.exam,
+    this.patient = const PatientDetails(),
+    this.saved = false,
   });
 
   factory Analysis.fromJson(Map<String, dynamic> j) => Analysis(
@@ -227,6 +258,8 @@ class Analysis {
         model: j['model'] as String? ?? '',
         demoCase: j['case'] == null ? null : DemoCase.fromJson(j['case'] as Map<String, dynamic>),
         exam: j['exam'] as String?,
+        patient: PatientDetails.fromJson(j['patient'] as Map<String, dynamic>?),
+        saved: j['saved'] as bool? ?? false,
       );
 
   final List<ViewResult> views;
@@ -238,6 +271,12 @@ class Analysis {
 
   /// Its identifier, to give an opinion on it; null for a demo case.
   final String? exam;
+
+  /// As the files say; a doctor may complete it in the history.
+  final PatientDetails patient;
+
+  /// Kept in this computer's history.
+  final bool saved;
 
   /// What a complete exam still needs: both views of both breasts.
   List<ViewLabel> get missingViews {

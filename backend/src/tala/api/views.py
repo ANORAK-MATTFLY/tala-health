@@ -1,6 +1,7 @@
 """HTTP endpoints. They only translate: the work is done by the use cases."""
 from __future__ import annotations
 
+import logging
 import time
 from collections.abc import Callable
 
@@ -20,8 +21,12 @@ from tala.api.authentication import IsAdministrator, LoginThrottle
 from tala.api.uploads import read_labels, read_uploads, refuse_too_large
 from tala.breast.domain.errors import NothingToAnalyse
 from tala.central import service as central
+from tala.exams import service as exams
+from tala.exams.protection import HistoryUnavailable
 from tala.hospital_link import service as hospital_link
 from tala.shared.config import Settings
+
+log = logging.getLogger("tala")
 
 
 class Health(APIView):
@@ -188,11 +193,23 @@ class Analyses(APIView):
         else:
             status, body = 200, presenters.analysis(container.use_cases().analyze.execute(uploads, labels))
         if status == 200:
+            exam = central.new_exam()  # the same reference in the history, at TALA Central and in the opinion
             images = "1 image" if len(uploads) == 1 else f"{len(uploads)} images"
-            service.record(Event.Action.ANALYSED, request.user.name, images, _computer(request))
-            # Named here so that the doctor's opinion can refer to it.
-            body["exam"] = central.add_exam(body, len(uploads), time.monotonic() - started)
+            service.record(Event.Action.ANALYSED, request.user.name, f"{images}, examen {exams.reference(exam)}",
+                           _computer(request))
+            body["saved"] = _keep(exam, body, request)
+            body["exam"] = central.add_exam(body, len(uploads), time.monotonic() - started, exam)
         return Response(body, status=status)
+
+
+def _keep(exam: str, analysis: dict, request: Request) -> bool:
+    """In the history. When it cannot be (its key is lost), the result is still given: the doctor needs it."""
+    try:
+        exams.save(exam, analysis, request.user.name, _computer(request))
+    except HistoryUnavailable as exc:
+        log.error("Exam not kept: %s", exc)
+        return False
+    return True
 
 
 class DemoCases(APIView):

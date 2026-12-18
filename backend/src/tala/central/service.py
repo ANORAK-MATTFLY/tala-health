@@ -129,9 +129,15 @@ def _connected_somewhere() -> bool:
     return bool(settings.HOSPITAL_SERVER) or Link.get().connected
 
 
-def add_exam(analysis: dict, images: int, seconds: float) -> str:
-    """The figures of an analysis, as answered to the app; its identifier, also when nothing will be sent."""
-    exam = uuid.uuid4().hex
+def new_exam() -> str:
+    """The identifier of an exam: the same in the history, at TALA Central and in the doctor's opinion."""
+    return uuid.uuid4().hex
+
+
+def add_exam(analysis: dict, images: int, seconds: float, exam: str | None = None) -> str:
+    """The figures of an analysis, as answered to the app; its identifier, also when nothing will be sent. Never the
+    patient: only the fields named here go."""
+    exam = exam or new_exam()
     if _connected_somewhere():
         Outgoing.put(f"exam:{exam}", Outgoing.Kind.EXAM, {
             "exam": exam, "day": date.today().isoformat(), "model": analysis["model"],

@@ -14,7 +14,7 @@ import pydicom
 from PIL import Image, ImageOps, UnidentifiedImageError
 
 from tala.breast.domain.errors import UnreadableImage
-from tala.breast.domain.model import Laterality, Mammogram, SourceFormat, View
+from tala.breast.domain.model import Laterality, Mammogram, PatientDetails, SourceFormat, View
 from tala.breast.infrastructure import compressed
 
 INPUT_SIZE = (912, 1520)  # PIL (width, height)
@@ -64,6 +64,25 @@ def _view(header: pydicom.Dataset) -> View | None:
     return VIEW_CODES.get(str(codes[0].get("CodeValue", "")).strip()) if len(codes) else None
 
 
+def _text(header: pydicom.Dataset, tag: str) -> str:
+    value = header.get(tag)
+    return " ".join(str(value).replace("^", " ").split())[:200] if value is not None else ""
+
+
+def _date(header: pydicom.Dataset, tag: str) -> str:
+    """20100718 -> 2010-07-18; "" when it is not a date."""
+    value = _text(header, tag)
+    return f"{value[:4]}-{value[4:6]}-{value[6:8]}" if len(value) == 8 and value.isdigit() else ""
+
+
+def _patient(header: pydicom.Dataset) -> PatientDetails | None:
+    found = PatientDetails(name=_text(header, "PatientName"), number=_text(header, "PatientID"),
+                           birth_date=_date(header, "PatientBirthDate"), study_date=_date(header, "StudyDate"),
+                           accession_number=_text(header, "AccessionNumber"),
+                           study_uid=_text(header, "StudyInstanceUID"))
+    return found if found.known else None
+
+
 class MammoFmDecoder:
     def decode(self, name: str, data: bytes) -> Mammogram:
         if _is_dicom(name, data):
@@ -99,6 +118,7 @@ class MammoFmDecoder:
             laterality=Laterality(side) if side in ("L", "R") else None,
             view=_view(header),
             warnings=warnings,
+            patient=_patient(header),
         )
 
     def _decode_picture(self, name: str, data: bytes) -> Mammogram:
