@@ -36,6 +36,10 @@ void main() {
         final ok = (jsonDecode(req.body) as Map)['password'] == '4826';
         return ok ? json(loginJson) : refused('Nom ou code PIN incorrect.');
       }
+      if (req.url.path == '/api/auth/register') {
+        final name = (jsonDecode(req.body) as Map)['name'];
+        return name == 'Dr Kabila' ? json({'detail': {'message': "Votre hôpital n'a pas de licence."}}, 400) : json(loginJson);
+      }
       if (expired || req.headers['Authorization'] != 'Bearer jeton') {
         return refused('Votre session a expiré. Reconnectez-vous.');
       }
@@ -67,6 +71,34 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Indiquez votre nom et les 4 chiffres de votre code PIN.'), findsOneWidget);
     expect(requests, isEmpty);
+  });
+
+  testWidgets('anyone can create their own account from the login screen', (tester) async {
+    await pumpLogin(tester);
+    await tester.tap(find.text('Créer un compte'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('licence TALA Health en cours'), findsOneWidget);
+
+    Future<void> create(String name) async {
+      await tester.enterText(find.widgetWithText(TextField, 'Votre nom'), name);
+      await tester.enterText(find.widgetWithText(TextField, 'Choisissez un code PIN (4 chiffres)'), '4826');
+      await tester.enterText(find.widgetWithText(TextField, 'Le même code PIN, encore une fois'), '4826');
+      await tester.tap(find.text('Créer le compte'));
+      await tester.pumpAndSettle();
+    }
+
+    await create('Dr Kabila');
+    expect(find.text("Votre hôpital n'a pas de licence."), findsOneWidget); // the server's reason, as it says it
+    await tester.tap(find.text("J'ai déjà un compte"));
+    await tester.pumpAndSettle();
+    expect(find.text('Se connecter'), findsOneWidget);
+
+    await tester.tap(find.text('Créer un compte'));
+    await tester.pumpAndSettle();
+    await create(' Dr Mbuyi ');
+    final registered = requests.where((r) => r.url.path == '/api/auth/register').map((r) => jsonDecode(r.body));
+    expect(registered.last, {'name': 'Dr Mbuyi', 'password': '4826'});
+    expect(find.text('Dr Mbuyi'), findsOneWidget); // signed in
   });
 
   testWidgets('a wrong PIN is refused, the right one leads to an analysis', (tester) async {

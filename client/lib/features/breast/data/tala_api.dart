@@ -74,9 +74,9 @@ class TalaApi {
   /// Signs in. The name comes back as registered: capitals and accents may differ from [name].
   Future<Account> login(String name, String pin) => _enter('/api/auth/login', name, pin);
 
-  /// Creates this computer's first account, an administrator, and signs in. Only for the server inside the app, before it
-  /// has an account.
-  Future<Account> createFirstAccount(String name, String pin) => _enter('/api/auth/setup', name, pin);
+  /// Creates one's own account and signs in. The first account is an administrator; the next ones are doctors, only if
+  /// the hospital has a licence. The server says why when it refuses.
+  Future<Account> register(String name, String pin) => _enter('/api/auth/register', name, pin);
 
   Future<Account> _enter(String path, String name, String pin) async {
     _token = null;

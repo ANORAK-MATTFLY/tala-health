@@ -89,6 +89,16 @@ def load_licence(text: str) -> None:
     link.save()
 
 
+def licensed() -> bool:
+    """A licence that has not expired: without one, nobody may create their own account."""
+    link = Link.get()
+    try:
+        return bool(link.licence) and licence.read(link.licence, link.licence_public_key).state(
+            timezone.localdate()) != "expired"
+    except licence.NotALicence:
+        return False
+
+
 def state() -> dict:
     link = Link.get()
     shown = None

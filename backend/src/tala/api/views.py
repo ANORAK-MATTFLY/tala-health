@@ -15,7 +15,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from tala.accounts import service
-from tala.accounts.models import Account, Event, Role, Session
+from tala.accounts.models import Account, Event, Session
 from tala.api import container, presenters
 from tala.api.authentication import IsAdministrator, LoginThrottle
 from tala.api.uploads import read_labels, read_uploads, refuse_too_large
@@ -63,9 +63,9 @@ class Login(APIView):
         return Response(presenters.login(account, Session.open(account)))
 
 
-class Setup(APIView):
-    """The desktop app's first start: create this computer's first account, an administrator, and sign in. Only when the
-    server runs inside the app, without a hospital server, and only while there is no account."""
+class Register(APIView):
+    """Anyone creates their own account and signs in (accounts.service.register). Inside the installed app, on the
+    hospital server, or passed on to it by a computer connected to one: never on a shared development server."""
 
     authentication_classes = []
     permission_classes = []
@@ -73,12 +73,14 @@ class Setup(APIView):
     parser_classes = [JSONParser]  # a web page open in a browser cannot send JSON here without being allowed to
 
     def post(self, request: Request) -> Response:
-        if not settings.STANDALONE or settings.HOSPITAL_SERVER or Account.objects.exists():
+        if not (settings.STANDALONE or settings.IS_HOSPITAL_SERVER):
             raise NotFound
         credentials = Credentials(data=request.data)
         credentials.is_valid(raise_exception=True)
-        name = credentials.validated_data["name"]
-        account = service.create(name, credentials.validated_data["password"], Role.ADMINISTRATOR, by=name)
+        name, pin = credentials.validated_data["name"], credentials.validated_data["password"]
+        if settings.HOSPITAL_SERVER:
+            return Response(presenters.login(*hospital_link.register(name, pin)))
+        account = service.register(name, pin, central.licensed, _computer(request))
         return Response(presenters.login(account, Session.open(account)))
 
 

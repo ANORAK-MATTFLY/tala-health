@@ -25,8 +25,8 @@ class Session extends ChangeNotifier {
   /// Throws TalaApiException, with a message for the user.
   Future<void> signIn(String name, String pin) => _enter((api) => api.login(name, pin));
 
-  /// Creates this computer's first account (see TalaApi.createFirstAccount) and signs in.
-  Future<void> createFirstAccount(String name, String pin) => _enter((api) => api.createFirstAccount(name, pin));
+  /// Creates one's own account (see TalaApi.register) and signs in.
+  Future<void> register(String name, String pin) => _enter((api) => api.register(name, pin));
 
   Future<void> _enter(Future<Account> Function(TalaApi api) login) async {
     final api = _api;

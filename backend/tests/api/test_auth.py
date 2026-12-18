@@ -11,6 +11,8 @@ from django.utils import timezone
 from tala.accounts import service
 from tala.accounts.management.commands import create_account
 from tala.accounts.models import Account, Event, Role, Session
+from tala.central.models import Link
+from tests.api.test_central import PUBLIC_KEY, licence
 
 PASSWORD = "4826"
 
@@ -125,35 +127,65 @@ def test_create_account_command(client, db, monkeypatch):
     assert Account.objects.get(name="Dr Kabila").role == Role.DOCTOR
 
 
-def setup(client, name="Dr Espérance Mbuyi", password=PASSWORD):
-    return client.post("/api/auth/setup", {"name": name, "password": password}, "application/json")
+def register(client, name="Dr Espérance Mbuyi", password=PASSWORD):
+    return client.post("/api/auth/register", {"name": name, "password": password}, "application/json")
 
 
-def test_the_installed_app_creates_its_first_account_once(client, db, settings_override):
+def give_licence(days=365):
+    Link.objects.create(pk=1, licence=licence(days), licence_public_key=PUBLIC_KEY)
+
+
+def test_the_first_account_is_an_administrator_even_without_a_licence(client, db, settings_override):
     cache.clear()
     settings_override(STANDALONE=True)
     for name, pin in (("", PASSWORD), ("!?", PASSWORD), ("Goma", "482"), ("Goma", "48a6")):
-        assert setup(client, name, pin).status_code == 400
-    res = setup(client)
+        assert register(client, name, pin).status_code == 400
+    res = register(client, " Dr Espérance  Mbuyi ")
     assert res.json()["account"] == {"name": "Dr Espérance Mbuyi", "role": "administrator"}
     assert logout_status(client, res.json()["token"]) == 204
     assert login(client).status_code == 200
-    assert setup(client, "Autre").status_code == 404
+    event = Event.objects.get(action=Event.Action.CREATED)
+    assert (event.who, event.about) == ("Dr Espérance Mbuyi", "Dr Espérance Mbuyi, Administrateur")
+
+
+def test_without_a_licence_only_the_first_account_can_be_created_this_way(client, db, settings_override):
+    cache.clear()
+    settings_override(STANDALONE=True)
+    assert register(client).status_code == 200
+    for days in (None, -1):  # no licence, then an expired one
+        if days is not None:
+            give_licence(days)
+        res = register(client, "Dr Kabila")
+        assert res.status_code == 400
+        assert "pas de licence" in res.json()["detail"]["message"]
     assert Account.objects.count() == 1
 
 
-def test_a_web_page_cannot_create_the_account(client, db, settings_override):
+def test_with_a_licence_anyone_creates_a_doctors_account(client, db, settings_override):
+    cache.clear()
+    settings_override(STANDALONE=True)
+    give_licence(days=5)  # ending soon still counts
+    assert register(client).json()["account"]["role"] == "administrator"
+    res = register(client, "Dr Kabila", "1357")
+    assert res.status_code == 200
+    assert res.json()["account"] == {"name": "Dr Kabila", "role": "doctor"}
+    assert logout_status(client, res.json()["token"]) == 204
+    assert register(client, "DR KABILA").status_code == 400  # the name is taken
+    assert login(client, "Dr Kabila", "1357").status_code == 200
+
+
+def test_a_web_page_cannot_create_an_account(client, db, settings_override):
     """A page may post a form to 127.0.0.1 without asking, but not JSON."""
     cache.clear()
     settings_override(STANDALONE=True)
-    res = client.post("/api/auth/setup", {"name": "Goma", "password": PASSWORD})  # multipart
+    res = client.post("/api/auth/register", {"name": "Goma", "password": PASSWORD})  # multipart
     assert res.status_code == 415
     assert not Account.objects.exists()
 
 
-def test_a_shared_server_never_lets_the_app_create_an_account(client, db):
+def test_a_shared_server_never_lets_anyone_create_an_account(client, db):
     cache.clear()
-    assert setup(client).status_code == 404
+    assert register(client).status_code == 404
     assert not Account.objects.exists()
 
 

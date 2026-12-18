@@ -77,6 +77,11 @@ const notATalaServer = "Ce serveur n'a pas répondu comme un serveur TALA.";
 const pinAgain = 'Le même code PIN, encore une fois';
 const pinsDiffer = 'Les deux codes PIN sont différents.';
 
+/// Creating one's own account (backend: accounts.service.register).
+const firstAccount = 'Bienvenue. Créez votre compte. Vous serez administrateur : vous pourrez ensuite ajouter vos collègues.';
+const newAccount = "Créez votre compte de médecin. C'est possible quand votre hôpital a une licence TALA Health en cours. "
+    'Le tout premier compte est celui d\'un administrateur.';
+
 /// After a rate of the study: "85 % des seins...".
 const similarBreasts = 'des seins ayant un résultat semblable avaient un cancer';
 const similarViews = 'des vues ayant un résultat semblable montraient un sein atteint de cancer';

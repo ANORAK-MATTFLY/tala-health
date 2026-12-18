@@ -84,6 +84,26 @@ def sign_in(name: str, pin: str) -> tuple[Account, str, str]:
     raise HospitalServerProblem("Le serveur de l'hôpital a rencontré une erreur. Réessayez.")
 
 
+def register(name: str, pin: str) -> tuple[Account, str]:
+    """The hospital server creates the account, as it holds them all, then signs in there and here."""
+    try:
+        status, body = connection.ask("POST", "/api/auth/register", {"name": name, "password": pin})
+    except UNREACHABLE as exc:
+        log.warning("The hospital server does not answer: %r", exc)
+        raise HospitalServerProblem("Le serveur de l'hôpital ne répond pas : impossible de créer un compte "
+                                    "maintenant. Réessayez plus tard.") from exc
+    if status == 404:  # a server older than this computer
+        raise HospitalServerProblem("Le serveur de l'hôpital ne permet pas encore de créer son propre compte. "
+                                    "Demandez à un administrateur de le mettre à jour, ou de créer votre compte.")
+    if status != 200:
+        raise service.Refused(_message(body)) if status < 500 else HospitalServerProblem(
+            "Le serveur de l'hôpital a rencontré une erreur. Réessayez.")
+    account = _remember(body["account"], pin)
+    token = Session.open(account)
+    logins.keep(Session.find(token).pk, body["token"])
+    return account, token
+
+
 def _sign_in_without_it(name: str, pin: str, why: HospitalServerProblem) -> tuple[Account, str]:
     if _account_here(name) is None:
         raise why
