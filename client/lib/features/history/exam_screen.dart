@@ -8,6 +8,7 @@ import '../breast/domain/models.dart';
 import '../breast/presentation/widgets/notices.dart';
 import '../breast/presentation/widgets/results.dart';
 import 'history.dart';
+import 'outcome_card.dart';
 import 'patient_dialog.dart';
 
 /// A past exam, as it was given. Pops true when something changed (patient, or deleted).
@@ -116,6 +117,7 @@ class _ExamScreenState extends State<ExamScreen> {
                     ),
                   ),
                   gap,
+                  if (exam.summary.study.isNotEmpty) ...[OutcomeCard(api: _api, exam: exam.summary, onSaved: () => _changed = true), gap],
                   if (exam.problems.isNotEmpty) ...[
                     ErrorNotice(message: "Certains fichiers n'ont pas pu être lus :", files: exam.problems),
                     gap,

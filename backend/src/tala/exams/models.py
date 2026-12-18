@@ -26,6 +26,12 @@ class Exam(models.Model):
     sealed_patient = models.BinaryField()
     # On a computer connected to a hospital server: the server has it as it is here.
     on_server = models.BooleanField(default=False)
+    # The study of TALA Central it is part of (#36), from its date; "" for none. Its confirmed outcome, which names
+    # nobody: {"breasts": {"L": "cancer"}} or {"excluded": "why"}; {} while it is missing.
+    study = models.CharField(max_length=40, blank=True, db_index=True)
+    outcome = models.JSONField(default=dict)
+    outcome_by = models.CharField(max_length=200, blank=True)
+    outcome_at = models.DateTimeField(null=True)
 
     class Meta:
         ordering = ["-at", "-id"]

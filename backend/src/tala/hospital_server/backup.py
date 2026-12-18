@@ -31,8 +31,11 @@ STATE_FILE = "backup.json"
 EXAMS_KEY = "exams.key"  # of the history, protected for this computer
 FORGOTTEN_FILE = "deleted-exams.txt"  # references of the exams deleted for good; a restore never replaces it
 EXAMS = "exams.jsonl"  # the history, in a backup
+# Every column of exams_exam (tala.exams.models): a new one goes here too, with its value for older backups.
 COLUMNS = ("id", "at", "analysed_by", "computer", "model", "model_version", "threshold", "app_version", "summary",
-           "sealed_result", "sealed_patient", "on_server")
+           "sealed_result", "sealed_patient", "on_server", "study", "outcome", "outcome_by", "outcome_at")
+SINCE = {"study": "", "outcome": {}, "outcome_by": "", "outcome_at": None}  # missing from backups of v1.3.0 and older
+JSON_COLUMNS = ("summary", "outcome")
 SUFFIX = ".talabackup"
 EVERY = timedelta(days=1)
 KEPT = 30
@@ -192,11 +195,17 @@ def _exams(folder: Path, port: int) -> bytes:
     with database.connect(folder, port) as connection:
         if connection.execute("SELECT to_regclass('exams_exam')").fetchone()[0] is None:
             return b""
-        rows = connection.execute(f"SELECT {', '.join(COLUMNS)} FROM exams_exam").fetchall()
+        # Only those it has: before an update converts it, the database is the older version's.
+        present = {name for (name,) in connection.execute(
+            "SELECT column_name FROM information_schema.columns WHERE table_name = 'exams_exam'")}
+        columns = [c for c in COLUMNS if c in present]
+        rows = connection.execute(f"SELECT {', '.join(columns)} FROM exams_exam").fetchall()
     lines = []
     for row in rows:
-        values = dict(zip(COLUMNS, row, strict=True))
-        values["at"] = values["at"].isoformat()
+        values = dict(zip(columns, row, strict=True))
+        for name in ("at", "outcome_at"):
+            if values.get(name):
+                values[name] = values[name].isoformat()
         for name in ("sealed_result", "sealed_patient"):
             values[name] = base64.b64encode(bytes(values[name])).decode()
         lines.append(json.dumps(values))
@@ -209,15 +218,20 @@ def _put_back(folder: Path, port: int, restored: str, history: bytes) -> None:
     with database.connect(folder, port, restored) as connection:
         if connection.execute("SELECT to_regclass('exams_exam')").fetchone()[0] is None:
             return
+        # Those of the restored database, an older version's when the backup is older: the server then converts it.
+        present = {name for (name,) in connection.execute(
+            "SELECT column_name FROM information_schema.columns WHERE table_name = 'exams_exam'")}
+        columns = [c for c in COLUMNS if c in present]
         for line in filter(None, history.decode().split("\n")):
-            values = json.loads(line)
+            values = {**SINCE, **json.loads(line)}
             if values["id"] in forgotten:
                 continue
             for name in ("sealed_result", "sealed_patient"):
                 values[name] = base64.b64decode(values[name])
-            values["summary"] = json.dumps(values["summary"])
-            connection.execute(f"INSERT INTO exams_exam ({', '.join(COLUMNS)}) VALUES "
-                               f"({', '.join(['%s'] * len(COLUMNS))})", [values[c] for c in COLUMNS])
+            for name in JSON_COLUMNS:
+                values[name] = json.dumps(values[name])
+            connection.execute(f"INSERT INTO exams_exam ({', '.join(columns)}) VALUES "
+                               f"({', '.join(['%s'] * len(columns))})", [values[c] for c in columns])
         connection.execute("INSERT INTO exams_forgotten (exam, at) SELECT unnest(%s::text[]), now() "
                            "ON CONFLICT (exam) DO NOTHING", [sorted(forgotten)])
         # Computers follow deletions by number: a restored list must go on after the numbers they have seen.

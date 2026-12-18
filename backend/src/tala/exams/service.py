@@ -18,12 +18,16 @@ from django.utils import timezone
 
 from tala.accounts import service as accounts
 from tala.accounts.models import Event
+from tala.central import service as central
 from tala.exams import protection
 from tala.exams.models import Exam, Forgotten
 from tala.exams.protection import Box
 from tala.shared.config import version
 
 PAGE = 50
+# What a breast turned out to be, as the protocol of the study defines it.
+OUTCOMES = {"cancer": "Cancer, confirmé par biopsie", "benign": "Pas de cancer, confirmé par biopsie",
+            "no_cancer_followup": "Pas de cancer au suivi"}
 SENT_AT_ONCE = 20
 # Called with the references of the exams deleted, once they are: the hospital server also rewrites its backups.
 after_deletion: list[Callable[[list[str]], None]] = []
@@ -67,7 +71,8 @@ def save(exam_id: str, analysis: dict, by: str, computer: str = "") -> None:
         "evaluation": analysis["evaluation"],
     }
     Exam.objects.create(
-        id=exam_id, analysed_by=by[:200], computer=_computer(computer), model=analysis["model"][:200],
+        id=exam_id, study=central.study_of(timezone.localdate()),
+        analysed_by=by[:200], computer=_computer(computer), model=analysis["model"][:200],
         model_version=settings.MODEL_VERSION, threshold=analysis["evaluation"]["threshold"], app_version=version(),
         summary=[{"side": b["side"], "outcome": b["outcome"]} for b in analysis["breasts"]],
         sealed_result=box.seal(result), sealed_patient=box.seal(_patient(analysis.get("patient"))),
@@ -80,7 +85,7 @@ def _computer(address: str) -> str:
 
 def _listed(exam: Exam, patient: dict) -> dict:
     return {"id": exam.id, "reference": reference(exam.id), "at": exam.at.isoformat(), "analysed_by": exam.analysed_by,
-            "patient": patient, "breasts": exam.summary}
+            "patient": patient, "breasts": exam.summary, "study": exam.study, "outcome": exam.outcome}
 
 
 def _plain(text: str) -> str:
@@ -88,12 +93,15 @@ def _plain(text: str) -> str:
     return "".join(c for c in unicodedata.normalize("NFD", text.casefold()) if not unicodedata.combining(c))
 
 
-def search(text: str = "", start: int = 0, waiting_only: bool = False) -> Found:
+def search(text: str = "", start: int = 0, waiting_only: bool = False, outcome_missing: bool = False) -> Found:
     """Newest first. Every patient is decrypted to compare: nothing about her is kept in clear for an index.
-    `waiting_only`: those that the hospital server does not have yet."""
+    `waiting_only`: those that the hospital server does not have yet. `outcome_missing`: those of the current study."""
     box, words = _box(), _plain(text).split()
     found, position = [], start
     chosen = Exam.objects.filter(on_server=False) if waiting_only else Exam.objects.all()
+    if outcome_missing:
+        study = central.current_study()
+        chosen = chosen.filter(study=study["id"] if study else "-", outcome={})
     exams = list(chosen.only("id", "at", "analysed_by", "summary", "sealed_patient")[start:])
     for position, exam in enumerate(exams, start):
         patient = box.open(exam.sealed_patient)
@@ -219,8 +227,10 @@ def received(items: list[dict], computer: str) -> None:
         patient = _patient(item["patient"])
         exam = Exam.objects.filter(pk=item["id"]).first()
         if exam is None:
+            day = datetime.fromisoformat(item["at"]).astimezone(timezone.get_current_timezone()).date()
             Exam.objects.create(
-                id=item["id"], at=item["at"], analysed_by=item["analysed_by"][:200], computer=_computer(computer),
+                id=item["id"], at=item["at"], study=central.study_of(day), analysed_by=item["analysed_by"][:200],
+                computer=_computer(computer),
                 model=item["model"][:200], model_version=item["model_version"][:20], threshold=item["threshold"],
                 app_version=item["app_version"][:20], summary=item["summary"], sealed_result=box.seal(item["result"]),
                 sealed_patient=box.seal(patient), on_server=True)
@@ -247,4 +257,44 @@ def follow(deleted: list[dict]) -> None:
     delete_here([d["exam"] for d in deleted])
     for d in deleted:
         Forgotten.objects.update_or_create(exam=d["exam"], defaults={"server_id": d["id"]})
+
+
+# --- A study of TALA Central (#36)
+
+class OutcomeRefused(Exception):
+    """With a message in French."""
+
+
+def study_summary() -> dict | None:
+    """The current study, and where the hospital is with it."""
+    study = central.current_study()
+    if study is None:
+        return None
+    exams = Exam.objects.filter(study=study["id"])
+    return {**study, "exams": exams.count(), "missing": exams.filter(outcome={}).count(),
+            "excluded": exams.filter(outcome__has_key="excluded").count()}
+
+
+def set_outcome(exam_id: str, given: dict, by: str, computer: str = "") -> dict:
+    """The confirmed outcome of each breast, or why the exam is left out. It may be corrected while the study is
+    open."""
+    exam = _get(exam_id)
+    study = central.current_study()
+    if not exam.study or study is None or exam.study != study["id"]:
+        raise OutcomeRefused("Cet examen ne fait pas partie d'une étude en cours.")
+    reason = str(given.get("excluded") or "").strip()[:300]
+    if reason:
+        outcome: dict = {"excluded": reason}
+    else:
+        breasts = {side: code for side, code in (given.get("breasts") or {}).items()}
+        sides = {b["side"] for b in exam.summary if b["side"]}
+        if not sides:
+            raise OutcomeRefused("On ne sait pas quel sein montrent ces images : laissez cet examen hors de l'étude.")
+        if set(breasts) != sides or not set(breasts.values()) <= set(OUTCOMES):
+            raise OutcomeRefused("Indiquez le résultat confirmé de chaque sein analysé.")
+        outcome = {"breasts": breasts}
+    Exam.objects.filter(pk=exam.pk).update(outcome=outcome, outcome_by=by[:200], outcome_at=timezone.now())
+    accounts.record(Event.Action.OUTCOME_RECORDED, by, f"Examen {reference(exam_id)}", computer)
+    central.add_outcome(exam_id, exam.study, outcome)
+    return outcome
 

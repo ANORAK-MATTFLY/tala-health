@@ -14,6 +14,7 @@ const training = await import("../src/lib/training.ts");
 const analytics = await import("../src/lib/analytics.ts");
 const { announceRelease } = await import("../src/lib/releases.ts");
 const attention = await import("../src/lib/attention.ts");
+const studies = await import("../src/lib/studies.ts");
 const { isPlainPng } = await import("../src/lib/png.ts");
 
 before(() => db.database());
@@ -227,6 +228,45 @@ test("each computer is known, also behind a hospital server, and a slow or outda
   assert.ok(said.includes(`Poste ${"0".repeat(8)} lent : 140 s par analyse`), said.join(" | "));
   assert.ok(said.includes(`Poste ${"0".repeat(8)} en version 1.1.0 au lieu de 1.2.0`), said.join(" | "));
   assert.ok(!said.some((t) => t.includes("9.9.9")), "a model's version is not the app's");
+});
+
+test("a study counts every exam of its dates, with its outcome, and its figures have margins", async () => {
+  const { id, by, caller } = await connected();
+  const fields = { name: "Pilote", start: "2026-01-01", end: "2026-12-31", protocol: "Biopsie, ou suivi de 12 mois (Dr Lukusa)", target: 300, followUpMonths: 12 };
+  await assert.rejects(studies.openStudy(id, { ...fields, end: "2025-01-01" }, by), refused(/date/));
+  await assert.rejects(studies.openStudy(id, { ...fields, protocol: " " }, by), refused(/protocole/));
+  const study = await studies.openStudy(id, fields, by);
+  await assert.rejects(studies.openStudy(id, fields, by), refused(/déjà/));
+  assert.deepEqual((await intake.sync(await caller(), sync([]))).study,
+    { id: study, name: "Pilote", start: "2026-01-01", end: "2026-12-31", follow_up_months: 12 });
+
+  const day = (n: number, d: string, more: object = {}) => exam(n, { day: d, ...more });
+  const result = (n: number, outcome: object) => ({ kind: "outcome", exam: exam(n).exam, study, ...outcome });
+  await intake.sync(await caller(), sync([
+    day(1, "2026-02-01"), day(2, "2026-02-02"), day(3, "2026-02-03"), day(4, "2026-02-04"),
+    day(5, "2026-02-05", { threshold: 0.5 }), // another threshold: apart
+    day(6, "2025-12-31"), // before the study
+    result(1, { breasts: { R: "cancer", L: "no_cancer_followup" } }), // R flagged: caught; L not flagged
+    result(2, { breasts: { R: "benign", L: "cancer" } }), // R flagged: false alarm; L not flagged: missed
+    result(3, { excluded: "Perdue de vue" }),
+    result(4, { breasts: { R: "cancer" }, excluded: "les deux" }), // refused: one or the other
+  ]));
+  const found = await studies.results((await (await db.studies()).findOne({ _id: study }))!);
+  assert.deepEqual([found.exams, found.apart, found.missing], [4, 1, 1]);
+  assert.deepEqual(found.excluded, [{ reason: "Perdue de vue", count: 1 }]);
+  assert.deepEqual([found.sensitivity?.part, found.sensitivity?.whole, found.falseAlarms?.part, found.falseAlarms?.whole], [1, 2, 1, 2]);
+  assert.deepEqual(found.lock, { model: "mammo-clip", threshold: 0.42 });
+  const margin = studies.share(5, 10)!;
+  assert.deepEqual([margin.low.toFixed(3), margin.high.toFixed(3)], ["0.237", "0.763"]);
+
+  const csv = await studies.exportCsv((await (await db.studies()).findOne({ _id: study }))!);
+  assert.equal(csv.split("\n")[0], "exam,day,side,score,flagged,outcome,excluded,model,threshold");
+  assert.equal(csv.trim().split("\n").length, 1 + 4 * 2);
+  assert.ok(csv.includes(`"${exam(1).exam.slice(0, 8).toUpperCase()}","2026-02-01","R","0.7","true","cancer"`), csv);
+
+  await studies.closeStudy(study, by);
+  await assert.rejects(studies.closeStudy(study, by), refused(/déjà/));
+  assert.equal((await intake.sync(await caller(), sync([]))).study, null);
 });
 
 test("a signed release reaches the hospitals as it is", async () => {

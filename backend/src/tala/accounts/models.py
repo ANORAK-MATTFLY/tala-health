@@ -98,6 +98,7 @@ class Event(models.Model):
         PATIENT_CHANGED = "patient_changed", "Patiente modifiée"
         EXAM_DELETED = "exam_deleted", "Examen supprimé"
         EXAMS_DELETED = "exams_deleted", "Examens supprimés"
+        OUTCOME_RECORDED = "outcome_recorded", "Résultat confirmé enregistré"
 
     at = models.DateTimeField(default=timezone.now, db_index=True)
     action = models.CharField(max_length=20, choices=Action)

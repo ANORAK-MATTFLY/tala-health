@@ -9,6 +9,7 @@ import {
 } from "./db.ts";
 import { currentLicence, licencePublicKey } from "./licence.ts";
 import { isPlainPng } from "./png.ts";
+import { openFor } from "./studies.ts";
 
 /** The answer is an HTTP error; the message is for the log of the hospital's server, or its administrator. */
 export class Unacceptable extends Error {
@@ -49,10 +50,11 @@ export async function authenticate(authorization: string | null): Promise<{ inst
 }
 
 async function stateFor(hospital: Hospital) {
-  const [licence, release, model] = await Promise.all([
+  const [licence, release, model, study] = await Promise.all([
     currentLicence(hospital._id),
     (await releases()).findOne({ kind: { $exists: false } }, { sort: { createdAt: -1 } }),
     (await releases()).findOne({ kind: "model" }, { sort: { createdAt: -1 } }),
+    openFor(hospital._id),
   ]);
   return {
     hospital: hospital.name,
@@ -60,6 +62,7 @@ async function stateFor(hospital: Hospital) {
     images_allowed: hospital.imagesAllowed,
     release: release && { version: release._id, notes: release.notes, manifest: release.manifest ?? "" },
     // Versions of the app from before models were separate leave it out.
+    study,
     model: model && { version: model._id.replace("model-", ""), notes: model.notes, manifest: model.manifest ?? "" },
   };
 }
@@ -92,7 +95,13 @@ const ComputerFacts = z.object({
 });
 /** A computer connected to the hospital server, which passes this on. */
 const ComputerItem = ComputerFacts.extend({ kind: z.literal("computer") });
-const Item = z.discriminatedUnion("kind", [ExamItem, FeedbackItem, ComputerItem]);
+/** What the breasts of an exam of a study turned out to be, or why it is left out (#36). */
+const OutcomeItem = z.object({
+  kind: z.literal("outcome"), exam: id, study: z.string().max(40),
+  breasts: z.record(side, z.enum(["cancer", "benign", "no_cancer_followup"])).optional(),
+  excluded: z.string().min(1).max(300).optional(),
+}).refine((o) => Boolean(o.breasts) !== Boolean(o.excluded));
+const Item = z.union([z.discriminatedUnion("kind", [ExamItem, FeedbackItem, ComputerItem]), OutcomeItem]);
 
 const Sync = z.object({
   version,
@@ -129,6 +138,9 @@ export async function sync({ installation, hospital }: Awaited<ReturnType<typeof
     if (item.kind === "exam") {
       const { kind: _, exam: __, day, ...figures } = item;
       set = { ...figures, day: new Date(day), installationId: installation._id };
+    } else if (item.kind === "outcome") {
+      const { study, breasts, excluded } = item;
+      set = { outcome: { study, ...(breasts ? { breasts } : { excluded }) } };
     } else {
       const { agrees, conclusion, basis } = item;
       set = { [`feedback.${item.side}`]: { agrees, conclusion, basis } };

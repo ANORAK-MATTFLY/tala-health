@@ -11,9 +11,20 @@ class ExamSummary {
       at = j['at'] as String,
       analysedBy = j['analysed_by'] as String? ?? '',
       patient = PatientDetails.fromJson(j['patient'] as Map<String, dynamic>?),
-      outcomes = [for (final b in j['breasts'] as List? ?? const []) (b['side'] as String, b['outcome'] as String)];
+      outcomes = [for (final b in j['breasts'] as List? ?? const []) (b['side'] as String, b['outcome'] as String)],
+      study = j['study'] as String? ?? '',
+      confirmed = Map<String, Object?>.from(j['outcome'] as Map? ?? const {});
 
   final String id, reference, at, analysedBy;
+
+  /// The study of TALA Central it is part of; empty for none.
+  final String study;
+
+  /// What its breasts turned out to be, {'breasts': {'L': 'cancer'}}, or why it is left out, {'excluded': '...'}; empty
+  /// while missing.
+  final Map<String, Object?> confirmed;
+
+  bool get outcomeMissing => study.isNotEmpty && confirmed.isEmpty;
   final PatientDetails patient;
 
   /// Side and outcome of each breast: ('R', 'suspicious').
@@ -26,7 +37,11 @@ class ExamPage {
   ExamPage.fromJson(Map<String, dynamic> j)
     : exams = [for (final e in j['exams'] as List) ExamSummary.fromJson(e as Map<String, dynamic>)],
       next = j['next'] as int?,
-      onlyHere = j['only_here'] as String?;
+      onlyHere = j['only_here'] as String?,
+      study = j['study'] is Map<String, dynamic> ? StudySummary.fromJson(j['study'] as Map<String, dynamic>) : null;
+
+  /// The study open in the hospital, if any.
+  final StudySummary? study;
 
   final List<ExamSummary> exams;
 
@@ -36,6 +51,28 @@ class ExamPage {
   /// Where the next page starts; null when there is no more.
   final int? next;
 }
+
+/// A study of TALA Central: every exam of its dates, with what each breast turned out to be (backend: exams.service).
+class StudySummary {
+  StudySummary.fromJson(Map<String, dynamic> j)
+    : name = j['name'] as String,
+      start = j['start'] as String,
+      end = j['end'] as String,
+      followUpMonths = (j['follow_up_months'] as num).toInt(),
+      exams = (j['exams'] as num).toInt(),
+      missing = (j['missing'] as num).toInt(),
+      excluded = (j['excluded'] as num).toInt();
+
+  final String name, start, end;
+  final int followUpMonths, exams, missing, excluded;
+}
+
+/// What a breast turned out to be, as the study's protocol defines it.
+const breastOutcomes = {
+  'cancer': 'Cancer, confirmé par biopsie',
+  'benign': 'Pas de cancer, confirmé par biopsie',
+  'no_cancer_followup': 'Pas de cancer au suivi',
+};
 
 /// The scores of one view, as kept.
 class StoredView {

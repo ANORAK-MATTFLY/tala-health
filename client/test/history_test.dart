@@ -31,6 +31,7 @@ void main() {
     WidgetTester tester, {
     String role = 'doctor',
     bool onlyHere = false,
+    bool study = false,
     Map<String, dynamic>? analysis,
     Size size = const Size(1200, 900),
   }) async {
@@ -42,7 +43,10 @@ void main() {
     deleted = false;
     final client = MockClient((req) async {
       requests.add(req);
-      final exams = [listed('a' * 32, 'Espérance Mbuyi', '12'), listed('b' * 32, '', '', outcome: 'no_sign')];
+      final exams = [
+        {...listed('a' * 32, 'Espérance Mbuyi', '12'), if (study) 'study': 'etude-1'},
+        listed('b' * 32, '', '', outcome: 'no_sign'),
+      ];
       return switch ((req.method, req.url.path)) {
         (_, '/api/auth/login') => json({
           'token': 'jeton',
@@ -58,10 +62,24 @@ void main() {
                 e,
           ],
           'next': null,
+          'study': study
+              ? {
+                  'id': 'etude-1',
+                  'name': 'Pilote Goma',
+                  'start': '2026-12-01',
+                  'end': '2027-02-28',
+                  'follow_up_months': 12,
+                  'exams': 7,
+                  'missing': 3,
+                  'excluded': 1,
+                }
+              : null,
           if (onlyHere) 'only_here': "Le serveur de l'hôpital ne répond pas : seuls les examens faits sur cet ordinateur sont affichés.",
         }),
+        ('PUT', _) => json({'outcome': jsonDecode(req.body)}),
         ('GET', final p) when p.startsWith('/api/breast/exams/') => json({
           ...listed('a' * 32, 'Espérance Mbuyi', '12'),
+          if (study) 'study': 'etude-1',
           'breasts': [
             {
               'side': 'L',
@@ -158,6 +176,40 @@ void main() {
     await openHistory(tester);
     expect(find.textContaining('seuls les examens faits sur cet ordinateur'), findsOneWidget);
     expect(find.textContaining('Espérance Mbuyi'), findsOneWidget);
+  });
+
+  testWidgets('during a study, doctors find the exams whose outcome is missing, and give it', (tester) async {
+    await start(tester, study: true);
+    await openHistory(tester);
+    expect(find.textContaining('Étude « Pilote Goma », du 01/12/2026 au 28/02/2027 : 7 examens, 3 sans résultat confirmé'), findsOneWidget);
+    expect(find.text('Résultat à donner'), findsOneWidget);
+    await tester.tap(find.text('Résultats confirmés à donner (3)'));
+    await tester.pumpAndSettle();
+    expect(requests.last.url.queryParameters['missing'], '1');
+
+    await tester.tap(find.textContaining('Espérance Mbuyi').first);
+    await tester.pumpAndSettle();
+    expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Enregistrer le résultat')).onPressed, isNull);
+    await tester.tap(find.byType(DropdownButtonFormField<String>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cancer, confirmé par biopsie').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Enregistrer le résultat'));
+    await tester.pumpAndSettle();
+    final put = requests.lastWhere((r) => r.method == 'PUT');
+    expect(put.url.path, '/api/breast/exams/${'a' * 32}/outcome');
+    expect(jsonDecode(put.body), {
+      'breasts': {'L': 'cancer'},
+    });
+    expect(find.textContaining('Enregistré.'), findsOneWidget);
+
+    await tester.tap(find.text("Laisser hors de l'étude"));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextField, 'Pourquoi'), 'Patiente perdue de vue');
+    await tester.tap(find.widgetWithText(FilledButton, "Laisser hors de l'étude"));
+    await tester.pumpAndSettle();
+    expect(jsonDecode(requests.lastWhere((r) => r.method == 'PUT').body), {'excluded': 'Patiente perdue de vue'});
+    expect(find.text("Laissé hors de l'étude : Patiente perdue de vue"), findsOneWidget);
   });
 
   testWidgets('a past exam fits a narrow window', (tester) async {

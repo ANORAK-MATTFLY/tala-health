@@ -38,21 +38,22 @@ class Exams(APIView):
         except ValueError as exc:
             raise ParseError from exc
         words = request.query_params.get("q", "")[:200]
+        missing = request.query_params.get("missing") == "1"  # the exams of the study whose outcome is missing
         if settings.HOSPITAL_SERVER:
             try:
                 query = request.META.get("QUERY_STRING", "")
                 answer = hospital_link.ask(request.auth, "GET", f"{request.path}?{query}")
             except HospitalServerProblem:
-                found = service.search(words, start)
-                return Response({"exams": found.exams, "next": found.next, "only_here": ONLY_HERE})
+                found = service.search(words, start)  # the study is the server's: not here
+                return Response({"exams": found.exams, "next": found.next, "only_here": ONLY_HERE, "study": None})
             if answer.status_code != 200 or start:
                 return answer
             theirs = answer.data["exams"]
             known = {e["id"] for e in theirs}
             mine = [e for e in service.search(words, 0, waiting_only=True).exams if e["id"] not in known]
             return Response({**answer.data, "exams": [*mine, *theirs]})
-        found = service.search(words, start)
-        return Response({"exams": found.exams, "next": found.next})
+        found = service.search(words, start, outcome_missing=missing)
+        return Response({"exams": found.exams, "next": found.next, "study": service.study_summary()})
 
 
 class Patient(serializers.Serializer):
@@ -113,6 +114,18 @@ class ExamDetail(APIView):
             return answer
         service.delete(exam_id, request.user.name, _computer(request))
         return Response(status=204)
+
+
+class Outcome(APIView):
+    """The confirmed outcome of an exam of a study: {"breasts": {"L": "cancer", ...}}, or {"excluded": "why"}."""
+
+    parser_classes = [JSONParser]
+
+    def put(self, request: Request, exam_id: str) -> Response:
+        if settings.HOSPITAL_SERVER:
+            return hospital_link.forward(request.auth, request)  # the study is the server's
+        given = request.data if isinstance(request.data, dict) else {}
+        return Response({"outcome": service.set_outcome(exam_id, given, request.user.name, _computer(request))})
 
 
 class Before(serializers.Serializer):

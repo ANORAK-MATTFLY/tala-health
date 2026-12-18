@@ -12,6 +12,7 @@ from django.utils.timezone import localtime
 from tala.accounts import service
 from tala.accounts.models import Account, Event, Role
 from tala.accounts.service import SERVER, Refused
+from tala.central import service as central
 from tala.hospital_server import backup
 from tala.hospital_server.backup import BackupProblem
 from tala.hospital_server.identity import addresses, server_code
@@ -265,6 +266,10 @@ def _allow_model() -> None:
           f"{figures['sensitivity']:.0%} des cancers, et {1 - figures['specificity']:.0%} des autres seins à tort.")
     if not figures["african_patients"]:
         print("Il n'a jamais été vérifié sur des patientes africaines.")
+    study = central.current_study()
+    if study:
+        print(f"L'étude « {study['name']} » est en cours : le modèle ne peut pas changer avant qu'elle soit close.\n")
+        return
     print("Autorisé, il sera utilisé sur chaque poste à partir de son prochain démarrage.")
     if _confirmed("Tapez OUI pour l'autoriser : "):
         updates.approve(SERVER, kind=MODEL)

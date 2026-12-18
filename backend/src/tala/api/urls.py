@@ -24,6 +24,7 @@ urlpatterns = [
     path("api/breast/exams/incoming", exam_views.Incoming.as_view()),
     path("api/breast/exams/deleted", exam_views.Deleted.as_view()),
     path("api/breast/exams/<str:exam_id>", exam_views.ExamDetail.as_view()),
+    path("api/breast/exams/<str:exam_id>/outcome", exam_views.Outcome.as_view()),
     path("api/breast/demo-cases/<str:case_id>/analyses", views.DemoCaseAnalyses.as_view()),
 ]
 

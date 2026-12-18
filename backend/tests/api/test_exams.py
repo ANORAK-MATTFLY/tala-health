@@ -144,3 +144,12 @@ def test_deleting_an_exam_never_touches_what_tala_central_receives(clients):
     exam = analyse(doctor, "L1#12.dcm")["exam"]
     assert chef.delete(f"/api/breast/exams/{exam}").status_code == 204
     assert [(o.kind, o.data["exam"]) for o in Outgoing.objects.all()] == [("exam", exam)]
+
+
+def test_backups_of_the_hospital_server_carry_every_column_of_the_history():
+    """A new column left out would be lost when a backup is restored, or make the restore fail."""
+    from tala.hospital_server import backup
+
+    assert [f.column for f in Exam._meta.fields] == list(backup.COLUMNS)
+    assert set(backup.SINCE) <= set(backup.COLUMNS)
+
