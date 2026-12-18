@@ -23,6 +23,7 @@ import time
 from pathlib import Path
 
 from tala.hospital_server import backup, database
+from tala.hospital_server.backup import EXAMS_KEY
 from tala.hospital_server.identity import CERTIFICATE, create_certificate
 from tala.shared import config
 from tala.shared.log_file import log_to, shorten
@@ -55,6 +56,7 @@ def use_django(folder: Path, postgres_port: int) -> None:
         postgres_port=postgres_port,
         postgres_password=database.password(folder),
         updates_dir=folder / "updates",
+        exams_key=folder / EXAMS_KEY,
         # Any address: the code identifies the server, and the one given by the network may change.
         allowed_hosts=("*",),
     )

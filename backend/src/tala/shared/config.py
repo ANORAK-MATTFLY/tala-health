@@ -71,6 +71,7 @@ class ServerConfig:
     postgres_port: int | None
     postgres_password: str
     model_dir: Path | None  # the model chosen for this start (tala.updates.installed_model); None for `make run`
+    exams_key: Path | None  # of the history (tala.exams); by default next to the database
 
     @classmethod
     def from_env(cls) -> ServerConfig:
@@ -94,6 +95,7 @@ class ServerConfig:
             postgres_port=int(postgres_port) if postgres_port else None,
             postgres_password=env("TALA_POSTGRES_PASSWORD", ""),
             model_dir=_model_dir(),
+            exams_key=_path("TALA_EXAMS_KEY", Path()) if env("TALA_EXAMS_KEY") else None,
         )
 
 

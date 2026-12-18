@@ -57,6 +57,8 @@ Each image is rebuilt at the hospital from its pixels only, and everything besid
 (`backend/src/tala/breast/infrastructure/training_images.py`). **Text written over the breast would remain**, so someone must accept
 each image here (Images) before it can be used; a refused one is deleted at once.
 
+- **A hospital that deletes an exam** from its history deletes nothing here: the results keep coming without names, and
+  only the team withdraws data.
 - **To withdraw** an exam's images, use the reference shown to the doctor; or all of a hospital's, on its page. Copies already
   exported must be deleted by hand.
 - **To train:** `pnpm export-images <empty folder>` writes the accepted images, no longer encrypted, and `labels.csv`. Put that

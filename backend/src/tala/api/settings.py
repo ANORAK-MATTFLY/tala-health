@@ -70,7 +70,7 @@ else:
                              "OPTIONS": {"init_command": "PRAGMA secure_delete = ON;"}}}
 
 # The key of the exam history (tala.exams.protection), next to the database.
-EXAMS_KEY = config.database.with_name(config.database.name + ".key")
+EXAMS_KEY = config.exams_key or config.database.with_name(config.database.name + ".key")
 AUTH_USER_MODEL = "accounts.Account"
 AUTH_PASSWORD_VALIDATORS = [{"NAME": "tala.accounts.validators.PinValidator"}]
 

@@ -74,3 +74,4 @@ select = ["E", "F", "I", "B", "UP", "SIM"]
 "src/tala/*/migrations/*" = ["E501"]  # generated
 # Short throwaway checks of other models; kept as written.
 "../research/smoke/*" = ["E401", "E501", "E702"]
+"tests/api/test_shared_history.py" = ["F811"]  # it uses the fixtures of test_hospital_server.py

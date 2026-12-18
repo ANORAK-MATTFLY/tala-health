@@ -12,8 +12,9 @@ computer: TALA Health app ──▶ its own server (model, analysis) ──HTTPS
   enough.
 - **When it cannot be reached**, the accounts that have already signed in on a computer still can, with the same PIN.
   The app says that it works without the server, until the next login that reaches it.
-- **It holds accounts and the access log**, and no patient, image or result. Each computer keeps its own history of exams for
-  now; sharing it through the hospital server is the next step (#23). If the hospital is connected to
+- **It holds accounts, the access log and the history of exams** of every computer: results, with the patient's name,
+  number and birth date encrypted. Never an image: they stay in the hospital's archive. Each computer gives it its exams
+  in the background, and keeps its own copy for when the server does not answer. If the hospital is connected to
   [TALA Central](../central/README.md), it also passes on what the computers have for it, and needs the internet for that only.
 
 ## Install it (Windows 10, 11 or Server 2019 and later, 64-bit)
@@ -51,6 +52,21 @@ update; on that computer, accounts already used there can still sign in and anal
 **Update the hospital server first**, then the computers: it downloads the installers once and gives them to all
 ([updates.md](updates.md)). Its version is shown in its menu.
 
+## History of exams
+
+- **Every computer sees every exam of the hospital** (Historique, in the app). The access log of the server says who
+  analysed each one, on which computer, and who opened it.
+- **When the server does not answer**, a computer shows only its own exams, and says so. Those made meanwhile reach the
+  server when it answers again, with the login of anyone signed in on that computer.
+- **The key** that encrypts the history is `exams.key`, protected by Windows for this computer. Backups carry it, so a
+  restore on a new computer reads the history.
+- **Deleting** (administrators, in the app) needs the server: the exam is deleted on it, on every computer the next
+  time it is in contact, in its backups, and in the copy folder. A copy folder that cannot be reached is cleaned at the
+  next daily backup, and the menu says how many still hold deleted exams. A backup restored later never brings a deleted
+  exam back: their references stay in `deleted-exams.txt`.
+- **TALA Central is not concerned**: a hospital cannot delete what the TALA team received, the results of each exam
+  without the patient's name, number or birth date.
+
 ## Data folder
 
 `%ProgramData%\TALA Health Server`, readable by administrators and the server only. Uninstalling keeps it.
@@ -60,6 +76,8 @@ update; on that computer, accounts already used there can still sign in and anal
 | `certificate.pem` | Certificate and private key: never share it |
 | `postgres\` | The database: accounts and log |
 | `postgres.password` | Its password: never share it |
+| `exams.key` | The key of the history, protected for this computer: never share it |
+| `deleted-exams.txt` | References of the exams deleted for good: never delete it |
 | `backup.code` | The backup code |
 | `backups\` | The last 30 backups |
 | `server.log`, `postgres.log`, `update.log` | For support |

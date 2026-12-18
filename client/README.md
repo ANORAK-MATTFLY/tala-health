@@ -67,7 +67,8 @@ history cannot be read any more. No image is ever saved: they stay in the hospit
 chose to share with [TALA Central](../central/README.md) wait there until they are sent.
 
 Administrators delete one exam, or all before a date, in the history. They are also removed from the copies in `backups`, made
-before updates.
+before updates. On a computer connected to a [hospital server](../docs/hospital-server.md#history-of-exams), the history is the
+hospital's: deleting needs the server, and reaches every computer.
 
 **Forgotten PIN:** an administrator gives a new one in the app. If no administrator can sign in, close the app and delete
 `tala.sqlite3` in that folder: all the accounts, the log **and the history** are lost, and the app asks to create the first

@@ -25,9 +25,13 @@ class ExamSummary {
 class ExamPage {
   ExamPage.fromJson(Map<String, dynamic> j)
     : exams = [for (final e in j['exams'] as List) ExamSummary.fromJson(e as Map<String, dynamic>)],
-      next = j['next'] as int?;
+      next = j['next'] as int?,
+      onlyHere = j['only_here'] as String?;
 
   final List<ExamSummary> exams;
+
+  /// The hospital server did not answer: only this computer's exams. Says so, in French.
+  final String? onlyHere;
 
   /// Where the next page starts; null when there is no more.
   final int? next;
