@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { ActionForm } from "@/components/action-form.tsx";
+import { Mark } from "@/components/mark.tsx";
 import { Card, Field } from "@/components/parts.tsx";
 import { PasswordField } from "@/components/password-field.tsx";
 import { answer, text, type Answer } from "@/lib/action.ts";
@@ -17,7 +18,7 @@ async function enter(_: Answer, form: FormData) {
 export default function Page() {
   return (
     <main className="narrow">
-      <h1>TALA Central</h1>
+      <h1 className="brand"><Mark size={40} />TALA Central</h1>
       <Card title="Connexion">
         <ActionForm action={enter} submit="Se connecter">
           <Field label="Adresse e-mail" name="email" type="email" autoComplete="username" required autoFocus />

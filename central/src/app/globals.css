@@ -26,6 +26,7 @@ h3 { font-size: 15px; margin: 20px 0 8px; }
 
 header { display: flex; align-items: center; gap: 12px 16px; padding: 12px 24px; background: var(--surface); border-bottom: 1px solid var(--border); flex-wrap: wrap; }
 header > strong { font-size: 17px; }
+.brand { display: inline-flex; align-items: center; gap: 10px; }
 header form { margin-left: auto; display: flex; align-items: center; gap: 12px; color: var(--text2); font-size: 13px; }
 nav { display: flex; gap: 4px; flex-wrap: wrap; }
 nav a { padding: 6px 9px; border-radius: 8px; text-decoration: none; color: var(--text2); }

@@ -44,5 +44,7 @@ a = Analysis(
               "tala.breast.infrastructure.training_images", "tala.api.queue",
               "tkinter"],
 )
-exe = EXE(PYZ(a.pure), a.scripts, exclude_binaries=True, name="tala-hospital-server", console=True)
+# Its menu is in the Start menu: on Windows, the logo of TALA Health (scripts/make_icons.sh).
+icon = [str(REPO / "packaging/tala-health.ico")] if sys.platform == "win32" else None
+exe = EXE(PYZ(a.pure), a.scripts, exclude_binaries=True, name="tala-hospital-server", console=True, icon=icon)
 COLLECT(exe, a.binaries, a.datas, name="tala-hospital-server")
