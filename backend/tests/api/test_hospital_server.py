@@ -61,9 +61,15 @@ class Server:
 
     def menu(self, *answers):
         """What the administrator's menu shows."""
-        done = subprocess.run([*PROGRAM, "--data-dir", str(self.folder), "--port", str(self.port)],
-                              input="\n".join([*answers, "0", ""]), capture_output=True, text=True, encoding="utf-8",
-                              env={**os.environ, "PYTHONIOENCODING": "utf-8"}, timeout=60)
+        try:
+            done = subprocess.run([*PROGRAM, "--data-dir", str(self.folder), "--port", str(self.port)],
+                                  input="\n".join([*answers, "0", ""]), capture_output=True, text=True,
+                                  encoding="utf-8", env={**os.environ, "PYTHONIOENCODING": "utf-8"}, timeout=60)
+        except subprocess.TimeoutExpired:
+            server_log = self.folder / "server.log"
+            alive = "running" if self.process and self.process.poll() is None else "stopped"
+            pytest.fail(f"The menu waited 60 s; the server is {alive}. Its log:\n"
+                        f"{server_log.read_text(errors='replace')[-6000:] if server_log.exists() else '(none)'}")
         assert done.returncode == 0, done.stdout + done.stderr
         return done.stdout
 
