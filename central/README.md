@@ -12,6 +12,7 @@ computers ──▶ hospital server ──HTTPS, always started by the hospital�
 |---|---|
 | The team's accounts, hospitals, licences, versions announced | Doctors' accounts and PINs |
 | Figures of each exam: day, scores, duration, model, and its reference, the same as in the hospital's history | Name, number, date of birth, file names, time of the exam |
+| Each computer: an identifier made at random, version, system, memory, usual time of an analysis. Those connected to a hospital server pass through it | Its name on the network, who uses it |
 | The doctors' opinions: agree or not, cancer or not, biopsy or radiologist | |
 | Anonymised images that a doctor chose to share, encrypted | DICOM files |
 
@@ -74,6 +75,9 @@ Every open account with the role Administrateur receives them, at its own addres
 
 - a hospital silent for 7 days, a failed backup, a licence that expired or ends within 30 days: once, when it appears;
 - an account of the team created, changed, closed, reset, or locked after too many tries.
+
+An old version, or a computer slower than 90 seconds an analysis (the app gives up after 3 minutes), is shown on the home page and
+the hospital's page, without an e-mail.
 
 Someone new is also told that their account exists. Passwords are never sent, nor anything about an exam or a patient.
 

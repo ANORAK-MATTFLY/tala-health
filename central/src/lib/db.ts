@@ -47,6 +47,18 @@ export interface Installation {
   revoked: boolean;
 }
 
+/** A computer of a hospital: alone, or connected to its hospital server, which passes this on. Names nobody. */
+export interface Computer {
+  _id: string; // hospital:computer
+  hospitalId: string;
+  installationId: string; // the hospital server, or the computer itself
+  version: string;
+  system: string;
+  memoryGb: number | null;
+  seconds: number | null; // usual time of an analysis: the median of its last ones
+  lastSeenAt: Date; // when it last told its hospital server, or TALA Central
+}
+
 export interface InstallationStatus {
   system?: string;
   accounts?: number;
@@ -159,6 +171,7 @@ async function connect() {
     db.collection("enrolments").createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
     db.collection("installations").createIndex({ keyHash: 1 }, { unique: true }),
     db.collection("installations").createIndex({ hospitalId: 1 }),
+    db.collection("computers").createIndex({ hospitalId: 1 }),
     db.collection("licences").createIndex({ hospitalId: 1, createdAt: -1 }),
     db.collection("exams").createIndex({ day: 1, hospitalId: 1 }),
     db.collection("images").createIndex({ state: 1, receivedAt: 1 }),
@@ -193,6 +206,7 @@ export const installations = collection<Installation>("installations");
 export const enrolments = collection<Enrolment>("enrolments");
 export const licences = collection<Licence>("licences");
 export const exams = collection<Exam>("exams");
+export const computers = collection<Computer>("computers");
 export const images = collection<TrainingImage>("images");
 export const releases = collection<Release>("releases");
 export const mails = collection<Mail>("mails");

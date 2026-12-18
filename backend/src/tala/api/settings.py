@@ -69,6 +69,9 @@ else:
     DATABASES = {"default": {"ENGINE": "django.db.backends.sqlite3", "NAME": config.database,
                              "OPTIONS": {"init_command": "PRAGMA secure_delete = ON;"}}}
 
+# This computer's folder: its identifier for TALA Central (tala.central.computer) is there.
+DATA_DIR = config.database.parent
+
 # The key of the exam history (tala.exams.protection), next to the database.
 EXAMS_KEY = config.exams_key or config.database.with_name(config.database.name + ".key")
 AUTH_USER_MODEL = "accounts.Account"

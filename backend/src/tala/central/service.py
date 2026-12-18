@@ -11,11 +11,12 @@ import platform
 import uuid
 from collections.abc import Callable
 from datetime import date
+from pathlib import Path
 
 from django.conf import settings
 from django.utils import timezone
 
-from tala.central import client, licence
+from tala.central import client, computer, licence
 from tala.central.models import Link, Outgoing
 from tala.shared.background import Background
 from tala.shared.config import version
@@ -24,6 +25,7 @@ from tala.updates.store import CannotReceive
 
 EVERY_SECONDS = 15 * 60
 BATCH = 100
+RECENT = 20  # analyses, for the usual time of this computer
 MAX_WAITING_IMAGES = 200  # a hospital without internet for long must not fill its disk
 log = logging.getLogger("tala")
 sending = Background(EVERY_SECONDS, "Nothing could be sent")
@@ -138,6 +140,9 @@ def add_exam(analysis: dict, images: int, seconds: float, exam: str | None = Non
     """The figures of an analysis, as answered to the app; its identifier, also when nothing will be sent. Never the
     patient: only the fields named here go."""
     exam = exam or new_exam()
+    link = Link.get()
+    link.recent_seconds = [*link.recent_seconds, round(seconds, 1)][-RECENT:]
+    link.save()
     if _connected_somewhere():
         Outgoing.put(f"exam:{exam}", Outgoing.Kind.EXAM, {
             "exam": exam, "day": date.today().isoformat(), "model": analysis["model"],
@@ -194,7 +199,25 @@ def send_soon() -> None:
 
 def start(status: Callable[[], dict] = dict, relay: Relay | None = None) -> None:
     """In the background, for as long as the server runs. `status`: more about this installation for TALA Central."""
-    sending.start(lambda: relay_all(relay) if relay else send_all(status()))
+    def work() -> None:
+        if relay:
+            describe_this_computer()
+            relay_all(relay)
+        else:
+            send_all(status())
+
+    sending.start(work)
+
+
+def this_computer() -> dict:
+    """For TALA Central: this computer, without the name of anyone."""
+    return computer.facts(Path(settings.DATA_DIR), Link.get().recent_seconds)
+
+
+def describe_this_computer() -> None:
+    """On a computer connected to a hospital server: waits, like the rest, to be given to it. Replaced each time."""
+    facts = this_computer()
+    Outgoing.put(f"computer:{facts['computer']}", Outgoing.Kind.COMPUTER, facts)
 
 
 def relay_all(relay: Relay) -> None:

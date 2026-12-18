@@ -266,6 +266,28 @@ def test_a_computer_passes_everything_to_its_hospital_server(chef, central, sett
     assert not Outgoing.objects.filter(kind="image").exists()
 
 
+def test_each_computer_is_described_without_naming_anyone(chef, central, settings_override, tmp_path):
+    settings_override(DATA_DIR=tmp_path)
+    for seconds in (30, 10, 20):
+        service.add_exam({"model": "m", "evaluation": {"threshold": 0.5}, "breasts": []}, 4, seconds)
+    facts = service.this_computer()
+    assert (facts["seconds"], facts["computer"]) == (20, (tmp_path / "computer.id").read_text())
+    assert facts["memory_gb"] > 0 and facts["version"] == "0.0.0"
+    assert service.this_computer()["computer"] == facts["computer"]  # the same each time
+
+    # Connected to a hospital server: it waits with the rest, and is passed on.
+    service.describe_this_computer()
+    service.describe_this_computer()  # replaced, not added
+    given = []
+    service.relay_all(lambda items: given.extend(items) or True)
+    assert [(i["kind"], i["data"]["computer"]) for i in given] == [("computer", facts["computer"])]
+
+    # Used alone: in its own sync.
+    connect(chef, central)
+    service.send_all({"accounts": 1, **service.this_computer()})
+    assert central.syncs[-1]["status"]["computer"] == facts["computer"]
+
+
 def test_a_computer_keeps_what_its_hospital_server_cannot_take(chef, settings_override, monkeypatch):
     settings_override(HOSPITAL_SERVER="127.0.0.1:1")
     analyse(chef)

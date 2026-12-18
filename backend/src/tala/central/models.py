@@ -21,6 +21,7 @@ class Link(models.Model):
     release_notes = models.TextField(blank=True)
     last_sync = models.DateTimeField(null=True)
     problem = models.CharField(max_length=300, blank=True)
+    recent_seconds = models.JSONField(default=list)  # how long the last analyses here took, for TALA Central
 
     @classmethod
     def get(cls) -> Link:
@@ -38,6 +39,7 @@ class Outgoing(models.Model):
         EXAM = "exam"
         FEEDBACK = "feedback"
         IMAGE = "image"
+        COMPUTER = "computer"  # a computer connected to the hospital server: what TALA Central knows of it
 
     uid = models.CharField(max_length=100, unique=True)  # the same exam or opinion replaces the one that waits
     kind = models.CharField(max_length=10, choices=Kind)

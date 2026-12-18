@@ -13,6 +13,7 @@ const intake = await import("../src/lib/intake.ts");
 const training = await import("../src/lib/training.ts");
 const analytics = await import("../src/lib/analytics.ts");
 const { announceRelease } = await import("../src/lib/releases.ts");
+const attention = await import("../src/lib/attention.ts");
 const { isPlainPng } = await import("../src/lib/png.ts");
 
 before(() => db.database());
@@ -202,6 +203,30 @@ test("images need an agreement, are encrypted, reviewed, and can be withdrawn", 
   await assert.rejects(intake.receiveImage((await caller()).hospital, "../x", { exam: exam(1).exam, side: "R", view: "CC" }, png()), status(400));
   assert.ok((await (await db.audit()).countDocuments()) > 5);
   assert.equal(newCode(16).length, 16);
+});
+
+test("each computer is known, also behind a hospital server, and a slow or outdated one is reported", async () => {
+  const { id, caller } = await connected();
+  const desk = (n: number, more: object = {}) => ({
+    kind: "computer", computer: n.toString(16).padStart(32, "0"), version: "1.2.0", system: "Windows-10", memory_gb: 8, seconds: 24.5, ...more,
+  });
+  await intake.sync(await caller(), sync([desk(1), desk(2, { version: "1.1.0", seconds: 140, memory_gb: null }), desk(3, { computer: "x" })]));
+  await intake.sync(await caller(), sync([desk(1, { seconds: 30 })])); // the same computer, later
+  const known = await (await db.computers()).find({ hospitalId: id }).sort({ _id: 1 }).toArray();
+  assert.deepEqual(known.map((c) => [c._id.slice(-1), c.version, c.seconds, c.memoryGb]), [["1", "1.2.0", 30, 8], ["2", "1.1.0", 140, null]]);
+
+  // A computer used alone describes itself in its own sync.
+  const alone = await connected("HGR Bukavu");
+  await intake.sync(await alone.caller(), { version: "1.2.0", kind: "computer", items: [],
+    status: { system: "macOS-15", computer: "f".repeat(32), memory_gb: 16, seconds: 12 } });
+  assert.equal((await (await db.computers()).findOne({ hospitalId: alone.id }))?.memoryGb, 16);
+
+  await announceRelease("1.2.0", "", "", "Chef");
+  await announceRelease("9.9.9", "", `TALAM1.${Buffer.from('{"version":"9.9.9","files":{}}').toString("base64url")}.c2lnbg`, "Chef");
+  const said = (await attention.concerns()).filter((c) => c.hospital._id === id).map((c) => c.text);
+  assert.ok(said.includes(`Poste ${"0".repeat(8)} lent : 140 s par analyse`), said.join(" | "));
+  assert.ok(said.includes(`Poste ${"0".repeat(8)} en version 1.1.0 au lieu de 1.2.0`), said.join(" | "));
+  assert.ok(!said.some((t) => t.includes("9.9.9")), "a model's version is not the app's");
 });
 
 test("a signed release reaches the hospitals as it is", async () => {
