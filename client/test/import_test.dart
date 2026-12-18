@@ -212,7 +212,7 @@ void main() {
       await drop(tester, [file('a.png'), file('b.png')]);
       expect(find.text('Que montre chaque image ?'), findsOneWidget);
       uploads.clear();
-      await tester.tap(find.text('Analyser')); // disabled until both are named
+      await tester.tap(find.widgetWithText(FilledButton, 'Analyser')); // disabled until both are named
       await settle(tester);
       expect(uploads, isEmpty);
       for (final (i, choice) in ['Sein droit, de face (CC)', 'Sein droit, oblique (MLO)'].indexed) {
@@ -221,7 +221,7 @@ void main() {
         await tester.tap(find.text(choice).last);
         await tester.pumpAndSettle();
       }
-      await tester.tap(find.text('Analyser'));
+      await tester.tap(find.widgetWithText(FilledButton, 'Analyser'));
       await settle(tester);
       expect(String.fromCharCodes(uploads.single.bodyBytes),
           contains('{"0":{"side":"R","view":"CC"},"1":{"side":"R","view":"MLO"}}'));

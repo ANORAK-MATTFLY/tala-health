@@ -6,6 +6,7 @@ import '../../core/theme.dart';
 import '../../core/wording.dart';
 import '../account/session.dart';
 import '../breast/data/tala_api.dart';
+import '../breast/presentation/widgets/home_texts.dart';
 import 'exam_screen.dart';
 import 'history.dart';
 
@@ -122,20 +123,22 @@ class _HistoryScreenState extends State<HistoryScreen> {
   @override
   Widget build(BuildContext context) {
     final c = context.tala;
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Historique'),
-        actions: [
-          if (_administrator)
-            TextButton.icon(onPressed: _deleteOld, icon: const Icon(Icons.delete_outline), label: const Text('Supprimer les anciens')),
-        ],
-      ),
-      body: Center(
+    // Inside the home screen, beside the rail: no bar of its own.
+    return Material(
+      color: Colors.transparent,
+      child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 900),
           child: ListView(
-            padding: const EdgeInsets.all(20),
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 40),
             children: [
+              ScreenTitle('Historique', actions: [
+                if (_administrator)
+                  TextButton.icon(
+                      onPressed: _deleteOld,
+                      icon: const Icon(Icons.delete_outline),
+                      label: const Text('Supprimer les anciens')),
+              ]),
               TextField(
                 controller: _words,
                 autofocus: true,
@@ -233,7 +236,7 @@ class _Row extends StatelessWidget {
         onTap: onTap,
         leading: Icon(
           exam.suspicious ? Icons.warning_amber_rounded : Icons.description_outlined,
-          color: exam.suspicious ? c.errInk : c.text2,
+          color: exam.suspicious ? c.alertInk : c.text2,
         ),
         title: Text(exam.patient.known ? exam.patient.label : 'Patiente non identifiée'),
         subtitle: Text('${frenchDate(exam.at)} · $result\nPar ${exam.analysedBy} · Réf. ${exam.reference}'),

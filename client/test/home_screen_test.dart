@@ -30,6 +30,7 @@ Future<void> runCaseA(WidgetTester tester) async {
 }
 
 void main() {
+  redesign();
   testWidgets('a caught cancer: verdict, percentage with its warning, and the real diagnosis', (tester) async {
     await pumpApp(tester, fakeServer(analysisJson(truth: 'Malignant')));
     await runCaseA(tester);
@@ -91,5 +92,31 @@ void main() {
     await runCaseA(tester);
     expect(find.text("Le sein gauche n'a pas été analysé."), findsOneWidget);
     expect(find.textContaining('Examen incomplet'), findsNothing); // a demo case shows one breast on purpose
+  });
+}
+
+// The redesign: one screen to give an exam, another for its result.
+void redesign() {
+  testWidgets('the result takes the place of the first screen, until a new exam is asked for', (tester) async {
+    await pumpApp(tester, fakeServer(analysisJson(truth: 'Malignant')));
+    expect(find.text('Nouvel examen'), findsOneWidget); // the title of the first screen
+    await runCaseA(tester);
+    expect(find.text("Résultat de l'examen"), findsOneWidget);
+    expect(find.text('Importer une mammographie'), findsNothing);
+    await tester.tap(find.widgetWithText(FilledButton, 'Nouvel examen'));
+    await tester.pumpAndSettle();
+    expect(find.text('Importer une mammographie'), findsOneWidget);
+    expect(find.textContaining('Image suspecte'), findsNothing);
+  });
+
+  testWidgets('a result is read on a dark ground, which the user can turn light', (tester) async {
+    await pumpApp(tester, fakeServer(analysisJson()));
+    Brightness ground() => Theme.of(tester.element(find.byType(Scaffold).first)).brightness;
+    expect(ground(), Brightness.light);
+    await runCaseA(tester);
+    expect(ground(), Brightness.dark);
+    await tester.tap(find.byTooltip('Fond clair'));
+    await tester.pumpAndSettle();
+    expect(ground(), Brightness.light);
   });
 }
