@@ -138,6 +138,7 @@ other, login carries a `warning` that says which one to update. It also has one 
 | `POST /api/updates/preparation`, `/installer` | On a computer: bring the installer from the hospital server; then where it is, checked |
 | `GET /api/updates/piece` | Hospital server only: a part of an installer, for a computer |
 | `POST /api/central/items` | Hospital server only: what its computers have for TALA Central |
+| `GET`, `POST /api/help` | Administrators: their requests for help to the TALA team, with its answers; ask one (`message`, and `include_logs` to add the end of this program's log). Kept, and sent with what waits for TALA Central. On a computer connected to a hospital server, kept by that server, with the computer's log |
 | `POST /api/breast/exams/incoming`, `GET /api/breast/exams/deleted?after=` | Hospital server only: a computer gives its exams, and follows the deletions (`hospital_link/exams.py`) |
 
 **TALA Central** ([central/README.md](../central/README.md)) is optional. Once connected, the figures of each analysis and the

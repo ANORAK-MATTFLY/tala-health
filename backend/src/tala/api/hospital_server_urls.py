@@ -13,6 +13,7 @@ urlpatterns = [
     path("api/accounts/<int:account_id>", views.AccountDetail.as_view()),
     path("api/events", views.Events.as_view()),
     path("api/central", central_views.Central.as_view()),
+    path("api/help", central_views.Help.as_view()),
     path("api/updates", update_views.Updates.as_view()),
     path("api/updates/approval", update_views.Approval.as_view()),
     path("api/updates/piece", update_views.UpdatePiece.as_view()),

@@ -37,8 +37,12 @@ const code = await hospitals.createEnrolmentCode(id, chef);
 while (!(await fetch(`${url}/api/health`).then((r) => r.ok, () => false))) await new Promise((r) => setTimeout(r, 200));
 console.log(JSON.stringify({ url, code, database: process.env.MONGODB_URL }));
 
-// On each line received: what it holds now.
-process.stdin.on("data", async () => {
-  const [exams, images] = await Promise.all([(await db.exams()).find().toArray(), (await db.images()).find().toArray()]);
-  console.log(JSON.stringify({ exams, images }));
+// On each line received: what it holds now. A line {"answer": [id, text]} first answers that request for help, as the team.
+const { answerHelp } = await import("../src/lib/help.ts");
+process.stdin.on("data", async (line) => {
+  const answer = line.toString().trim() ? (JSON.parse(line.toString()) as { answer?: [string, string] }).answer : undefined;
+  if (answer) await answerHelp(answer[0], answer[1], "Ana");
+  const [exams, images, help] = await Promise.all([(await db.exams()).find().toArray(), (await db.images()).find().toArray(),
+    (await db.helpRequests()).find().toArray()]);
+  console.log(JSON.stringify({ exams, images, help }));
 });

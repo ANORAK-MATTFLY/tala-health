@@ -10,14 +10,15 @@ import logging
 import platform
 import uuid
 from collections.abc import Callable
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 
 from django.conf import settings
+from django.db import transaction
 from django.utils import timezone
 
 from tala.central import client, computer, licence
-from tala.central.models import Link, Outgoing
+from tala.central.models import HelpRequest, Link, Outgoing
 from tala.shared.background import Background
 from tala.shared.config import version
 from tala.updates import service as updates
@@ -188,6 +189,58 @@ def add_images(exam: str, images: list[dict]) -> None:
     send_soon()
 
 
+# --- Requests for help (#39)
+
+MAX_MESSAGE = 4000
+MAX_LOGS = 60_000  # characters: TALA Central takes at most 1 MB a sync
+MAX_WAITING_HELP = 5
+
+
+def ask_for_help(author: str, message: str, logs: str = "") -> HelpRequest:
+    """On a computer used alone or the hospital server: kept here, and sent as soon as there is internet."""
+    if not Link.get().connected:
+        raise CentralProblem("Votre demande ne peut pas partir : cet hôpital n'est pas connecté à TALA Central. Un "
+                             "administrateur peut l'y connecter (son nom > TALA Central), avec le code donné par "
+                             "l'équipe TALA.")
+    message = message.strip()
+    if not message:
+        raise CentralProblem("Écrivez votre message.")
+    if len(message) > MAX_MESSAGE:
+        raise CentralProblem(f"Votre message dépasse {MAX_MESSAGE} caractères.")
+    if Outgoing.objects.filter(kind=Outgoing.Kind.HELP).count() >= MAX_WAITING_HELP:
+        raise CentralProblem("Plusieurs demandes attendent déjà d'être envoyées. Elles partiront quand internet sera "
+                             "revenu.")
+    logs = logs[-MAX_LOGS:]
+    with transaction.atomic():
+        request = HelpRequest.objects.create(uid=uuid.uuid4().hex, author=author[:200], message=message,
+                                             logs=bool(logs))
+        Outgoing.put(f"help:{request.uid}", Outgoing.Kind.HELP,
+                     {"request": request.uid, "author": request.author, "message": message, "logs": logs})
+    send_soon()
+    return request
+
+
+def help_requests() -> list[HelpRequest]:
+    """The latest first; whether each has left: it waits as long as it is in Outgoing."""
+    waiting = {o.data["request"] for o in Outgoing.objects.filter(kind=Outgoing.Kind.HELP)}
+    requests = list(HelpRequest.objects.order_by("-at", "-pk")[:50])
+    for r in requests:
+        r.sent = r.uid not in waiting
+    return requests
+
+
+def _take_answers(answers: list) -> None:
+    """The team's answers, given again at each sync for a while: the same one changes nothing."""
+    for given in answers[:200]:
+        try:
+            uid, text, at = str(given["request"]), str(given["text"]), datetime.fromisoformat(given["at"])
+        except (KeyError, TypeError, ValueError):
+            log.error("An answer of TALA Central cannot be read")
+            continue
+        HelpRequest.objects.filter(uid=uid).exclude(answer=text[:MAX_MESSAGE], answered_at=at).update(
+            answer=text[:MAX_MESSAGE], answered_at=at)
+
+
 def receive(items: list[dict]) -> None:
     """On the hospital server: from a computer. TALA Central checks every field."""
     link = Link.get()
@@ -311,6 +364,7 @@ def take_answer(link: Link, body: dict) -> None:
     link.release_version, link.release_notes = release["version"][:40], release["notes"]
     link.study = _study(body.get("study"))  # none from an older TALA Central
     link.save()
+    _take_answers(body.get("answers") or [])  # none from an older TALA Central
     for announced in (release, body.get("model") or {}):  # no `model`: an older TALA Central
         if announced.get("manifest"):
             try:

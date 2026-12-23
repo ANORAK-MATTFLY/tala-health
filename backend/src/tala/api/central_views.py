@@ -12,11 +12,13 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from tala.api import container
+from tala.api import container, presenters
 from tala.api.authentication import IsAdministrator
 from tala.api.uploads import read_labels, read_uploads, refuse_too_large
 from tala.central import service
 from tala.hospital_link import service as hospital_link
+from tala.hospital_link.errors import HospitalServerProblem
+from tala.shared.log_file import tail
 
 
 class Connection(serializers.Serializer):
@@ -144,3 +146,43 @@ class Feedback(APIView):
                 raise service.CentralProblem("Les images n'ont pas pu être préparées. Réessayez.")
             return body
         return container.prepare_images(uploads, labels)
+
+
+class HelpMessage(serializers.Serializer):
+    message = serializers.CharField(max_length=20_000, allow_blank=True)  # the service says what is wrong
+    include_logs = serializers.BooleanField(default=False)
+    logs = serializers.CharField(max_length=200_000, required=False, allow_blank=True, trim_whitespace=False)
+
+
+class Help(APIView):
+    """Administrators ask the TALA team for help, and read its answers (#39). On a computer connected to a hospital
+    server, the request is kept by that server, with this computer's log: it is where the app had the problem."""
+
+    permission_classes = [IsAdministrator]
+    parser_classes = [JSONParser]
+
+    def get(self, request: Request) -> Response:
+        if settings.HOSPITAL_SERVER:
+            return self._ask(request, "GET")
+        return Response([presenters.help_request(r) for r in service.help_requests()])
+
+    def post(self, request: Request) -> Response:
+        data = HelpMessage(data=request.data)
+        data.is_valid(raise_exception=True)
+        given = data.validated_data
+        logs = given.get("logs", "") if settings.IS_HOSPITAL_SERVER else ""  # a computer's, passed on
+        if given["include_logs"] and not logs:
+            logs = tail(settings.LOG_FILE, service.MAX_LOGS)
+        if settings.HOSPITAL_SERVER:
+            return self._ask(request, "POST", {"message": given["message"], "logs": logs})
+        created = service.ask_for_help(request.user.name, given["message"], logs)
+        return Response(presenters.help_request(created), status=201)
+
+    @staticmethod
+    def _ask(request: Request, method: str, data: dict | None = None) -> Response:
+        answer = hospital_link.ask(request.auth, method, "/api/help", data)
+        if answer.status_code == 404:  # a hospital server older than this computer
+            raise HospitalServerProblem("Le serveur de l'hôpital est trop ancien pour transmettre une demande d'aide. "
+                                        "Demandez à un administrateur de le mettre à jour.")
+        return answer
+

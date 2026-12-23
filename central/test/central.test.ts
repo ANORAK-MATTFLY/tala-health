@@ -287,3 +287,25 @@ test("a signed release reaches the hospitals as it is", async () => {
   const answer = await intake.sync(await caller(), sync([]));
   assert.deepEqual([answer.release, answer.model], [app, { version: "1.2.0", notes: "Plus sensible", manifest: model }]);
 });
+
+test("a request for help is kept once, answered by the team, and the answer goes back to its hospital only", async () => {
+  const { caller } = await connected();
+  const other = await connected("HGR Uvira");
+  const request = "b".repeat(32);
+  const help = (more: object = {}) => ({ kind: "help", request, author: "Dr Kabila", message: "Le serveur ne démarre plus.", logs: "ligne 1", ...more });
+  const first = await intake.sync(await caller(), sync([help(), help(), help({ message: "" }), help({ logs: "x".repeat(60_001) })]));
+  assert.equal(first.refused, 2);
+  assert.deepEqual(first.answers, []);
+  const kept = await (await db.helpRequests()).find().toArray();
+  assert.equal(kept.length, 1);
+  assert.equal(kept[0]!.logs, "ligne 1");
+
+  const { answerHelp } = await import("../src/lib/help.ts");
+  await assert.rejects(answerHelp(kept[0]!._id, "  ", "Ana"), refused(/Écrivez la réponse/));
+  await answerHelp(kept[0]!._id, "Redémarrez l'ordinateur, puis réessayez.", "Ana");
+  const answers = (await intake.sync(await caller(), sync([]))).answers;
+  assert.equal(answers.length, 1);
+  assert.equal(answers[0]!.request, request);
+  assert.equal(answers[0]!.text, "Redémarrez l'ordinateur, puis réessayez.");
+  assert.deepEqual((await intake.sync(await other.caller(), sync([]))).answers, []);
+});

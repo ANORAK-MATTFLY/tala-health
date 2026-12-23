@@ -18,7 +18,7 @@ from tala.api.container import UseCases
 from tala.breast.application.analyze import AnalyzeMammograms, RunDemoCase
 from tala.central import client as calls
 from tala.central import service
-from tala.central.models import Link, Outgoing
+from tala.central.models import HelpRequest, Link, Outgoing
 from tala.hospital_link import connection
 from tala.hospital_link import service as hospital_link
 from tests.fakes import FakeCatalog, FakeDecoder, FakeDetector, policy
@@ -304,3 +304,62 @@ def test_a_computer_keeps_what_its_hospital_server_cannot_take(chef, settings_ov
     monkeypatch.setattr(connection, "ask", lambda *args: (400, None))
     service.relay_all(hospital_link.relay)  # refused for good: must not block what comes next
     assert Outgoing.objects.count() == 0
+
+
+# --- Requests for help (#39)
+
+def ask(client, message="Le serveur ne démarre plus.", **more):
+    return client.post("/api/help", {"message": message, **more}, "application/json")
+
+
+def test_a_request_for_help_needs_a_connection_and_an_administrator(chef, central):
+    res = ask(chef)
+    assert res.status_code == 400 and "pas connecté à TALA Central" in res.json()["detail"]["message"]
+    connect(chef, central)
+    assert ask(signed_in("Dr Mbuyi", Role.DOCTOR)).status_code == 403
+    assert "Écrivez votre message" in ask(chef, "  ").json()["detail"]["message"]
+    assert "dépasse 4000" in ask(chef, "x" * 4001).json()["detail"]["message"]
+    assert HelpRequest.objects.count() == 0
+
+
+def test_a_request_for_help_waits_for_internet_with_the_log_and_gets_its_answer(chef, central, settings_override,
+                                                                                tmp_path):
+    connect(chef, central)
+    log = tmp_path / "server.log"
+    log.write_text("".join(f"ligne {i}\n" for i in range(20_000)), encoding="utf-8")
+    settings_override(LOG_FILE=log)
+    address = central.address
+    Link.objects.update(address="http://127.0.0.1:1")  # no internet
+    res = ask(chef, include_logs=True)
+    assert res.status_code == 201
+    made = res.json()
+    assert (made["author"], made["logs"], made["sent"], made["answer"]) == ("Chef", True, False, "")
+    service.send_all({})
+    assert chef.get("/api/help").json()[0]["sent"] is False
+
+    Link.objects.update(address=address)
+    service.send_all({})
+    [sent] = central.items
+    assert set(sent) == {"kind", "request", "author", "message", "logs"}
+    assert (sent["kind"], sent["request"], sent["message"]) == ("help", made["id"], "Le serveur ne démarre plus.")
+    assert sent["logs"].endswith("ligne 19999\n") and sent["logs"].startswith("ligne ")  # its end, in whole lines
+    assert len(sent["logs"]) <= service.MAX_LOGS
+    assert chef.get("/api/help").json()[0]["sent"] is True
+
+    at = "2026-12-20T10:00:00Z"
+    central.state["answers"] = [{"request": made["id"], "text": "Redémarrez l'ordinateur.", "at": at},
+                                {"request": "inconnue", "text": "?", "at": at}, {"text": "illisible"}]
+    service.send_all({})
+    [shown] = chef.get("/api/help").json()
+    assert (shown["answer"], shown["answered_at"][:10]) == ("Redémarrez l'ordinateur.", "2026-12-20")
+
+
+def test_without_the_log_nothing_of_it_is_sent_and_a_few_requests_may_wait(chef, central, settings_override, tmp_path):
+    connect(chef, central)
+    (tmp_path / "server.log").write_text("secret\n", encoding="utf-8")
+    settings_override(LOG_FILE=tmp_path / "server.log")
+    Link.objects.update(address="http://127.0.0.1:1")
+    for _ in range(service.MAX_WAITING_HELP):
+        assert ask(chef).status_code == 201
+    assert "attendent déjà" in ask(chef).json()["detail"]["message"]
+    assert all(o.data["logs"] == "" for o in Outgoing.objects.filter(kind="help"))

@@ -74,6 +74,9 @@ DATA_DIR = config.database.parent
 
 # The key of the exam history (tala.exams.protection), next to the database.
 EXAMS_KEY = config.exams_key or config.database.with_name(config.database.name + ".key")
+
+# This program's own log, which an administrator may add to a request for help. None under `make run`.
+LOG_FILE = config.log_file
 AUTH_USER_MODEL = "accounts.Account"
 AUTH_PASSWORD_VALIDATORS = [{"NAME": "tala.accounts.validators.PinValidator"}]
 

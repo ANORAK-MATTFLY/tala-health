@@ -69,6 +69,19 @@ class InspectedImage(TypedDict):
     problem: str  # why it cannot be read, else ""
 
 
+class HelpRequestOut(TypedDict):
+    """A request for help to the TALA team, and its answer (GET, POST /api/help)."""
+
+    id: str
+    at: str  # ISO 8601
+    author: str
+    message: str
+    logs: bool  # whether the technical log went with it
+    sent: bool  # False while it waits for internet
+    answer: str  # "" until the team answers
+    answered_at: str | None
+
+
 class ImageToLabel(TypedDict):
     """An image whose view, and perhaps breast, the user must name (422 with `labels_needed`)."""
 

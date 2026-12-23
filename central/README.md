@@ -69,6 +69,13 @@ each image here (Images) before it can be used; a refused one is deleted at once
 Collecting real patients' images needs the legal side first: agreements with hospitals, consent or ethics approval, and the DRC's
 rules on health data. The software does not replace any of it.
 
+## Requests for help
+
+An administrator of a hospital writes one in the app (their name > Demander de l'aide), and may add the end of the computer's
+technical log. It waits with the rest while there is no internet. Under **Demandes d'aide**, the team reads it and answers; the
+answer reaches the app at the hospital's next sync, and is given again for 90 days in case one was lost. Anyone but a viewer can
+answer. The app asks not to write a patient's name, but nothing can check it: read the requests as health data.
+
 ## Studies
 
 A study (#36) measures the model on **every** exam of a hospital over a period, unlike the opinions, which doctors give when they
@@ -89,7 +96,8 @@ confirmed outcome, and the radiologist who wrote it), number of exams aimed at, 
 Every open account with the role Administrateur receives them, at its own address:
 
 - a hospital silent for 7 days, a failed backup, a licence that expired or ends within 30 days: once, when it appears;
-- an account of the team created, changed, closed, reset, or locked after too many tries.
+- an account of the team created, changed, closed, reset, or locked after too many tries;
+- a request for help from a hospital: its name only, as the message might name a patient.
 
 An old version, or a computer slower than 90 seconds an analysis (the app gives up after 3 minutes), is shown on the home page and
 the hospital's page, without an e-mail.
@@ -129,7 +137,7 @@ node --env-file=.env node_modules/next/dist/bin/next start -H 127.0.0.1 -p 3000
 ## Layout
 
 - `src/lib/`: `db.ts` (what each collection holds), `intake.ts` (what hospitals send), `operators.ts` (the team's logins),
-  `licence.ts`, `training.ts`, `analytics.ts`, `mail.ts` and `alerts.ts` (e-mails)
+  `licence.ts`, `training.ts`, `analytics.ts`, `help.ts` (requests for help), `mail.ts` and `alerts.ts` (e-mails)
 - `src/app/(team)/`: the pages; `src/app/api/v1/`: the hospitals' API
 - `scripts/`: commands above; `test/`: with a real MongoDB
 
