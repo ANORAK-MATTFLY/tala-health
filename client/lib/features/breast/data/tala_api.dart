@@ -7,6 +7,7 @@ import '../../../core/wording.dart';
 import '../../account/account.dart';
 import '../../central/central.dart';
 import '../../history/history.dart';
+import '../../help/help.dart';
 import '../../updates/update_card.dart';
 import '../domain/models.dart';
 
@@ -121,6 +122,15 @@ class TalaApi {
   // TALA Central.
 
   Future<CentralState> central() => _central('GET');
+
+  /// Administrators: their requests for help to the TALA team, the latest first, with its answers.
+  Future<List<HelpRequest>> helpRequests() async => [
+        for (final h in await _sendJson('GET', '/api/help') as List) HelpRequest.fromJson(h as Map<String, dynamic>),
+      ];
+
+  /// Kept, and sent to the TALA team as soon as there is internet. [withLogs]: with this computer's technical log.
+  Future<HelpRequest> askForHelp(String message, {required bool withLogs}) async => HelpRequest.fromJson(
+      await _sendJson('POST', '/api/help', {'message': message, 'include_logs': withLogs}) as Map<String, dynamic>);
 
   Future<CentralState> connectCentral(String address, String code) => _central('POST', {'address': address, 'code': code});
 

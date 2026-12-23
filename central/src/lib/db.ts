@@ -163,6 +163,20 @@ export interface Release {
   createdAt: Date;
 }
 
+/** A hospital's request for help, and the team's answer, which goes back to it at its next sync (#39). */
+export interface HelpRequest {
+  _id: string; // `${hospitalId}:${request}`: sent twice, it is kept once
+  hospitalId: string;
+  request: string; // the hospital's identifier for it
+  author: string; // the administrator of the hospital who wrote it
+  message: string;
+  logs: string; // the technical log of the computer, when they chose to add it
+  receivedAt: Date;
+  answer: string; // "" until the team answers
+  answeredAt: Date | null;
+  answeredBy: string;
+}
+
 export interface Mail {
   to: string;
   subject: string;
@@ -204,6 +218,8 @@ async function connect() {
     db.collection("images").createIndex({ state: 1, receivedAt: 1 }),
     db.collection("images").createIndex({ hospitalId: 1 }),
     db.collection("audit").createIndex({ at: -1 }),
+    db.collection("helpRequests").createIndex({ hospitalId: 1, answeredAt: -1 }),
+    db.collection("helpRequests").createIndex({ answeredAt: 1, receivedAt: -1 }),
     db.collection("mails").createIndex({ createdAt: 1 }, { expireAfterSeconds: 30 * 86_400 }),
     db.collection("mails").createIndex({ sentAt: 1, nextTry: 1 }),
   ]);
@@ -238,6 +254,7 @@ export const studies = collection<Study>("studies");
 export const images = collection<TrainingImage>("images");
 export const releases = collection<Release>("releases");
 export const mails = collection<Mail>("mails");
+export const helpRequests = collection<HelpRequest>("helpRequests");
 export const alerts = collection<Alert>("alerts");
 export const audit = collection<AuditLine>("audit");
 export const imageFiles = async () => new GridFSBucket(await database(), { bucketName: "imageFiles" });

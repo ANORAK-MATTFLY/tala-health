@@ -56,6 +56,7 @@ def use_django(folder: Path, postgres_port: int) -> None:
         postgres_port=postgres_port,
         postgres_password=database.password(folder),
         updates_dir=folder / "updates",
+        log_file=folder / "server.log",
         exams_key=folder / EXAMS_KEY,
         # Any address: the code identifies the server, and the one given by the network may change.
         allowed_hosts=("*",),

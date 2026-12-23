@@ -97,6 +97,7 @@ def main(argv: list[str] | None = None) -> None:
         parser.error("--hospital-server-code is required")
     shorten(log)
     log_to(log)
+    config.export(log_file=log)
     _run_server(args, folder)
 
 

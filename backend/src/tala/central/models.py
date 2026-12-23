@@ -1,6 +1,7 @@
 """The connection to TALA Central (../../../../central), the TALA team's own server, and what waits to be sent there.
 
-Optional: a hospital works the same without it. Nothing here names a patient.
+Optional: a hospital works the same without it. Nothing here names a patient, except what an administrator might write
+in a request for help, though the app asks them not to.
 """
 from __future__ import annotations
 
@@ -43,6 +44,7 @@ class Outgoing(models.Model):
         IMAGE = "image"
         COMPUTER = "computer"  # a computer connected to the hospital server: what TALA Central knows of it
         OUTCOME = "outcome"  # the confirmed outcome of an exam of a study, without the patient
+        HELP = "help"  # a request for help to the team (HelpRequest)
 
     uid = models.CharField(max_length=100, unique=True)  # the same exam or opinion replaces the one that waits
     kind = models.CharField(max_length=10, choices=Kind)
@@ -54,3 +56,17 @@ class Outgoing(models.Model):
         with transaction.atomic():  # a new row, so that the one being sent now can still be deleted without it
             cls.objects.filter(uid=uid).delete()
             cls.objects.create(uid=uid, kind=kind, data=data, content=content)
+
+
+class HelpRequest(models.Model):
+    """A request for help to the TALA team, written by an administrator, and the team's answer. Kept here, where the app
+    shows both; on a computer connected to a hospital server, they are kept by that server (#39)."""
+
+    uid = models.CharField(max_length=32, unique=True)  # the same at TALA Central
+    at = models.DateTimeField(auto_now_add=True)
+    author = models.CharField(max_length=200)
+    message = models.TextField()
+    logs = models.BooleanField(default=False)  # whether the technical log went with it
+    answer = models.TextField(blank=True)
+    answered_at = models.DateTimeField(null=True)
+

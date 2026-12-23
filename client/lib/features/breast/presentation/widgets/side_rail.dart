@@ -4,6 +4,7 @@ import '../../../../core/logo.dart';
 import '../../../../core/theme.dart';
 import '../../../account/account_dialogs.dart';
 import '../../../account/session.dart';
+import '../../../help/help_dialog.dart';
 import '../../../release_notes/release_notes_dialog.dart';
 
 /// The parts of the app the rail leads to.
@@ -169,6 +170,7 @@ class _AccountMenu extends StatelessWidget {
           PopupMenuItem(value: () => showAccountsDialog(context, api), child: const Text('Gérer les comptes')),
           PopupMenuItem(value: () => showLogDialog(context, api), child: const Text('Journal des accès')),
           PopupMenuItem(value: onCentral, child: const Text('TALA Central')),
+          PopupMenuItem(value: () => showHelpRequestDialog(context, api), child: const Text("Demander de l'aide")),
         ],
         PopupMenuItem(value: () => showReleaseNotes(context), child: const Text('Notes de version')),
       ],

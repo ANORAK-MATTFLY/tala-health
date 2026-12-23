@@ -10,6 +10,7 @@ const { checkAlerts } = await import("../src/lib/alerts.ts");
 const operators = await import("../src/lib/operators.ts");
 const hospitals = await import("../src/lib/hospitals.ts");
 const { issueLicence, today } = await import("../src/lib/licence.ts");
+const help = await import("../src/lib/help.ts");
 
 let received: { to: string; content: string }[] = [];
 let broken = false;
@@ -122,4 +123,17 @@ test("a name cannot add a recipient or a line to the e-mail", async () => {
   const [only, ...others] = await settled(1);
   assert.equal(others.length, 0);
   assert.ok(!/^Bcc:/m.test(only!.content));
+});
+
+test("a request for help is told to the administrators once, without its message", async () => {
+  const hospitalId = await hospitals.createHospital("HGR Goma", "Goma", "", await chef());
+  const hospital = (await (await db.hospitals()).findOne({ _id: hospitalId }))!;
+  const item = { request: "a".repeat(32), author: "Dr Kabila", message: "Mme Mbuyi : l'analyse ne finit pas", logs: "" };
+  await help.receiveHelp(hospital, item);
+  await help.receiveHelp(hospital, item); // sent again after a cut connection
+  const [toChef, ...others] = await settled(1);
+  assert.equal(others.length, 0); // not the viewer, and once
+  assert.match(text(toChef!), /HGR Goma demande de l'aide/);
+  assert.match(text(toChef!), /https:\/\/central\.tala\.cd\/help/);
+  assert.ok(!text(toChef!).includes("Mbuyi"));
 });

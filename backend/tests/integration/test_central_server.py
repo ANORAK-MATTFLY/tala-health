@@ -30,8 +30,9 @@ def central():
     process.wait(timeout=30)
 
 
-def held(central):
-    central.stdin.write("\n")
+def held(central, **ask):
+    """What TALA Central holds now. `answer=(id, text)`: answer that request for help first, as the team."""
+    central.stdin.write(f"{json.dumps(ask) if ask else ''}\n")
     central.stdin.flush()
     return json.loads(central.stdout.readline())
 
@@ -72,3 +73,15 @@ def test_both_sides_agree(central, db, monkeypatch):
     assert (image["side"], image["view"], image["state"]) == ("L", "CC", "pending")
     assert image["size"] == len(base64.b64decode(images[0]["png"]))
     assert "MARIE" not in json.dumps(now)
+
+    # A request for help (#39), with the end of the log: kept once, answered by the team, and the answer comes back.
+    asked = service.ask_for_help("Dr Kabila", "L'analyse ne finit pas.", "ligne 1\nligne 2\n")
+    service.send_all({})
+    [kept] = held(central)["help"]
+    assert (kept["author"], kept["message"], kept["logs"], kept["answer"]) == (
+        "Dr Kabila", "L'analyse ne finit pas.", "ligne 1\nligne 2\n", "")
+    held(central, answer=(kept["_id"], "Redémarrez l'ordinateur."))
+    service.send_all({})
+    asked.refresh_from_db()
+    assert asked.answer == "Redémarrez l'ordinateur." and asked.answered_at is not None
+

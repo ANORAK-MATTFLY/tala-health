@@ -7,6 +7,7 @@ import {
   computers, enrolments, exams, hospitals, imageFiles, images, installations, record, releases,
   type Exam, type Hospital, type Installation,
 } from "./db.ts";
+import { answersFor, MAX_LOGS, MAX_MESSAGE, receiveHelp } from "./help.ts";
 import { currentLicence, licencePublicKey } from "./licence.ts";
 import { isPlainPng } from "./png.ts";
 import { openFor } from "./studies.ts";
@@ -64,6 +65,8 @@ async function stateFor(hospital: Hospital) {
     // Versions of the app from before models were separate leave it out.
     study,
     model: model && { version: model._id.replace("model-", ""), notes: model.notes, manifest: model.manifest ?? "" },
+    // The team's answers to its requests for help: older versions of the app leave them out.
+    answers: await answersFor(hospital._id),
   };
 }
 
@@ -101,7 +104,12 @@ const OutcomeItem = z.object({
   breasts: z.record(side, z.enum(["cancer", "benign", "no_cancer_followup"])).optional(),
   excluded: z.string().min(1).max(300).optional(),
 }).refine((o) => Boolean(o.breasts) !== Boolean(o.excluded));
-const Item = z.union([z.discriminatedUnion("kind", [ExamItem, FeedbackItem, ComputerItem]), OutcomeItem]);
+/** A request for help, written by an administrator of the hospital (#39). */
+const HelpItem = z.object({
+  kind: z.literal("help"), request: id, author: z.string().max(200), message: z.string().min(1).max(MAX_MESSAGE),
+  logs: z.string().max(MAX_LOGS),
+});
+const Item = z.union([z.discriminatedUnion("kind", [ExamItem, FeedbackItem, ComputerItem, HelpItem]), OutcomeItem]);
 
 const Sync = z.object({
   version,
@@ -130,6 +138,10 @@ export async function sync({ installation, hospital }: Awaited<ReturnType<typeof
     const item = read.data;
     if (item.kind === "computer") {
       await seen(hospital, installation, item);
+      continue;
+    }
+    if (item.kind === "help") {
+      await receiveHelp(hospital, item);
       continue;
     }
     const filter = { _id: `${hospital._id}:${item.exam}` };

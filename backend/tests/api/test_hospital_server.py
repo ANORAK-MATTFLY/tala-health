@@ -328,6 +328,16 @@ def test_once_the_link_changes_version_1_1_0_is_too_old(monkeypatch):
             versions.check_server(old)
 
 
+def test_a_request_for_help_from_a_computer_is_kept_by_the_hospital_server(computer):
+    chef = signed_in(computer, "Chef")
+    res = computer.post("/api/help", {"message": "L'analyse ne finit pas.", "include_logs": True}, "application/json",
+                        headers=chef)
+    assert res.status_code == 400  # this hospital server is not connected to TALA Central: it says so
+    assert "pas connecté à TALA Central" in res.json()["detail"]["message"]
+    assert computer.get("/api/help", headers=chef).json() == []
+    assert computer.get("/api/help", headers=signed_in(computer)).status_code == 403  # a doctor
+
+
 def test_it_only_handles_accounts(computer):
     assert connection.ask("GET", "/api/health") == (200, {"status": "ok", "server": "hospital"})
     for path in ("/api/breast/analyses", "/api/breast/demo-cases"):
@@ -384,7 +394,8 @@ def test_an_old_backup_restored_on_the_same_server_is_converted(tmp_path):
     server.start()
     shown = server.menu(*create("Chef", ADMINISTRATOR))
     with database.connect(tmp_path, database.port_in_use(tmp_path)) as db:
-        db.execute("DROP TABLE central_outgoing, central_link")  # as an older version would have saved it
+        # As an older version would have saved it.
+        db.execute("DROP TABLE central_outgoing, central_link, central_helprequest")
         db.execute("DELETE FROM django_migrations WHERE app = 'central'")
     shown = server.menu("7", "")
     [backup_code] = re.findall(r"Code de sauvegarde : (\S{29})", shown)
@@ -430,7 +441,7 @@ def test_a_new_version_backs_up_before_it_converts_the_database(tmp_path):
     server.menu(*create("Chef", ADMINISTRATOR))
     port = database.port_in_use(tmp_path)
     with database.connect(tmp_path, port) as db:  # as left by an older version
-        db.execute("DROP TABLE central_outgoing, central_link")
+        db.execute("DROP TABLE central_outgoing, central_link, central_helprequest")
         db.execute("DELETE FROM django_migrations WHERE app = 'central'")
     server.stop()
     backups = tmp_path / "backups"

@@ -12,6 +12,7 @@ from tala.accounts.models import Account, Event
 from tala.api import schemas
 from tala.breast.application.analyze import AnalysisReport, Inspection
 from tala.breast.domain.model import DemoCase, Mammogram, SourceFormat
+from tala.central.models import HelpRequest
 
 
 def login(account: Account, token: str, warning: str = "") -> schemas.LoginOut:
@@ -63,6 +64,12 @@ def inspection(i: Inspection) -> schemas.InspectedImage:
         name=i.name, side=m.laterality.value if m.laterality else "", view=m.view.value if m.view else "",
         kind="dicom" if m.source_format is SourceFormat.DICOM else "image",
         preview=_data_url(Image.fromarray(m.pixels), max_side=480), problem="")
+
+
+def help_request(r: HelpRequest) -> schemas.HelpRequestOut:
+    return schemas.HelpRequestOut(id=r.uid, at=r.at.isoformat(), author=r.author, message=r.message, logs=r.logs,
+                                  sent=getattr(r, "sent", False), answer=r.answer,
+                                  answered_at=r.answered_at.isoformat() if r.answered_at else None)
 
 
 def image_to_label(position: int, m: Mammogram) -> schemas.ImageToLabel:
