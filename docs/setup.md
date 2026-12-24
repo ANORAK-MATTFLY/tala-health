@@ -20,6 +20,12 @@ scripts/fetch_weights.sh   # 849 MB download, checked against scripts/weights.sh
 The checkpoints are Python pickles, which can run code: use only these checked files.
 **Licence: CC BY-NC-SA 4.0, internal use only** (see `licences.md`).
 
+Optional, for chest CT scans: Sybil (MIT). Without it, `POST /api/chest/analyses` answers that it is not installed.
+
+```bash
+scripts/fetch_sybil_weights.sh   # 696 MB download, checked against scripts/sybil_weights.sha256
+```
+
 ## 3. Demo cases and evaluation data (not in git)
 
 ```bash
@@ -35,8 +41,11 @@ make account      # create an account: asks for a name, a role and a 4-digit PIN
 make run          # the server, http://127.0.0.1:8000 (without the queue: docs/architecture.md)
 make client-run   # the desktop app, in another terminal
 make test         # fast tests
-make test-model   # the real model on demo cases A and C
+make test-model   # the real models: on demo cases A and C, and on Sybil's example scan
 ```
+
+For Sybil's test, put the `.dcm` files of its example scan in `artifacts/chest_example/`. The link is in
+`tests/regression_test.py` of [its repository](https://github.com/reginabarzilaygroup/Sybil).
 
 Settings can be overridden with environment variables: `TALA_ARTIFACTS_DIR`, `TALA_THIRD_PARTY_DIR`,
 `TALA_MODEL_CARD`, `TALA_CANCER_HEAD`, `TALA_DATABASE`, `TALA_TIME_ZONE`, `TALA_DEVICE=cpu`, `TALA_DEBUG=1`.

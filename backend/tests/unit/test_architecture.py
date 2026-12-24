@@ -7,14 +7,15 @@ TALA = Path(__file__).resolve().parents[2] / "src" / "tala"
 MAY_USE = {
     "shared": set(),
     "breast": {"shared"},
+    "chest": {"shared"},
     "accounts": {"shared"},
     "exams": {"shared", "accounts", "updates", "central"},
     "updates": {"shared", "accounts"},
     "central": {"shared", "updates"},
     "hospital_link": {"shared", "accounts", "updates", "central", "exams"},
-    "api": {"shared", "breast", "accounts", "updates", "central", "hospital_link", "exams"},
+    "api": {"shared", "breast", "chest", "accounts", "updates", "central", "hospital_link", "exams"},
     "hospital_server": {"shared", "accounts", "updates", "central", "api", "exams"},
-    "desktop": {"shared", "accounts", "updates", "central", "hospital_link", "api", "exams"},
+    "desktop": {"shared", "chest", "accounts", "updates", "central", "hospital_link", "api", "exams"},
 }
 
 
@@ -37,10 +38,11 @@ def test_packages_only_use_those_below_them():
 
 
 def test_the_domain_is_pure_python():
-    for file in (TALA / "breast" / "domain").rglob("*.py"):
-        for module in imports(file):
-            assert module.split(".")[0] not in {"django", "rest_framework", "torch", "cv2", "pydicom"}, file
-            assert not module.startswith("tala.") or module.startswith("tala.breast.domain"), file
+    for exam in ("breast", "chest"):
+        for file in (TALA / exam / "domain").rglob("*.py"):
+            for module in imports(file):
+                assert module.split(".")[0] not in {"django", "rest_framework", "torch", "cv2", "pydicom"}, file
+                assert not module.startswith("tala.") or module.startswith(f"tala.{exam}.domain"), file
 
 
 def test_environment_variables_are_only_read_in_one_place():

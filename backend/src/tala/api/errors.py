@@ -23,6 +23,7 @@ from tala.accounts.service import Locked, Refused, WrongPin
 from tala.api import presenters
 from tala.breast.domain.errors import LabelsNeeded, MixedPatients, NothingToAnalyse, TooManyImages, UnknownDemoCase
 from tala.central.service import CentralProblem
+from tala.chest.domain.errors import ModelNotInstalled, UnsuitableScan
 from tala.exams.protection import HistoryUnavailable
 from tala.exams.service import OutcomeRefused, UnknownExam
 from tala.hospital_link.errors import HospitalServerProblem
@@ -39,7 +40,8 @@ class Unavailable(Exception):
 
 STATUS = {LabelsNeeded: 422, MixedPatients: 422, TooManyImages: 422, NothingToAnalyse: 422, UnknownDemoCase: 404,
           UnknownExam: 404, OutcomeRefused: 400, HistoryUnavailable: 503, TooLarge: 413, CentralProblem: 400,
-          UpdateProblem: 400, Refused: 400, WrongPin: 401, Locked: 429, Unavailable: 503, HospitalServerProblem: 503}
+          UpdateProblem: 400, Refused: 400, WrongPin: 401, Locked: 429, Unavailable: 503, HospitalServerProblem: 503,
+          UnsuitableScan: 422, ModelNotInstalled: 503}
 SERVER_ERROR = {"detail": {"message": "Erreur du serveur. Réessayez."}}
 FRAMEWORK_MESSAGES = {
     NotAuthenticated: "Connectez-vous pour continuer.",
@@ -59,7 +61,7 @@ def answer(exc: Exception) -> tuple[int, dict] | None:
     if status is None:
         return None
     detail: dict = {"message": str(exc)}
-    if isinstance(exc, NothingToAnalyse):
+    if isinstance(exc, (NothingToAnalyse, UnsuitableScan)):
         detail["files"] = [{"name": n, "problem": p} for n, p in exc.problems]
     if isinstance(exc, LabelsNeeded):
         detail["labels_needed"] = [presenters.image_to_label(i, m) for i, m in exc.images]

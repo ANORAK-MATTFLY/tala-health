@@ -6,7 +6,8 @@ It listens on 127.0.0.1 on a free port, writes {"url", "setup_needed"} to the re
 stops when the app does. The account database and the log are in `data_dir()`.
 
 It is three programs: this one (server.py), Redis, and the Celery worker that holds the model (worker.py: this program
-again, with --worker). If one stops, all do, and the app offers to start again.
+again, with --worker). Where the chest CT model is installed, a second worker holds it. If one stops, all do, and the
+app offers to start again.
 
 With --hospital-server and --hospital-server-code, logins are checked by the hospital server (tala.hospital_link).
 
@@ -19,6 +20,7 @@ import os
 import sys
 from pathlib import Path
 
+from tala.chest.infrastructure.weights import is_installed
 from tala.desktop import programs
 from tala.shared import config
 from tala.shared.log_file import log_to, shorten
@@ -54,6 +56,8 @@ def _run_server(args: argparse.Namespace, folder: Path) -> None:
                 raise SystemExit(f"No model here: install TALA Health with its full installer ({exc})") from exc
         config.export(standalone=True, database=folder / database, updates_dir=folder / "updates", redis_url=redis_url)
         running.append(programs.start_worker(folder))
+        if is_installed(config.Settings.from_env().sybil_weights):
+            running.append(programs.start_worker(folder, "chest"))
         import django
 
         django.setup()
@@ -71,13 +75,13 @@ def _run_worker(args: argparse.Namespace) -> None:
     django.setup()
     from tala.desktop import worker
 
-    worker.run()
+    worker.run_chest() if args.worker == "chest" else worker.run()
 
 
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="tala-server")
     parser.add_argument("--ready-file", type=Path)
-    parser.add_argument("--worker", action="store_true", help="used by the server to start its worker")
+    parser.add_argument("--worker", choices=("breast", "chest"), help="used by the server to start its worker")
     parser.add_argument("--parent-pid", type=int, help="stop when this process does")
     parser.add_argument("--data-dir", type=Path, default=None)
     parser.add_argument("--hospital-server", help="address of the hospital server, e.g. 192.168.1.20:8443")
