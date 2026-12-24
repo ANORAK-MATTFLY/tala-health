@@ -5,6 +5,10 @@ import '../../../core/settings.dart';
 import '../../../core/theme.dart';
 import '../../account/session.dart';
 import '../../central/central_dialog.dart';
+import '../../chest/chest_analysis.dart';
+import '../../chest/chest_controller.dart';
+import '../../chest/chest_import.dart';
+import '../../chest/chest_report.dart';
 import '../../history/history_screen.dart';
 import '../../updates/update_card.dart';
 import '../domain/models.dart';
@@ -38,6 +42,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   // Created with the screen, so signing out leaves no patient image or result for the next user.
   late final controller = AnalysisController(widget.session.api);
+  late final chest = ChestController(widget.session.api);
 
   @override
   void initState() {
@@ -72,9 +77,11 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-        listenable: controller,
+        listenable: Listenable.merge([controller, chest]),
         builder: (context, _) {
-          final result = section == Section.analyse ? controller.result : null;
+          final lung = kind == ExamKind.lung;
+          final result = section == Section.analyse && !lung ? controller.result : null;
+          final scan = lung ? chest.result : null;
           final brightness = result != null && !_lightResult ? Brightness.dark : Theme.of(context).brightness;
           return Theme(
             data: buildTheme(brightness),
@@ -96,7 +103,14 @@ class _HomeScreenState extends State<HomeScreen> {
                       Section.history => HistoryScreen(session: widget.session),
                       // A key for each: the result opens at its top, not where the first screen was scrolled to.
                       Section.analyse =>
-                        _page(key: ValueKey(result), result == null ? _importing() : _result(result)),
+                        _page(
+                          key: ValueKey(result ?? scan),
+                          result != null
+                              ? _result(result)
+                              : scan != null
+                                  ? _scanResult(scan)
+                                  : _importing(),
+                        ),
                     },
                   ),
                 ]),
@@ -130,12 +144,17 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
       if (widget.session.account?.warning case final warning?) WarningNotice(warning),
       if (controller.central?.licence?.warning case final warning?) WarningNotice(warning),
-      const ScreenTitle('Nouvel examen',
-          subtitle: "L'outil signale les images suspectes et montre les zones à regarder en priorité."),
+      ScreenTitle('Nouvel examen',
+          subtitle: kind == ExamKind.lung
+              ? "L'outil estime le risque de cancer du poumon dans les années qui viennent, à partir d'un scanner du thorax."
+              : "L'outil signale les images suspectes et montre les zones à regarder en priorité."),
       ExamKindPicker(
         kind: kind,
-        enabled: !controller.busy && !controller.reading,
-        onSelected: (selected) => setState(() => kind = selected),
+        enabled: !controller.busy && !controller.reading && !chest.busy,
+        onSelected: (selected) {
+          setState(() => kind = selected);
+          if (selected == ExamKind.lung) chest.load();
+        },
       ),
       const SizedBox(height: 16),
       if (error != null) ...[ErrorNotice(message: error.message, files: error.files), const SizedBox(height: 16)],
@@ -146,6 +165,8 @@ class _HomeScreenState extends State<HomeScreen> {
           onPick: _pick,
           onShowCases: _showCases ? () => _reveal(_casesKey) : null,
         )
+      else if (kind == ExamKind.lung)
+        ..._scan()
       else
         ComingSoon(kind),
       if (kind == ExamKind.breast && _showCases) ...[
@@ -153,9 +174,40 @@ class _HomeScreenState extends State<HomeScreen> {
         DemoCases(key: _casesKey, controller: controller, onSettings: _openSettings),
       ],
       const SizedBox(height: 20),
-      LegalNotice(analysedHere: widget.settings.useLocal, onHelp: _openHelp),
+      if (kind == ExamKind.lung)
+        LegalNotice.chest(analysedHere: widget.settings.useLocal)
+      else
+        LegalNotice(analysedHere: widget.settings.useLocal, onHelp: _openHelp),
     ];
   }
+
+  List<Widget> _scan() {
+    final error = chest.error;
+    return [
+      if (error != null && chest.installed == null)
+        OfflineNotice(message: error.message, onRetry: chest.load, onSettings: _openSettings)
+      else if (error != null) ...[
+        ErrorNotice(message: error.message, files: error.files),
+        const SizedBox(height: 16),
+      ],
+      if (chest.installed == true) ChestImport(busy: chest.busy, onFiles: chest.analyse),
+      if (chest.installed == false) const ComingSoon(ExamKind.lung),
+    ];
+  }
+
+  List<Widget> _scanResult(ChestAnalysis scan) => [
+        ScreenTitle('Résultat du scanner', actions: [
+          FilledButton.icon(
+            style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18)),
+            onPressed: chest.clear,
+            icon: const Icon(Icons.add),
+            label: const Text('Nouvel examen'),
+          ),
+        ]),
+        ChestReport(result: scan),
+        const SizedBox(height: 20),
+        LegalNotice.chest(analysedHere: widget.settings.useLocal),
+      ];
 
   /// The result takes the place of the first screen.
   List<Widget> _result(Analysis result) => [
