@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import '../../../core/wording.dart';
 import '../../account/account.dart';
 import '../../central/central.dart';
+import '../../chest/chest_analysis.dart';
 import '../../history/history.dart';
 import '../../updates/update_card.dart';
 import '../domain/models.dart';
@@ -42,6 +43,10 @@ class TalaApi {
 
   static const maxImages = 4;
   static const _timeout = Duration(minutes: 3);
+
+  // The server's own limits for a chest CT scan (backend: api/settings.py), and a little more than it waits (api/queue.py).
+  static const maxSlices = 1500, maxScanBytes = 600 * 1024 * 1024;
+  static const _scanTimeout = Duration(minutes: 16);
 
   final String baseUrl;
   final http.Client _client;
@@ -250,11 +255,25 @@ class TalaApi {
     return Analysis.fromJson(body as Map<String, dynamic>);
   }
 
-  Future<Object?> _send(Future<http.Response> Function() request) async {
+  /// Whether this server can analyse chest CT scans.
+  Future<bool> chestInstalled() async => switch (await _sendJson('GET', '/api/chest')) {
+        {'installed': final bool installed} => installed,
+        _ => false,
+      };
+
+  /// The slices of one chest CT scan. Takes minutes on a computer without a graphics chip.
+  Future<ChestAnalysis> analyzeChest(List<UploadFile> files) async {
+    final body = await _send(
+        () async => http.Response.fromStream(await _client.send(_upload('/api/chest/analyses', files, const {}))),
+        timeout: _scanTimeout);
+    return ChestAnalysis.fromJson(body as Map<String, dynamic>);
+  }
+
+  Future<Object?> _send(Future<http.Response> Function() request, {Duration timeout = _timeout}) async {
     final token = _token;
     http.Response res;
     try {
-      res = await request().timeout(_timeout);
+      res = await request().timeout(timeout);
     } on SocketException {
       throw TalaApiException("Impossible de joindre le serveur TALA ($baseUrl). "
           "Vérifiez qu'il est démarré et que l'adresse dans les réglages est la bonne.");

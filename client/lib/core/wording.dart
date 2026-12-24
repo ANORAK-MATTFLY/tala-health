@@ -10,6 +10,16 @@ int oneIn(double p) {
 
 int per100(double p) => (p * 100).round();
 
+/// 0.136 -> "14 sur 100"; 0.004 -> "moins de 1 sur 100".
+String riskIn100(double p) => p < 0.01 ? 'moins de 1 sur 100' : '${per100(p)} sur 100';
+
+/// The same inside "Sur 100 personnes, ... un cancer".
+String peopleIn100(double p) => switch (per100(p)) {
+      _ when p < 0.01 => "moins d'une a eu",
+      1 => 'environ 1 a eu',
+      final n => 'environ $n ont eu',
+    };
+
 /// Percentages are rounded to the nearest 5 % to avoid false precision.
 int roundTo5(double p) => ((p * 20).round()) * 5;
 

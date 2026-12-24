@@ -39,9 +39,14 @@ class ScreenTitle extends StatelessWidget {
 class LegalNotice extends StatelessWidget {
   const LegalNotice({super.key, required this.analysedHere, required this.onHelp});
 
+  /// For a chest CT scan: its limits are written with its result.
+  const LegalNotice.chest({super.key, required this.analysedHere}) : onHelp = null;
+
   /// On this computer, not on another one.
   final bool analysedHere;
-  final VoidCallback onHelp;
+
+  /// Null for a chest CT scan.
+  final VoidCallback? onHelp;
 
   @override
   Widget build(BuildContext context) {
@@ -58,17 +63,18 @@ class LegalNotice extends StatelessWidget {
               const TextSpan(
                   text: 'Mode recherche, usage interne uniquement', style: TextStyle(fontWeight: FontWeight.w700)),
               TextSpan(
-                text: ' : modèle Mammo-CLIP sous licence non commerciale (CC BY-NC-SA 4.0), à ne pas présenter à un client '
-                    "sans l'autorisation de ses auteurs. Ce résultat n'est pas un diagnostic et ne remplace pas l'avis d'un "
-                    'radiologue. $images et ne sont pas conservées.',
+                text: '${onHelp == null ? '' : ' : modèle Mammo-CLIP sous licence non commerciale (CC BY-NC-SA 4.0), à ne pas '
+                        "présenter à un client sans l'autorisation de ses auteurs"}. Ce résultat n\'est pas un diagnostic et '
+                    "ne remplace pas l'avis d'un radiologue. $images et ne sont pas conservées.",
               ),
             ]),
             textAlign: TextAlign.center,
           ),
-          TextButton(
-            onPressed: onHelp,
-            child: const Text('Limites du modèle'),
-          ),
+          if (onHelp != null)
+            TextButton(
+              onPressed: onHelp,
+              child: const Text('Limites du modèle'),
+            ),
         ]),
       ),
     );

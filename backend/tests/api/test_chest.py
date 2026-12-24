@@ -73,6 +73,13 @@ def test_says_so_at_once_when_the_model_is_not_installed(db, monkeypatch, settin
         assert "pas installée" in res.json()["detail"]["message"]
 
 
+def test_the_app_can_ask_whether_it_is_installed(client, monkeypatch):
+    assert client.get("/api/chest").json() == {"installed": True}
+    monkeypatch.setattr(container, "chest_is_installed", lambda settings: False)
+    assert client.get("/api/chest").json() == {"installed": False}
+    assert Client(headers={"host": "127.0.0.1"}).get("/api/chest").status_code == 401
+
+
 def test_mammograms_do_not_wait_behind_a_scan():
     route = queue.app.amqp.router.route
     assert route({}, "tala.assess_chest")["queue"].name == queue.CHEST_QUEUE

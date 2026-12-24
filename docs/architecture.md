@@ -131,6 +131,7 @@ administrators answer 403 to the others.
 | `GET`, `PATCH /api/breast/exams/{id}` | Open an exam as it was given; complete or correct `patient` (`name`, `number`, `birth_date`). Both are logged. The result never changes |
 | `DELETE /api/breast/exams/{id}`, `POST /api/breast/exams/deletion` | Administrators: delete one exam, or all analysed `before` a day, also from the copies made before updates. Logged. On a computer connected to a hospital server, it needs the server |
 | `POST /api/breast/demo-cases/{id}/analyses` | Analyse one demo case; the response includes the biopsy result |
+| `GET /api/chest` | `installed`: whether this server can analyse chest CT scans. The app asks before it offers to send one, and otherwise says that it is coming |
 | `POST /api/chest/analyses` | The risk of lung cancer from one chest CT scan: its slices, one DICOM file each (multipart `files`, up to 1,500 and 600 MB). Answers `risks` (within 1 to 6 years), `warnings`, `problems` (files left out), and `population`, on whom the model was made: show it with the result. 422 when the files do not make one complete scan (two patients or series, missing or thick slices, too short); 503 when Sybil is not installed. Not kept in the history, and not sent to TALA Central |
 | `GET /api/health` | Liveness. The hospital server adds `"server": "hospital"` |
 
@@ -175,8 +176,8 @@ An analysis answers 503 when the queue is stopped or the result takes almost 3 m
 2. `src/tala/cervix/application`: its use case.
 3. `src/tala/cervix/infrastructure`: the model adapter.
 4. Wire it in `api/container.py`, add its views under `/api/cervix/...` in `api/urls.py`, and enable its tab in the client (`ExamKind` in
-   `client/lib/features/breast/presentation/widgets/exam_card.dart`).
+   `client/lib/features/breast/presentation/widgets/exam_kind.dart`).
 
-`chest/` is an example whose first step is done: the server has it, the app has no tab for it yet.
+`chest/` is an example, with its screen in `client/lib/features/chest/`. The history and TALA Central only know breast exams.
 
 Contexts don't import each other. Anything truly shared goes in `shared/`.

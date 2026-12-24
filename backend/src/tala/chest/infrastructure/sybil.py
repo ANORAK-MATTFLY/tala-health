@@ -50,7 +50,7 @@ class Calibration:
 
 
 class SybilRiskModel:
-    model_name = "Sybil 1.5 (5 réseaux)"
+    model_name = "Sybil 1.5"
     population = ("Modèle mis au point aux États-Unis, avec des scanners faible dose de fumeurs et d'anciens fumeurs "
                   "de 55 à 74 ans. Il n'a pas été évalué sur des patients africains.")
 

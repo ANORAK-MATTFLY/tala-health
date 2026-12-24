@@ -229,6 +229,13 @@ def _keep(exam: str, analysis: dict, request: Request) -> bool:
     return True
 
 
+class Chest(APIView):
+    """Asked before the app offers it: a scan is hundreds of files to send for nothing."""
+
+    def get(self, request: Request) -> Response:
+        return Response({"installed": container.chest_is_installed(Settings.from_env())})
+
+
 class ChestAnalyses(APIView):
     """The slices of one chest CT scan. Not in the history, which only knows breasts, nor sent to TALA Central."""
 

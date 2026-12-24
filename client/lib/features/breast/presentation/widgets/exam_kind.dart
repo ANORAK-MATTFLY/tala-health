@@ -2,9 +2,10 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme.dart';
 
-/// Exam types. Only breast has a model today.
+/// Exam types. Those with a model: breast, and lung where the server has it.
 enum ExamKind {
   breast('Cancer du sein', ''),
+  lung('Cancer du poumon', "Analyse des scanners du thorax : elle n'est pas encore installée sur cet ordinateur."),
   cervix(
     "Col de l'utérus",
     "Analyse des images de colposcopie et d'inspection visuelle (IVA) : modèle en cours d'intégration.",
@@ -28,7 +29,7 @@ class ExamKindPicker extends StatelessWidget {
   Widget build(BuildContext context) => Align(
     alignment: Alignment.centerLeft,
     child: ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 460),
+      constraints: const BoxConstraints(maxWidth: 620),
       child: SegmentedButton<ExamKind>(
         segments: [
           for (final k in ExamKind.values)
