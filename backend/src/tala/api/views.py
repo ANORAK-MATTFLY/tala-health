@@ -21,6 +21,7 @@ from tala.api.authentication import IsAdministrator, LoginThrottle
 from tala.api.uploads import read_labels, read_uploads, refuse_too_large
 from tala.breast.domain.errors import NothingToAnalyse
 from tala.central import service as central
+from tala.chest.domain.errors import ModelNotInstalled, UnsuitableScan
 from tala.exams import service as exams
 from tala.exams.protection import HistoryUnavailable
 from tala.hospital_link import exams as shared_history
@@ -226,6 +227,28 @@ def _keep(exam: str, analysis: dict, request: Request) -> bool:
         log.error("Exam not kept: %s", exc)
         return False
     return True
+
+
+class ChestAnalyses(APIView):
+    """The slices of one chest CT scan. Not in the history, which only knows breasts, nor sent to TALA Central."""
+
+    def post(self, request: Request) -> Response:
+        refuse_too_large(request)
+        uploads = read_uploads(request)
+        if not uploads:
+            raise UnsuitableScan("Ajoutez les images du scanner.")
+        if settings.REDIS_URL:
+            if not container.chest_is_installed(Settings.from_env()):
+                raise ModelNotInstalled  # no worker would answer
+            from tala.api import queue
+
+            status, body = queue.assess_chest_scan(uploads)
+        else:
+            status, body = 200, presenters.chest_analysis(container.chest().execute(uploads))
+        if status == 200:
+            service.record(Event.Action.ANALYSED, request.user.name, f"Scanner du thorax, {body['slices']} coupes",
+                           _computer(request))
+        return Response(body, status=status)
 
 
 class DemoCases(APIView):

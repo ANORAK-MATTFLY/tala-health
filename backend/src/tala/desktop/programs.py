@@ -67,9 +67,9 @@ def start_redis(folder: Path) -> tuple[subprocess.Popen, str]:
     return process, f"redis://:{password}@127.0.0.1:{port}/0"
 
 
-def start_worker(folder: Path) -> subprocess.Popen:
+def start_worker(folder: Path, kind: str = "breast") -> subprocess.Popen:
     program = [sys.executable] if getattr(sys, "frozen", False) else [sys.executable, "-m", "tala.desktop.main"]
-    return _start([*program, "--worker", "--parent-pid", str(os.getpid()), "--data-dir", str(folder)],
+    return _start([*program, "--worker", kind, "--parent-pid", str(os.getpid()), "--data-dir", str(folder)],
                   stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 

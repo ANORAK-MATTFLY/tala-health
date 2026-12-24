@@ -12,6 +12,7 @@ tala-health/
 │   │   │   ├── domain/          Model, rules and ports. Pure Python: no Django, no PyTorch
 │   │   │   ├── application/     Use cases: AnalyzeMammograms, RunDemoCase
 │   │   │   └── infrastructure/  Adapters: Mammo-CLIP detector, DICOM/PNG decoder, demo cases, model card
+│   │   ├── chest/           Bounded context: lung cancer risk on a chest CT scan (Sybil). Same three layers
 │   │   ├── accounts/        Accounts, roles, login sessions and access log: a plain Django app; its rules are in service.py
 │   │   ├── exams/           The history of exams, with the patient's details encrypted (protection.py), shared through the hospital server
 │   │   ├── central/         The hospital's side of TALA Central: what waits to be sent, licences
@@ -35,7 +36,7 @@ tala-health/
 └── .venvs/        (ignored) Extra environments for research smoke tests (TensorFlow, MedGemma)
 ```
 
-A package only uses those below it: `shared`, then `breast` and `accounts`, `updates`, `central`, `hospital_link`, `api`, and at
+A package only uses those below it: `shared`, then `breast`, `chest` and `accounts`, `updates`, `central`, `hospital_link`, `api`, and at
 the top the two programs, `hospital_server` and `desktop`. `backend/tests/unit/test_architecture.py` has the exact list and
 fails when a package uses another one: change the list only on purpose.
 
@@ -62,7 +63,7 @@ that pay off, and skip the ones that would only add ceremony:
 
 | Kept | Why |
 |---|---|
-| **Bounded contexts per exam type** (`breast/` now; `cervix/`, `prostate/` later) | Matches the product tabs. Each type has its own images, models and rules, and grows independently. |
+| **Bounded contexts per exam type** (`breast/` and `chest/` now; `cervix/`, `prostate/` later) | Matches the product tabs. Each type has its own images, models and rules, and grows independently. |
 | **A pure domain layer** | The clinical rules are explicit and tested in milliseconds: average a breast's views, compare with the threshold, never merge views of unknown side. |
 | **Ports, with the models as adapters** | `CancerDetector` is an interface. Mammo-CLIP is one implementation; a licensed commercial model or our own fine-tuned model can replace it without touching the rules, the API or the UI. |
 | **Anti-corruption layer around research code** | `infrastructure/mammo_clip.py` loads only the two PyTorch files Mammo-CLIP's encoder needs, not its training stack. Upstream quirks stay in one file. |
@@ -90,6 +91,16 @@ with and without the queue. Redis is not a database here: it holds an exam in me
 
 The composition root (`api/container.py`) is the only place that knows which adapters are used.
 Tests replace them with fakes and never load a model.
+
+**Chest CT scans** take 15 s with an Apple GPU, but more than 3 minutes on the processor of the same computer (Apple M4). So
+they have their own queue and worker, which `desktop/` starts only where Sybil's weights are installed: mammograms never wait
+behind a scan. Their request waits up to 15 minutes. On a Mac's processor, a scan also takes 17 GB of memory, because PyTorch has no
+efficient 3-D convolution there; time and memory on a Windows PC were not measured yet: do it before giving this to a hospital. Sybil gives a risk, not an alert: there is no threshold, because none was
+measured on patients like ours.
+
+`chest/infrastructure/volume.py` prepares the images exactly as Sybil's authors did. Do not replace it with a newer torchio:
+it moves the image slightly, and the results with it, without any error. `tests/integration/test_sybil.py` compares with the
+published results.
 
 ## Where the threshold comes from
 
@@ -120,6 +131,7 @@ administrators answer 403 to the others.
 | `GET`, `PATCH /api/breast/exams/{id}` | Open an exam as it was given; complete or correct `patient` (`name`, `number`, `birth_date`). Both are logged. The result never changes |
 | `DELETE /api/breast/exams/{id}`, `POST /api/breast/exams/deletion` | Administrators: delete one exam, or all analysed `before` a day, also from the copies made before updates. Logged. On a computer connected to a hospital server, it needs the server |
 | `POST /api/breast/demo-cases/{id}/analyses` | Analyse one demo case; the response includes the biopsy result |
+| `POST /api/chest/analyses` | The risk of lung cancer from one chest CT scan: its slices, one DICOM file each (multipart `files`, up to 1,500 and 600 MB). Answers `risks` (within 1 to 6 years), `warnings`, `problems` (files left out), and `population`, on whom the model was made: show it with the result. 422 when the files do not make one complete scan (two patients or series, missing or thick slices, too short); 503 when Sybil is not installed. Not kept in the history, and not sent to TALA Central |
 | `GET /api/health` | Liveness. The hospital server adds `"server": "hospital"` |
 
 The hospital server answers all of these except setup and the analyses. On a computer connected to one
@@ -164,5 +176,7 @@ An analysis answers 503 when the queue is stopped or the result takes almost 3 m
 3. `src/tala/cervix/infrastructure`: the model adapter.
 4. Wire it in `api/container.py`, add its views under `/api/cervix/...` in `api/urls.py`, and enable its tab in the client (`ExamKind` in
    `client/lib/features/breast/presentation/widgets/exam_card.dart`).
+
+`chest/` is an example whose first step is done: the server has it, the app has no tab for it yet.
 
 Contexts don't import each other. Anything truly shared goes in `shared/`.

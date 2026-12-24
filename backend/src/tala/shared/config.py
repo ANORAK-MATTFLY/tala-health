@@ -133,6 +133,10 @@ class Settings:
         return self.third_party_dir / "Mammo-CLIP" / "src"
 
     @property
+    def sybil_weights(self) -> Path:
+        return self.artifacts_dir / "weights" / "sybil"
+
+    @property
     def demo_cases_dir(self) -> Path:
         return self.artifacts_dir / "demo_cases"
 

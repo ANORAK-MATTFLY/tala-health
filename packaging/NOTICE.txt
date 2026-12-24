@@ -8,6 +8,32 @@ Mammo-CLIP (cancer detector: code and weights), Batman Lab, https://github.com/b
 Mammo-FM (DICOM preprocessing code only, no weights), Batman Lab, https://github.com/batmanlab/Mammo-FM
   Apache License 2.0 (Mammo-FM/LICENSE.txt).
 
+Sybil (lung cancer risk on chest CT scans: network rewritten from its code), Peter Mikhael & Jeremy Wohlwend,
+  https://github.com/reginabarzilaygroup/Sybil. Mikhael et al., "Sybil: A Validated Deep Learning Model to Predict Future
+  Lung Cancer Risk From a Single Low-Dose Chest Computed Tomography", Journal of Clinical Oncology 2023. MIT License:
+
+  Copyright (c) 2022 Peter Mikhael & Jeremy Wohlwend
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in all
+  copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  SOFTWARE.
+
+torchvision (the structure of its r3d_18 network, used by Sybil), https://github.com/pytorch/vision, BSD 3-Clause.
+
 CMMD, The Chinese Mammography Database (demonstration cases, when present), The Cancer Imaging Archive
   Creative Commons Attribution 4.0. Cui et al., 2021, https://doi.org/10.7937/tcia.eqde-4b16
 

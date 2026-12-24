@@ -30,6 +30,7 @@ __pycache__/
 # ...except these public, de-identified ones (samples/README.md)
 !/samples/mammograms/*/*.dcm
 *.pth
+*.ckpt
 *.pt
 *.safetensors
 .env

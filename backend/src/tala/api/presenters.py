@@ -12,6 +12,7 @@ from tala.accounts.models import Account, Event
 from tala.api import schemas
 from tala.breast.application.analyze import AnalysisReport, Inspection
 from tala.breast.domain.model import DemoCase, Mammogram, SourceFormat
+from tala.chest.application.assess import ChestReport
 
 
 def login(account: Account, token: str, warning: str = "") -> schemas.LoginOut:
@@ -124,4 +125,17 @@ def analysis(report: AnalysisReport) -> schemas.AnalysisOut:
         model=report.model_name,
         case=case,
         patient=schemas.PatientOut(**vars(report.patient)) if report.patient else None,
+    )
+
+
+def chest_analysis(report: ChestReport) -> schemas.ChestAnalysisOut:
+    patient = report.scan.patient
+    return schemas.ChestAnalysisOut(
+        patient=schemas.ChestPatient(**vars(patient)) if patient else None,
+        slices=len(report.scan.slices),
+        risks=[schemas.RiskInYears(years=year, risk=risk) for year, risk in enumerate(report.risk.by_year, 1)],
+        warnings=list(report.scan.warnings),
+        problems=[schemas.Problem(name=n, problem=p) for n, p in report.problems],
+        model=report.model_name,
+        population=report.population,
     )

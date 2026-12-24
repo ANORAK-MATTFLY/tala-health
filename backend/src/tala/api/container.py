@@ -13,6 +13,7 @@ from functools import cache
 from tala.breast.application.analyze import AnalyzeMammograms, Inspection, RunDemoCase, inspect
 from tala.breast.domain.model import ViewLabel
 from tala.breast.infrastructure.demo_cases import FileSystemDemoCaseCatalog
+from tala.chest.application.assess import AssessChestScan
 from tala.shared.config import Settings
 from tala.updates.installed_model import describe
 
@@ -60,6 +61,22 @@ def demo_cases(settings: Settings) -> FileSystemDemoCaseCatalog:
     return FileSystemDemoCaseCatalog(settings.demo_cases_dir)
 
 
+def chest_is_installed(settings: Settings) -> bool:
+    from tala.chest.infrastructure.weights import is_installed  # not sybil.py: the web server does not load PyTorch
+
+    return is_installed(settings.sybil_weights)
+
+
+def build_chest(settings: Settings) -> AssessChestScan:
+    from tala.chest.infrastructure.dicom import DicomSliceReader
+    from tala.chest.infrastructure.sybil import SybilRiskModel
+
+    started = time.time()
+    model = SybilRiskModel(settings.sybil_weights, settings.device)
+    log.info("Sybil loaded in %.1fs", time.time() - started)
+    return AssessChestScan(DicomSliceReader(), model)
+
+
 _loading = threading.Lock()
 
 
@@ -72,3 +89,14 @@ def use_cases() -> UseCases:
 @cache
 def _load() -> UseCases:
     return build_use_cases(Settings.from_env())
+
+
+def chest() -> AssessChestScan:
+    """Loaded at the first chest CT scan: most hospitals have no scanner, and it takes 700 MB of memory."""
+    with _loading:
+        return _load_chest()
+
+
+@cache
+def _load_chest() -> AssessChestScan:
+    return build_chest(Settings.from_env())

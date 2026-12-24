@@ -1,8 +1,9 @@
 # TALA Health
 
 AI-assisted analysis of medical images for hospitals in the DR Congo. The first module is **breast cancer
-detection on mammograms**: a cancer score and a heatmap per view, and a verdict per breast. Cervix and prostate
-modules are planned.
+detection on mammograms**: a cancer score and a heatmap per view, and a verdict per breast. The server can
+also give the risk of **lung cancer on a chest CT scan**, which the app does not show yet. Cervix and prostate modules are
+planned.
 
 > **Research use, internal only.** The current detector (Mammo-CLIP) has a non-commercial licence, and its
 > results are not a diagnosis. See [docs/licences.md](docs/licences.md).

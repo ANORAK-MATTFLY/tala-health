@@ -92,6 +92,7 @@ REST_FRAMEWORK = {
 # anything above 2.5 MB to one.
 MAX_FILE_BYTES = 150 * 1024 * 1024
 MAX_REQUEST_BYTES = 4 * MAX_FILE_BYTES + 1024 * 1024
+DATA_UPLOAD_MAX_NUMBER_FILES = 1500  # a CT scan is one file for each slice; Django stops at 100
 FILE_UPLOAD_HANDLERS = ["django.core.files.uploadhandler.MemoryFileUploadHandler"]
 FILE_UPLOAD_MAX_MEMORY_SIZE = MAX_REQUEST_BYTES
 

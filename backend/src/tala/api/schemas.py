@@ -123,6 +123,30 @@ class PatientOut(TypedDict):
     study_uid: str
 
 
+class RiskInYears(TypedDict):
+    years: int  # within how many years a lung cancer would be found
+    risk: float  # 0 to 1
+
+
+class ChestPatient(TypedDict):
+    name: str
+    number: str
+    birth_date: str  # 2026-12-17, or ""
+    study_date: str
+
+
+class ChestAnalysisOut(TypedDict):
+    """A chest CT scan (POST /api/chest/analyses). No alert: no threshold was measured."""
+
+    patient: ChestPatient | None  # as the files say
+    slices: int
+    risks: list[RiskInYears]
+    warnings: list[str]
+    problems: list[Problem]  # the files left out
+    model: str
+    population: str  # on whom the model was made, in French: to show with the result
+
+
 class AnalysisOut(TypedDict):
     exam: NotRequired[str]  # its identifier, to give an opinion on it; not for a demo case
     saved: NotRequired[bool]  # in this computer's history
