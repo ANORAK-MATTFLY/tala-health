@@ -79,6 +79,7 @@ sign-model:  ## Sign a published model for the hospitals: VERSION=1.1.0 NOTES="C
 server-bundle: export UV_PROJECT_ENVIRONMENT := $(CURDIR)/backend/.venv-package
 server-bundle:  ## Package the server to run without Python (packaging/dist/tala-server), and check it
 	scripts/fetch_redis.sh
+	scripts/fetch_sybil_weights.sh
 	cd backend && uv sync --frozen --no-default-groups --group package
 	cd backend && uv run --frozen --no-sync pyinstaller --noconfirm --log-level WARN \
 		--distpath ../packaging/dist --workpath ../packaging/build ../packaging/tala_server.spec

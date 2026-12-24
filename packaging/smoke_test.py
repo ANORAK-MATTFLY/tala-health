@@ -1,8 +1,8 @@
-"""Check a packaged server as the desktop app uses it: start it, create the account, analyse a DICOM, stop it.
+"""Check a packaged server as the desktop app uses it: start it, create the account, analyse a mammogram and a chest CT scan, stop it.
 
     python packaging/smoke_test.py <tala-server executable>
 
-The DICOM is synthetic, so this checks that everything needed is in the package, not the quality of the model.
+The DICOMs are synthetic, so this checks that everything needed is in the package, not the quality of the model.
 """
 from __future__ import annotations
 
@@ -19,7 +19,12 @@ from pathlib import Path
 import numpy as np
 import pydicom
 from pydicom.dataset import FileDataset, FileMetaDataset
-from pydicom.uid import DigitalMammographyXRayImageStorageForPresentation, ExplicitVRLittleEndian, generate_uid
+from pydicom.uid import (
+    CTImageStorage,
+    DigitalMammographyXRayImageStorageForPresentation,
+    ExplicitVRLittleEndian,
+    generate_uid,
+)
 
 START_TIMEOUT = 300
 # Must never be found in clear in the database: the history encrypts them (backend/src/tala/exams/protection.py).
@@ -55,6 +60,35 @@ def synthetic_mammogram() -> bytes:
     return out.getvalue()
 
 
+def synthetic_ct() -> list[bytes]:
+    """200 slices of 512 x 512, the size of a real scan: its time and memory are those of a hospital's."""
+    size, slices, series = 512, 200, generate_uid()
+    y, x = np.mgrid[:size, :size] - size / 2
+    body = (x / 220) ** 2 + (y / 160) ** 2 < 1
+    lungs = ((abs(x) - 100) / 70) ** 2 + (y / 110) ** 2 < 1
+    pixels = np.where(lungs, 200, np.where(body, 1050, 24)).astype("<u2").tobytes()
+    files = []
+    for n in range(slices):
+        meta = FileMetaDataset()
+        meta.MediaStorageSOPClassUID, meta.MediaStorageSOPInstanceUID = CTImageStorage, generate_uid()
+        meta.TransferSyntaxUID = ExplicitVRLittleEndian
+        ds = FileDataset("", {}, file_meta=meta, preamble=b"\0" * 128)
+        ds.SOPClassUID, ds.SOPInstanceUID, ds.SeriesInstanceUID = CTImageStorage, meta.MediaStorageSOPInstanceUID, series
+        ds.Modality, ds.BodyPartExamined = "CT", "CHEST"
+        ds.PatientName, ds.PatientID = PATIENT_NAME, PATIENT_NUMBER
+        ds.ImagePositionPatient, ds.ImageOrientationPatient = [0, 0, n * 1.5], [1, 0, 0, 0, 1, 0]
+        ds.PixelSpacing, ds.SliceThickness = [0.7, 0.7], 1.5
+        ds.RescaleIntercept, ds.RescaleSlope = -1024, 1
+        ds.PhotometricInterpretation, ds.SamplesPerPixel = "MONOCHROME2", 1
+        ds.Rows, ds.Columns = size, size
+        ds.BitsAllocated, ds.BitsStored, ds.HighBit, ds.PixelRepresentation = 16, 16, 15, 0
+        ds.PixelData = pixels
+        out = io.BytesIO()
+        pydicom.dcmwrite(out, ds)
+        files.append(out.getvalue())
+    return files
+
+
 def compress(dicom: bytes, syntax: int) -> bytes:
     """As hospital archives often store them: checks that the package has what reads them."""
     import gdcm
@@ -78,7 +112,7 @@ def compress(dicom: bytes, syntax: int) -> bytes:
 def post(url: str, body: bytes, content_type: str, token: str = "") -> dict:
     headers = {"Content-Type": content_type, **({"Authorization": f"Bearer {token}"} if token else {})}
     try:
-        with urllib.request.urlopen(urllib.request.Request(url, body, headers), timeout=300) as res:
+        with urllib.request.urlopen(urllib.request.Request(url, body, headers), timeout=960) as res:
             return json.load(res)
     except urllib.error.HTTPError as exc:
         raise SystemExit(f"{url}: {exc.code} {exc.read().decode()}") from exc
@@ -89,13 +123,30 @@ def get(url: str, token: str) -> dict:
         return json.load(res)
 
 
-def analyse(url: str, token: str, dicom: bytes) -> float:
+def send(url: str, token: str, dicoms: list[bytes]) -> dict:
     boundary = "tala-smoke-test"
-    body = (f'--{boundary}\r\nContent-Disposition: form-data; name="files"; filename="vue.dcm"\r\n'
-            "Content-Type: application/octet-stream\r\n\r\n").encode()
-    body += dicom + f"\r\n--{boundary}--\r\n".encode()
+    body = b"".join((f'--{boundary}\r\nContent-Disposition: form-data; name="files"; filename="{n}.dcm"\r\n'
+                     "Content-Type: application/octet-stream\r\n\r\n").encode() + dicom + b"\r\n"
+                    for n, dicom in enumerate(dicoms))
+    return post(url, body + f"--{boundary}--\r\n".encode(), f"multipart/form-data; boundary={boundary}", token)
+
+
+def analyse_ct(url: str, token: str) -> list[float]:
+    scan = synthetic_ct()
     started = time.time()
-    answer = post(f"{url}/api/breast/analyses", body, f"multipart/form-data; boundary={boundary}", token)
+    answer = send(f"{url}/api/chest/analyses", token, scan)
+    risks = [year["risk"] for year in answer["risks"]]
+    assert not answer["problems"] and len(risks) == 6 and all(0 <= risk <= 1 for risk in risks), answer
+    print(f"Analysed a chest CT scan in {time.time() - started:.0f} s")
+    if sys.platform == "win32":  # what a hospital's computer needs
+        subprocess.run(["powershell", "-NoProfile", "-Command", "Get-Process tala-server | ForEach-Object "
+                        "{ 'Most memory used by a process: {0:N1} GB' -f ($_.PeakWorkingSet64 / 1GB) }"], check=False)
+    return risks
+
+
+def analyse(url: str, token: str, dicom: bytes) -> float:
+    started = time.time()
+    answer = send(f"{url}/api/breast/analyses", token, [dicom])
     assert not answer["problems"], answer["problems"]
     assert answer["saved"] is True, "not kept in the history: is its key readable on this system?"
     assert answer["patient"]["number"] == PATIENT_NUMBER
@@ -112,7 +163,7 @@ def is_up(url: str) -> bool:
         return False
 
 
-def check(server: Path, folder: Path, account_exists: bool = False) -> float:
+def check(server: Path, folder: Path, account_exists: bool = False) -> tuple[float, list[float]]:
     ready_file, log = folder / "ready.json", folder / "data" / "server.log"
     started = time.time()
     app = subprocess.Popen([sys.executable, "-c", LAUNCHER, str(server), "--ready-file", str(ready_file),
@@ -137,6 +188,7 @@ def check(server: Path, folder: Path, account_exists: bool = False) -> float:
         for syntax in (gdcm.TransferSyntax.JPEGLosslessProcess14_1, gdcm.TransferSyntax.JPEGLSLossless):
             assert analyse(url, token, compress(dicom, syntax)) == score, "a compressed DICOM gives another result"
         found = get(f"{url}/api/breast/exams?q=4242", token)["exams"]
+        risks = analyse_ct(url, token)
         assert len(found) >= 3 and found[0]["patient"]["name"] == "ESSAI Patiente", found
     except BaseException:
         if log.exists():
@@ -154,17 +206,20 @@ def check(server: Path, folder: Path, account_exists: bool = False) -> float:
     clear = [b for b in (PATIENT_NUMBER.encode(), b"ESSAI") if any(b in f.read_bytes() for f in (folder / "data").glob("*.sqlite3*"))]
     assert not clear, f"found in clear in the database: {clear}"
     print("History kept, and encrypted")
-    return score
+    return score, risks
 
 
-def check_without_model(server: Path, folder: Path, expected: float) -> None:
-    """As after an update of the app alone: the model of the data folder is used."""
-    inside, aside = server.parent / "_internal" / "model", server.parent / "model-aside"
-    inside.rename(aside)
+def check_without_model(server: Path, folder: Path, expected: tuple[float, list[float]]) -> None:
+    """As after an update of the app alone: the models of the data folder are used."""
+    inside = [server.parent / "_internal" / name for name in ("model", "artifacts/weights")]
+    aside = [server.parent / f"aside-{n}" for n in range(len(inside))]
+    for origin, target in zip(inside, aside, strict=True):
+        origin.rename(target)
     try:
-        assert check(server, folder, account_exists=True) == expected, "another result without the model in the app"
+        assert check(server, folder, account_exists=True) == expected, "another result without the models in the app"
     finally:
-        aside.rename(inside)
+        for origin, target in zip(inside, aside, strict=True):
+            target.rename(origin)
 
 
 if __name__ == "__main__":
@@ -173,6 +228,6 @@ if __name__ == "__main__":
     # ignore_cleanup_errors: Windows may still hold the log for an instant after the server ends.
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         program = Path(sys.argv[1]).resolve()
-        score = check(program, Path(tmp))
+        results = check(program, Path(tmp))
         (Path(tmp) / "ready.json").unlink()
-        check_without_model(program, Path(tmp), score)
+        check_without_model(program, Path(tmp), results)

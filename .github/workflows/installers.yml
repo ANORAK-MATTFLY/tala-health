@@ -56,13 +56,14 @@ jobs:
           path: |
             third_party
             artifacts/weights/mammo-clip-downstream/Models
+            artifacts/weights/sybil
             artifacts/redis
-          key: server-files-${{ runner.os }}-${{ hashFiles('scripts/fetch_third_party.sh', 'scripts/weights.sha256', 'scripts/fetch_redis.sh') }}
+          key: server-files-${{ runner.os }}-${{ hashFiles('scripts/fetch_third_party.sh', 'scripts/weights.sha256', 'scripts/sybil_weights.sha256', 'scripts/fetch_redis.sh') }}
 
       - name: Fetch third-party code, weights and Redis (pinned)
         shell: bash
         working-directory: .
-        run: scripts/fetch_third_party.sh Mammo-FM Mammo-CLIP && scripts/fetch_weights.sh && scripts/fetch_redis.sh
+        run: scripts/fetch_third_party.sh Mammo-FM Mammo-CLIP && scripts/fetch_weights.sh && scripts/fetch_sybil_weights.sh && scripts/fetch_redis.sh
 
       - uses: astral-sh/setup-uv@v6
         with:
@@ -137,7 +138,9 @@ jobs:
           if ((Install TALA-Health-Setup.exe) -ne 0) { throw "The installer failed" }
           Test-App
           if ((Install TALA-Health-Update.exe) -ne 0) { throw "The update failed" }
-          if (Test-Path "$dir\tala-server\_internal\model") { throw "The update contains, or left, a model" }
+          foreach ($model in "model", "artifacts\weights") {
+            if (Test-Path "$dir\tala-server\_internal\$model") { throw "The update contains, or left, a model" }
+          }
           Test-App
 
       - name: Check that a hospital can go back to the published version
@@ -180,13 +183,14 @@ jobs:
           path: |
             third_party
             artifacts/weights/mammo-clip-downstream/Models
+            artifacts/weights/sybil
             artifacts/redis
-          key: server-files-${{ runner.os }}-${{ hashFiles('scripts/fetch_third_party.sh', 'scripts/weights.sha256', 'scripts/fetch_redis.sh') }}
+          key: server-files-${{ runner.os }}-${{ hashFiles('scripts/fetch_third_party.sh', 'scripts/weights.sha256', 'scripts/sybil_weights.sha256', 'scripts/fetch_redis.sh') }}
 
       - name: Fetch third-party code, weights and Redis (pinned)
         shell: bash
         working-directory: .
-        run: scripts/fetch_third_party.sh Mammo-FM Mammo-CLIP && scripts/fetch_weights.sh && scripts/fetch_redis.sh
+        run: scripts/fetch_third_party.sh Mammo-FM Mammo-CLIP && scripts/fetch_weights.sh && scripts/fetch_sybil_weights.sh && scripts/fetch_redis.sh
 
       - uses: astral-sh/setup-uv@v6
         with:

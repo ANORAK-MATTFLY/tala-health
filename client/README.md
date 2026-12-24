@@ -33,7 +33,7 @@ analyses an image, and keeps them for 30 days on the run's page (Actions > Insta
 | `TALA-Health-Setup.exe` (French, no administrator rights) | Windows 10 or 11, 64-bit |
 | `TALA-Health.dmg` | macOS 14 or later, Apple Silicon. On an Intel Mac the app can only use an analysis server (PyTorch no longer supports Intel Macs) |
 
-Plan for 8 GB of memory and 2 GB of free disk. The installers are over 500 MB: copy them on a USB stick where the
+Plan for 8 GB of memory, 16 GB for chest CT scans (5 GB for a scan, on an Apple M4's processor), and 4 GB of free disk. The full installers are over 1 GB: copy them on a USB stick where the
 connection is slow. GitHub's have no demonstration cases, which are not in git; `make client-dmg` includes them when
 `artifacts/demo_cases` exists.
 

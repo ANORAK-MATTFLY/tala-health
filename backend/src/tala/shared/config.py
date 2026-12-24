@@ -46,6 +46,10 @@ def _model_dir() -> Path | None:
     return _path("TALA_MODEL_DIR", Path()) if os.environ.get("TALA_MODEL_DIR") else None
 
 
+def _sybil_dir() -> Path | None:
+    return _path("TALA_SYBIL_DIR", Path()) if os.environ.get("TALA_SYBIL_DIR") else None
+
+
 @dataclass(frozen=True)
 class ServerConfig:
     """What kind of server this process is. Each field is an environment variable: `debug` is TALA_DEBUG.
@@ -71,6 +75,7 @@ class ServerConfig:
     postgres_port: int | None
     postgres_password: str
     model_dir: Path | None  # the model chosen for this start (tala.updates.installed_model); None for `make run`
+    sybil_dir: Path | None  # the chest CT model, in the data folder too (tala.chest.infrastructure.weights)
     exams_key: Path | None  # of the history (tala.exams); by default next to the database
 
     @classmethod
@@ -95,6 +100,7 @@ class ServerConfig:
             postgres_port=int(postgres_port) if postgres_port else None,
             postgres_password=env("TALA_POSTGRES_PASSWORD", ""),
             model_dir=_model_dir(),
+            sybil_dir=_sybil_dir(),
             exams_key=_path("TALA_EXAMS_KEY", Path()) if env("TALA_EXAMS_KEY") else None,
         )
 
@@ -120,6 +126,7 @@ class Settings:
     model_card: Path
     cancer_head: Path | None = None  # re-trained cancer head for a site (research/finetune/adapt_to_site.py)
     model_dir: Path | None = None
+    sybil_dir: Path | None = None
     device: str | None = None  # "cpu" to leave the GPU unused; by default the Apple GPU when there is one
 
     @property
@@ -134,7 +141,7 @@ class Settings:
 
     @property
     def sybil_weights(self) -> Path:
-        return self.artifacts_dir / "weights" / "sybil"
+        return self.sybil_dir or self.artifacts_dir / "weights" / "sybil"
 
     @property
     def demo_cases_dir(self) -> Path:
@@ -154,5 +161,6 @@ class Settings:
             model_card=card if model_dir else _path("TALA_MODEL_CARD", card),
             cancer_head=head,
             model_dir=model_dir,
+            sybil_dir=_sybil_dir(),
             device=os.environ.get("TALA_DEVICE"),
         )

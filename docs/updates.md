@@ -94,8 +94,10 @@ an administrator sees its figures, in the app or in the hospital server's menu, 
 receives it, and uses it **from the next start of the app**. If it cannot be loaded, the app says that the engine stopped; the next
 start uses the model from before, and administrators are told. Each exam says which model gave its result.
 
-**Two installers for each system.** `TALA-Health-Setup.exe` and `.dmg` contain a model, for a computer that has none.
-`TALA-Health-Update.exe` and `.dmg` do not: computers that have a model choose it by themselves. Update the hospital server first: one
+**Two installers for each system.** `TALA-Health-Setup.exe` and `.dmg` contain the models, for a computer that has none.
+`TALA-Health-Update.exe` and `.dmg` do not: computers that have a mammogram model choose it by themselves.
+**They do not bring the chest CT model (Sybil)**: a computer installed before it existed needs the full installer once, by hand. The
+updates after that keep it. Update the hospital server first: one
 from before this only knows the full ones.
 
 A newer version must be allowed again. An older one is refused. Before allowing it, an administrator can read its notes, in the app

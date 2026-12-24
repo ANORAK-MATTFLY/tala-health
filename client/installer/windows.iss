@@ -44,7 +44,7 @@ Type: filesandordirs; Name: "{app}\tala-server"
 [Files]
 Source: "..\build\windows\x64\runner\Release\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs
 #ifdef WithoutModel
-Source: "..\..\packaging\dist\tala-server\*"; DestDir: "{app}\tala-server"; Excludes: "\_internal\model,\_internal\model\*"; Flags: ignoreversion recursesubdirs
+Source: "..\..\packaging\dist\tala-server\*"; DestDir: "{app}\tala-server"; Excludes: "\_internal\model,\_internal\model\*,\_internal\artifacts\weights,\_internal\artifacts\weights\*"; Flags: ignoreversion recursesubdirs
 #else
 Source: "..\..\packaging\dist\tala-server\*"; DestDir: "{app}\tala-server"; Flags: ignoreversion recursesubdirs
 #endif

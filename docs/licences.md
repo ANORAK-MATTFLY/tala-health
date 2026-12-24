@@ -10,7 +10,7 @@
 | Breast MRI (Hirsch et al.) | Apache 2.0 | CC BY-NC-SA 4.0 | **No** | No |
 | MedGemma 1.5 | — | Health AI Developer Foundations terms | Allowed under Google's terms | No |
 | MedGemma mammogram LoRA | — | Inherits HAI-DEF | Community fine-tune: one person, 326 contrast-enhanced cases. Treat as a demo | No |
-| Sybil (lung cancer risk, chest CT) | MIT | MIT | Allowed, with its notice | In the server's code (`chest/infrastructure/sybil_net.py`). Its weights are not in the installers yet |
+| Sybil (lung cancer risk, chest CT) | MIT | MIT | Allowed, with its notice | Yes: its network, rewritten in `chest/infrastructure/sybil_net.py`, and its weights in the full installers |
 | TotalSegmentator (`lung_nodules`, chest CT) | Apache 2.0 | Apache 2.0 for this task; others need a paid licence | Allowed | No: only tried. Without a graphics chip, a Mac needs 37 GB of memory for it |
 | Sybil's example scan (a patient of LIDC-IDRI) | — | Check the terms at The Cancer Imaging Archive before giving it to anyone | Tests on our computers only | No |
 | CMMD dataset (demo cases, evaluation) | — | CC BY 4.0 | Allowed, with attribution | Yes (demo cases) |

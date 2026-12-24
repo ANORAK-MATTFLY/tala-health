@@ -1,5 +1,6 @@
 # The server as a folder that runs without Python, put inside the desktop app. Build: make server-bundle
-# The model is not here: packaging/build_model.py puts it in _internal/model, for the full installers only.
+# The mammogram model is not here: packaging/build_model.py puts it in _internal/model. The installers without the models
+# leave it out, and Sybil's weights too.
 # The files it reads are laid out as in the repository: see REPO_ROOT in backend/src/tala/shared/config.py.
 import sys
 from pathlib import Path
@@ -34,6 +35,12 @@ redis = REPO / "artifacts/redis"
 if not (redis / "VERSION").is_file():
     raise SystemExit("Missing: artifacts/redis. Run scripts/fetch_redis.sh.")
 datas.append((str(redis), "artifacts/redis"))
+
+sybil = REPO / "artifacts/weights/sybil"
+sybil_files = [line.split()[1] for line in (REPO / "scripts/sybil_weights.sha256").read_text(encoding="ascii").splitlines()]
+if not all((sybil / name).is_file() for name in sybil_files):
+    raise SystemExit("Missing: artifacts/weights/sybil. Run scripts/fetch_sybil_weights.sh.")
+datas += [(str(sybil / name), "artifacts/weights/sybil") for name in sybil_files]
 
 # Their licences require it (docs/licences.md).
 datas += [

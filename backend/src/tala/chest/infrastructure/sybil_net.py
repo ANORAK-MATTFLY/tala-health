@@ -12,10 +12,35 @@ from torch import nn
 
 CHANNELS = 512
 YEARS = 6
+# A whole scan at once needs 17 GB on a processor. In parts, the result is the same, with a fraction of the memory.
+CONV_SLICES = 4  # computed at once by one convolution
+SLAB = 20  # slices that go through the first layers at once: those that keep the most
+SLAB_MARGIN = 5  # slices around it that change its result: one for each of the 5 convolutions of these layers
+
+
+class _Conv3d(nn.Conv3d):
+    """The same as its parent, a few slices at a time: where PyTorch has no fast 3-D convolution, it copies its input 27
+    times."""
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        size, stride, pad = self.kernel_size[0], self.stride[0], self.padding[0]
+        slices = x.shape[2]
+        total = (slices + 2 * pad - size) // stride + 1
+        out = None  # filled as we go: joining the parts at the end would hold them twice
+        for start in range(0, total, CONV_SLICES):
+            end = min(start + CONV_SLICES, total)
+            first, last = start * stride - pad, (end - 1) * stride - pad + size
+            part = x[:, :, max(first, 0):min(last, slices)]
+            part = nn.functional.pad(part, (0, 0, 0, 0, max(-first, 0), max(last - slices, 0)))
+            part = nn.functional.conv3d(part, self.weight, self.bias, self.stride, (0, *self.padding[1:]))
+            if out is None:
+                out = part.new_empty((*part.shape[:2], total, *part.shape[3:]))
+            out[:, :, start:end] = part
+        return out
 
 
 def _conv(inputs: int, outputs: int, stride: int) -> list[nn.Module]:
-    return [nn.Conv3d(inputs, outputs, 3, stride, padding=1, bias=False), nn.BatchNorm3d(outputs)]
+    return [_Conv3d(inputs, outputs, 3, stride, padding=1, bias=False), nn.BatchNorm3d(outputs)]
 
 
 class _Block(nn.Module):
@@ -25,7 +50,7 @@ class _Block(nn.Module):
         self.conv2 = nn.Sequential(*_conv(outputs, outputs, 1))
         self.downsample = None
         if stride != 1 or inputs != outputs:
-            self.downsample = nn.Sequential(nn.Conv3d(inputs, outputs, 1, stride, bias=False), nn.BatchNorm3d(outputs))
+            self.downsample = nn.Sequential(_Conv3d(inputs, outputs, 1, stride, bias=False), nn.BatchNorm3d(outputs))
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         shortcut = x if self.downsample is None else self.downsample(x)
@@ -33,7 +58,7 @@ class _Block(nn.Module):
 
 
 def _encoder() -> nn.Sequential:
-    stem = nn.Sequential(nn.Conv3d(3, 64, (3, 7, 7), (1, 2, 2), (1, 3, 3), bias=False), nn.BatchNorm3d(64),
+    stem = nn.Sequential(_Conv3d(3, 64, (3, 7, 7), (1, 2, 2), (1, 3, 3), bias=False), nn.BatchNorm3d(64),
                          nn.ReLU(inplace=True))
     sizes = [(64, 64, 1), (64, 128, 2), (128, 256, 2), (256, CHANNELS, 2)]
     return nn.Sequential(stem, *(nn.Sequential(_Block(i, o, s), _Block(o, o, 1)) for i, o, s in sizes))
@@ -101,4 +126,16 @@ class SybilNet(nn.Module):
 
     def forward(self, volume: torch.Tensor) -> torch.Tensor:
         """(batch, 3, slices, rows, columns) -> (batch, years), before calibration."""
-        return torch.sigmoid(self.prob_of_failure_layer(torch.relu(self.pool(self.image_encoder(volume)))))
+        encoded = self.image_encoder[2:](self._first_layers(volume))
+        return torch.sigmoid(self.prob_of_failure_layer(torch.relu(self.pool(encoded))))
+
+    def _first_layers(self, volume: torch.Tensor) -> torch.Tensor:
+        slices = volume.shape[2]
+        out = None
+        for start in range(0, slices, SLAB):
+            first = max(start - SLAB_MARGIN, 0)
+            part = self.image_encoder[:2](volume[:, :, first:start + SLAB + SLAB_MARGIN])
+            if out is None:
+                out = part.new_empty((*part.shape[:2], slices, *part.shape[3:]))
+            out[:, :, start:start + SLAB] = part[:, :, start - first:start - first + SLAB]
+        return out

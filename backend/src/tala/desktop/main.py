@@ -20,7 +20,7 @@ import os
 import sys
 from pathlib import Path
 
-from tala.chest.infrastructure.weights import is_installed
+from tala.chest.infrastructure.weights import is_installed, keep
 from tala.desktop import programs
 from tala.shared import config
 from tala.shared.log_file import log_to, shorten
@@ -54,9 +54,11 @@ def _run_server(args: argparse.Namespace, folder: Path) -> None:
         except BadModel as exc:
             if getattr(sys, "frozen", False):  # otherwise the repository's files are used
                 raise SystemExit(f"No model here: install TALA Health with its full installer ({exc})") from exc
+        sybil = keep(config.Settings.from_env().sybil_weights, folder / "chest-model")
+        config.export(sybil_dir=sybil)
         config.export(standalone=True, database=folder / database, updates_dir=folder / "updates", redis_url=redis_url)
         running.append(programs.start_worker(folder))
-        if is_installed(config.Settings.from_env().sybil_weights):
+        if is_installed(sybil):
             running.append(programs.start_worker(folder, "chest"))
         import django
 
