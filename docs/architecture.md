@@ -134,7 +134,7 @@ administrators answer 403 to the others.
 | `POST /api/chest/analyses` | The risk of lung cancer from one chest CT scan: its slices, one DICOM file each (multipart `files`, up to 1,500 and 600 MB). Answers `risks` (within 1 to 6 years), `warnings`, `problems` (files left out), and `population`, on whom the model was made: show it with the result. 422 when the files do not make one complete scan (two patients or series, missing or thick slices, too short); 503 when Sybil is not installed. Not kept in the history, and not sent to TALA Central |
 | `GET /api/health` | Liveness. The hospital server adds `"server": "hospital"` |
 
-The hospital server answers all of these except setup and the analyses. On a computer connected to one
+The hospital server answers all of these except the analyses. On a computer connected to one
 (`hospital_link/`), login asks it, keeps a copy of the account for when it cannot be reached, and opens a session on
 the computer; requests about accounts and the log are passed on to it, with the login of the person. They answer 503 when it
 cannot be used. Both say in their headers which link they speak (`hospital_link/versions.py`): when they no longer understand each
