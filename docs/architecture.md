@@ -94,7 +94,8 @@ Tests replace them with fakes and never load a model.
 
 **Chest CT scans** take 15 s with an Apple GPU, but more than 3 minutes on the processor of the same computer (Apple M4). So
 they have their own queue and worker, which `desktop/` starts only where Sybil's weights are installed: mammograms never wait
-behind a scan. Their request waits up to 15 minutes. Sybil gives a risk, not an alert: there is no threshold, because none was
+behind a scan. Their request waits up to 15 minutes. On a Mac's processor, a scan also takes 17 GB of memory, because PyTorch has no
+efficient 3-D convolution there; time and memory on a Windows PC were not measured yet: do it before giving this to a hospital. Sybil gives a risk, not an alert: there is no threshold, because none was
 measured on patients like ours.
 
 `chest/infrastructure/volume.py` prepares the images exactly as Sybil's authors did. Do not replace it with a newer torchio:
