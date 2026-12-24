@@ -20,7 +20,7 @@ scripts/fetch_weights.sh   # 849 MB download, checked against scripts/weights.sh
 The checkpoints are Python pickles, which can run code: use only these checked files.
 **Licence: CC BY-NC-SA 4.0, internal use only** (see `licences.md`).
 
-Optional, for chest CT scans: Sybil (MIT). Without it, `POST /api/chest/analyses` answers that it is not installed.
+For chest CT scans: Sybil (MIT). `make run` works without it, and the app then says that this exam is coming. The installers need it.
 
 ```bash
 scripts/fetch_sybil_weights.sh   # 696 MB download, checked against scripts/sybil_weights.sha256
