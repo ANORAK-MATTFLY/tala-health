@@ -128,7 +128,8 @@ def check(server: Path, folder: Path, account_exists: bool = False) -> float:
         assert ready["setup_needed"] is not account_exists
 
         account = json.dumps({"name": "Hôpital d'essai", "password": "4826"}).encode()
-        token = post(f"{url}/api/auth/{'login' if account_exists else 'setup'}", account, "application/json")["token"]
+        action = "login" if account_exists else "register"
+        token = post(f"{url}/api/auth/{action}", account, "application/json")["token"]
         import gdcm
 
         dicom = synthetic_mammogram()
